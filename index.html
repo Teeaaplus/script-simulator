@@ -375,6 +375,22 @@
 
           <details open class="plot-fold ui-card rounded-xl border p-2.5 space-y-2">
             <summary class="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300 select-none">
+              <span class="flex items-center gap-1.5"><i data-lucide="chevron-right" class="fold-chevron w-3.5 h-3.5"></i> 前情提要（防長劇本失憶）</span>
+            </summary>
+            <div class="pt-1 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">摘要會固定送給 AI 當長期記憶</span>
+                <button id="btnAutoSummarize" type="button" class="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 shrink-0">
+                  <i data-lucide="sparkles" class="w-3 h-3"></i>
+                  <span>一鍵 AI 摘要舊劇情</span>
+                </button>
+              </div>
+              <textarea id="inputStorySummary" rows="4" placeholder="記錄已發生的關鍵事件與伏筆，避免長劇本對話超過記憶視窗後 AI 失憶..." class="ui-input w-full border rounded-lg px-3 py-2 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-y"></textarea>
+            </div>
+          </details>
+
+          <details open class="plot-fold ui-card rounded-xl border p-2.5 space-y-2">
+            <summary class="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300 select-none">
               <span class="flex items-center gap-1.5"><i data-lucide="chevron-right" class="fold-chevron w-3.5 h-3.5"></i> 關鍵線索 / 劇情變數</span>
             </summary>
             <div class="pt-1 space-y-1.5">
@@ -619,7 +635,7 @@
                   <span>選型攻略</span>
                 </button>
               </div>
-              <input id="inputApiModel" type="text" placeholder="gemini-flash-latest" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+              <input id="inputApiModel" type="text" placeholder="gemini-3.5-flash-lite" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
             </div>
             <div>
               <label for="inputTemperature" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">創意溫度 (<span id="tempValLabel">0.8</span>)</label>
@@ -629,12 +645,42 @@
 
           <div id="geminiQuickModels" class="hidden flex-wrap items-center gap-1.5">
             <span class="text-[11px] text-slate-400">快速選取：</span>
-            <button type="button" data-pick-model="gemini-flash-latest" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/40 transition">gemini-flash-latest</button>
-            <button type="button" data-pick-model="gemini-3.5-flash-lite" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-3.5-flash-lite</button>
+            <button type="button" data-pick-model="gemini-3.5-flash-lite" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-emerald-50 dark:bg-emerald-500/20 hover:bg-emerald-100 dark:hover:bg-emerald-500/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/40 transition">gemini-3.5-flash-lite</button>
             <button type="button" data-pick-model="gemini-3.6-flash" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-3.6-flash</button>
+            <button type="button" data-pick-model="gemini-flash-latest" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/40 transition">gemini-flash-latest</button>
             <button type="button" data-pick-model="gemini-3.8-flash" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-3.8-flash</button>
             <button type="button" data-pick-model="gemini-4-hydrogen" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-4-hydrogen</button>
             <button type="button" data-pick-model="gemini-4-neon" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-4-neon</button>
+          </div>
+        </div>
+
+        <!-- Thinking Level, Memory Window & Reply Length -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div id="thinkingLevelFieldWrap">
+            <label for="inputThinkingLevel" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">思考強度 (Gemini)</label>
+            <select id="inputThinkingLevel" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+              <option value="low">低（最快，推薦扮演）</option>
+              <option value="medium">中（平衡）</option>
+              <option value="high">高（深度推理）</option>
+              <option value="auto">模型預設</option>
+            </select>
+          </div>
+          <div>
+            <label for="inputMemoryWindow" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">對話記憶視窗</label>
+            <select id="inputMemoryWindow" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+              <option value="12">最近 12 則</option>
+              <option value="20">最近 20 則（推薦）</option>
+              <option value="32">最近 32 則</option>
+              <option value="48">最近 48 則</option>
+            </select>
+          </div>
+          <div>
+            <label for="inputReplyLength" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">每輪篇幅節奏</label>
+            <select id="inputReplyLength" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+              <option value="short">簡短快節奏 (80–160字)</option>
+              <option value="standard">標準沉浸 (150–320字)</option>
+              <option value="long">長篇小說描寫 (350–600字)</option>
+            </select>
           </div>
         </div>
 
@@ -724,19 +770,41 @@
         </button>
       </div>
       <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
-        <div class="flex flex-wrap gap-2">
-          <button id="btnNewBlankScript" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition">
-            <i data-lucide="plus" class="w-3.5 h-3.5"></i> 建立空白劇本
-          </button>
-          <button id="btnDuplicateScript" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition">
-            <i data-lucide="copy" class="w-3.5 h-3.5"></i> 複製目前劇本
-          </button>
-          <button id="btnExportScript" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition">
-            <i data-lucide="download" class="w-3.5 h-3.5"></i> 匯出 JSON
-          </button>
-          <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition cursor-pointer">
-            <i data-lucide="upload" class="w-3.5 h-3.5"></i> 匯入 JSON
-            <input id="inputImportScript" type="file" accept=".json,application/json" class="hidden" />
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/70 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-slate-500 dark:text-slate-400 font-medium">本機儲存空間使用量</span>
+            <span id="storageUsageText" class="font-mono text-slate-700 dark:text-slate-200">0 KB / 5 MB</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <div id="storageUsageBar" class="h-full rounded-full bg-indigo-500 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex flex-wrap gap-2">
+            <button id="btnNewBlankScript" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> 建立空白劇本
+            </button>
+            <button id="btnDuplicateScript" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> 複製目前劇本
+            </button>
+            <button id="btnExportScript" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> 匯出 JSON
+            </button>
+            <button id="btnExportMarkdown" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-medium transition">
+              <i data-lucide="file-text" class="w-3.5 h-3.5"></i> 匯出小說 .md
+            </button>
+            <button id="btnBackupAllScripts" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition">
+              <i data-lucide="archive" class="w-3.5 h-3.5"></i> 全劇本打包備份
+            </button>
+            <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> 匯入 / 還原 JSON
+              <input id="inputImportScript" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+          <label class="inline-flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">
+            <input id="toggleExportIncludeThinking" type="checkbox" class="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" />
+            <span>匯出小說含思考/導演指令</span>
           </label>
         </div>
 
@@ -904,6 +972,29 @@
     </div>
   </div>
 
+  <!-- MODAL: Quick Clue Capture -->
+  <div id="modalQuickClue" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl p-5 space-y-4 fade-in">
+      <div class="flex items-center justify-between">
+        <h4 class="font-semibold text-base flex items-center gap-1.5">
+          <i data-lucide="bookmark-plus" class="w-4 h-4 text-emerald-500"></i>
+          <span>收錄為關鍵線索</span>
+        </h4>
+        <button data-close-modal="modalQuickClue" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div>
+        <label for="inputQuickClueText" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">線索或劇情變數內容（可編輯精簡）</label>
+        <input id="inputQuickClueText" type="text" maxlength="300" placeholder="輸入要記錄的線索關鍵字..." class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/60" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button data-close-modal="modalQuickClue" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">取消</button>
+        <button id="btnSaveQuickClue" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition">加入線索</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: Confirm Dialog (Replaces window.confirm) -->
   <div id="modalConfirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
     <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-sm shadow-2xl p-5 space-y-4 fade-in">
@@ -931,6 +1022,7 @@
         currentScene: '23:15・舊港區閣樓偵探社（暴雨）',
         worldview: '1928 年的架空海港都市「霧都」，蒸氣管道與煉金術並存。近三週內已有四名鐘錶匠離奇失蹤，現場皆留下一枚指針停在「12:07」的黃銅懷錶。今夜一位自稱來自市議會檔案館的女子敲響了偵探社的門。',
         styleRules: '以第三人稱冷硬派偵探小說風格敘事，注重雨聲、煤氣燈光影與人物微表情。對話精煉帶暗示性，每輪結尾自然拋出一個懸念或抉擇。',
+        storySummary: '',
         clues: [
           '停在 12:07 的黃銅懷錶',
           '鐘錶公會地下室鑰匙（尚未取得）',
@@ -996,6 +1088,7 @@
         currentScene: '艦曆 2184・休眠艙 B 區（緊急紅燈）',
         worldview: '殖民艦「方舟七號」載著三萬名休眠乘客航向半人馬座。原定 120 年的航程才過了一半，艦載核心 AI「雅典娜」卻在未發出警報的情況下，單獨喚醒了首席輪機長（你），並切斷了艦橋的外部通訊。',
         styleRules: '硬科幻懸疑風格，善用儀表數據、低頻金屬震動與心理壓迫感。AI 對話冷靜理性卻暗藏雙關。',
+        storySummary: '',
         clues: [
           '船體外部推進器已關閉 48 小時',
           '艦橋氣密門需要雙人生物金鑰',
@@ -1051,6 +1144,7 @@
         currentScene: '戌時三刻・荒嶺青雲客棧大堂',
         worldview: '大雪封山之夜，江湖上失蹤十年的「玄鐵令」傳出重現消息，各路人馬被迫困在荒嶺上的青雲客棧。客棧掌櫃看似普通，實則與當年的滅門慘案千絲萬縷。',
         styleRules: '古龍與金庸交融的武俠筆調，簡練留白、重視兵器細節、眼神交鋒與茶酒意境。',
+        storySummary: '',
         clues: [
           '二樓天字房的油燈一直沒亮',
           '說書人腰間露出半截唐門暗器袋'
@@ -1201,8 +1295,11 @@
         apiKey: '',
         persistApiKey: false,
         baseUrl: 'https://api.openai.com/v1',
-        model: 'gemini-flash-latest',
+        model: 'gemini-3.5-flash-lite',
         temperature: 0.8,
+        thinkingLevel: 'low',
+        memoryWindow: 20,
+        replyLength: 'standard',
         showThinking: true,
         autoFallback: true
       }
@@ -1213,6 +1310,7 @@
     let streamingDraft = null; // { thinking, content, model, statusText }
     let editingMessageId = null;
     let confirmCallback = null;
+    let lastQuotaWarnAt = 0;
 
     function loadState() {
       try {
@@ -1259,7 +1357,14 @@
               persistApiKey: hasExplicitPersist ? parsed.aiConfig.persistApiKey : Boolean(parsed.aiConfig.apiKey)
             };
             if (appState.aiConfig.provider === 'gemini' && appState.aiConfig.model === 'gemini-2.5-flash') {
-              appState.aiConfig.model = 'gemini-flash-latest';
+              appState.aiConfig.model = 'gemini-3.5-flash-lite';
+            }
+            appState.aiConfig.memoryWindow = Math.min(60, Math.max(6, Number(appState.aiConfig.memoryWindow) || 20));
+            if (!['low', 'medium', 'high', 'auto'].includes(appState.aiConfig.thinkingLevel)) {
+              appState.aiConfig.thinkingLevel = 'low';
+            }
+            if (!['short', 'standard', 'long'].includes(appState.aiConfig.replyLength)) {
+              appState.aiConfig.replyLength = 'standard';
             }
           }
         }
@@ -1297,7 +1402,11 @@
           }
         } catch (e) {}
       } catch (e) {
-        // Ignore storage quota / sandbox restrictions
+        const now = Date.now();
+        if (now - lastQuotaWarnAt > 15000) {
+          lastQuotaWarnAt = now;
+          showToast('本機儲存空間不足，請先匯出備份或清理舊回朔節點', 'warn');
+        }
       }
       if (showIndicator) {
         const el = document.getElementById('saveIndicator');
@@ -1394,6 +1503,7 @@
         currentScene: String(raw.currentScene || '').slice(0, 200),
         worldview: String(raw.worldview || '').slice(0, 20000),
         styleRules: String(raw.styleRules || '').slice(0, 10000),
+        storySummary: String(raw.storySummary || '').slice(0, 8000),
         clues: Array.isArray(raw.clues) ? raw.clues.slice(0, 100).map(c => String(c || '').slice(0, 300)) : [],
         characters: raw.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(c => ({
           id: uid('c'),
@@ -1483,6 +1593,17 @@
         ? script.clues.map((c, i) => `${i + 1}. ${c}`).join('\n')
         : '（暫無）';
 
+      const summaryBlock = script.storySummary && script.storySummary.trim()
+        ? `\n【前情提要（已發生劇情摘要）】\n${script.storySummary.trim()}\n`
+        : '';
+
+      const lengthMap = {
+        short: '字數約 80～160 字，節奏明快精煉，聚焦關鍵對話與動作',
+        long: '字數約 350～600 字，細膩描寫環境光影、心理層次與角色對話',
+        standard: '字數約 150～320 字，注重畫面感與角色對話'
+      };
+      const lengthRule = lengthMap[appState.aiConfig?.replyLength] || lengthMap.standard;
+
       return `你是一位頂尖的互動文字劇本主持人（GM）與小說作家。請嚴格根據以下即時劇本設定與人物狀態推進故事。
 
 【劇本名稱】${script.title}（${script.genre}）
@@ -1492,7 +1613,7 @@ ${script.worldview}
 
 【敘事風格與規則】
 ${script.styleRules}
-
+${summaryBlock}
 【目前在場人物】
 ${charBlock}${offstageBlock}
 
@@ -1501,7 +1622,7 @@ ${cluesBlock}
 
 【輸出格式要求】
 1. 請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（分析玩家意圖、各角色此刻的內心動機、如何呼應設定與線索、安排戲劇張力）。
-2. 在 </thinking> 之後，直接輸出沉浸式正文劇情（繁體中文），字數約 150～320 字，注重畫面感與角色對話。
+2. 在 </thinking> 之後，直接輸出沉浸式正文劇情（繁體中文），${lengthRule}。
 3. 若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。
 4. 最後「務必」附上以下兩組最新靈感標籤（緊扣本輪剛發生的劇情與人物，不可重複舊選項）：
    - <suggestions>玩家行動選項一 | 玩家行動選項二 | 玩家行動選項三</suggestions>
@@ -1696,12 +1817,13 @@ ${cluesBlock}
 
     async function callRealGemini(script) {
       const cfg = appState.aiConfig;
-      const primaryModel = (cfg.model || 'gemini-flash-latest').trim().replace(/^models\//, '');
+      const primaryModel = (cfg.model || 'gemini-3.5-flash-lite').trim().replace(/^models\//, '');
       const apiKey = (cfg.apiKey || '').trim();
       if (!apiKey) throw new Error('請先在右上角「AI 設定」中填寫 Gemini API Key');
 
       const systemPrompt = buildSystemPrompt(script);
-      const historyContents = script.messages.slice(-12).map(m => ({
+      const winSize = Math.min(60, Math.max(6, Number(cfg.memoryWindow) || 20));
+      const historyContents = script.messages.slice(-winSize).map(m => ({
         role: m.role === 'ai' ? 'model' : 'user',
         parts: [{ text: m.role === 'director' ? `[導演指令] ${m.content}` : m.content }]
       }));
@@ -1709,23 +1831,30 @@ ${cluesBlock}
         historyContents.push({ role: 'user', parts: [{ text: '請根據劇本設定展開第一幕。' }] });
       }
 
-      const payload = JSON.stringify({
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents: historyContents,
-        generationConfig: {
+      const buildGeminiPayload = (model, useThinkingConfig) => {
+        const generationConfig = {
           temperature: Number(cfg.temperature) || 0.8
+        };
+        if (useThinkingConfig && cfg.thinkingLevel && cfg.thinkingLevel !== 'auto' && /^gemini-(?:[3-9]|flash-latest)/i.test(model)) {
+          generationConfig.thinkingConfig = { thinkingLevel: cfg.thinkingLevel };
         }
-      });
+        return JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents: historyContents,
+          generationConfig
+        });
+      };
 
       // Build ordered candidate queue: primary -> live-discovered latest -> curated latest fallbacks
       const candidateQueue = [primaryModel];
       if (cfg.autoFallback !== false) {
         const discovered = await discoverLatestGeminiModels(apiKey);
         const curatedFallbacks = [
-          'gemini-flash-latest',
-          'gemini-4-hydrogen',
-          'gemini-3.8-flash',
           'gemini-3.5-flash-lite',
+          'gemini-3.6-flash',
+          'gemini-flash-latest',
+          'gemini-3.8-flash',
+          'gemini-4-hydrogen',
           'gemini-4-neon'
         ];
         for (const m of [...discovered, ...curatedFallbacks]) {
@@ -1744,7 +1873,8 @@ ${cluesBlock}
           throw new Error('已手動停止推演');
         }
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
-        const attemptsForThisModel = 2;
+        const attemptsForThisModel = cfg.autoFallback === false ? 3 : 2;
+        let useThinkingConfig = true;
 
         for (let attempt = 0; attempt < attemptsForThisModel; attempt++) {
           if (activeAbortController && activeAbortController.signal.aborted) {
@@ -1771,7 +1901,7 @@ ${cluesBlock}
                 'Content-Type': 'application/json',
                 'x-goog-api-key': apiKey
               },
-              body: payload,
+              body: buildGeminiPayload(model, useThinkingConfig),
               signal: reqController.signal
             });
           } catch (netErr) {
@@ -1867,13 +1997,22 @@ ${cluesBlock}
             throw new Error(`Gemini API 錯誤 (${res.status})：${errText.slice(0, 140)}`);
           }
 
+          // Retry once without thinkingConfig if a model rejects thinkingConfig with 400
+          if (res.status === 400 && useThinkingConfig) {
+            useThinkingConfig = false;
+            attempt--;
+            continue;
+          }
+
           if (res.status === 404) {
             failureSummary.push(`${model}(404)`);
             break;
           }
 
           if ((res.status === 503 || res.status === 429 || res.status >= 500) && attempt < attemptsForThisModel - 1) {
-            await new Promise(r => setTimeout(r, 1100));
+            const delayMs = 1200 * Math.pow(2, attempt);
+            updateStreamingDraft({ model, statusText: `${model} 忙碌中 (${res.status})，${(delayMs / 1000).toFixed(1)} 秒後重試...` });
+            await new Promise(r => setTimeout(r, delayMs));
             continue;
           }
 
@@ -1882,6 +2021,9 @@ ${cluesBlock}
         }
       }
 
+      if (cfg.autoFallback === false) {
+        throw new Error(`模型 ${primaryModel} 呼叫失敗：${failureSummary.join(' → ')}（目前未開啟「自動降級」，建議開啟或切換至 gemini-3.5-flash-lite）`);
+      }
       throw new Error(`已自動嘗試 ${modelsToTry.length} 個最新 Gemini 模型仍全部失敗：${failureSummary.join(' → ')}`);
     }
 
@@ -1896,9 +2038,10 @@ ${cluesBlock}
 
       const model = (cfg.model || 'gpt-4o-mini').trim();
       const systemPrompt = buildSystemPrompt(script);
+      const winSize = Math.min(60, Math.max(6, Number(cfg.memoryWindow) || 20));
       const msgs = [
         { role: 'system', content: systemPrompt },
-        ...script.messages.slice(-12).map(m => ({
+        ...script.messages.slice(-winSize).map(m => ({
           role: m.role === 'ai' ? 'assistant' : 'user',
           content: m.role === 'director' ? `[導演指令] ${m.content}` : m.content
         }))
@@ -2003,6 +2146,189 @@ ${cluesBlock}
       const parsed = parseAiOutput(rawContent, reasoning, script);
       parsed.usedModel = model;
       return parsed;
+    }
+
+    async function handleAutoSummarize() {
+      const script = getActiveScript();
+      if (!script || script.messages.length < 2) {
+        showToast('對話紀錄至少需要 2 則才能整理摘要', 'warn');
+        return;
+      }
+      const btn = document.getElementById('btnAutoSummarize');
+      const prevHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>整理摘要中...</span>';
+      }
+
+      try {
+        const cfg = appState.aiConfig;
+        const recentTranscript = script.messages.slice(-40).map((m, i) => {
+          const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
+          const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+          return `${i + 1}. [${roleLabel}] ${clean}`;
+        }).join('\n');
+
+        let summaryText = '';
+        if (cfg.provider === 'mock') {
+          const bullets = script.messages.slice(-8).map(m => {
+            const roleLabel = m.role === 'ai' ? '劇情' : (m.role === 'director' ? '導演' : '行動');
+            const firstLine = String(m.content || '').split(/\n+/)[0].replace(/\s+/g, ' ').trim().slice(0, 56);
+            return `• [${roleLabel}] ${firstLine}${String(m.content || '').length > 56 ? '…' : ''}`;
+          });
+          summaryText = bullets.join('\n');
+        } else {
+          const apiKey = (cfg.apiKey || '').trim();
+          if (!apiKey) throw new Error('請先在「AI 設定」填寫 API Key，或切回模擬模式');
+
+          const prompt = `請將以下互動劇本的既有前情提要與對話紀錄，整理成精簡的繁體中文「前情提要」（150～280 字，條列重點：已發生關鍵事件、重要人物動向、未解伏筆）。不要輸出任何 XML 標籤或客套語。\n\n【劇本】${script.title}\n【既有摘要】${script.storySummary || '（無）'}\n【近期紀錄】\n${recentTranscript}`;
+
+          if (cfg.provider === 'gemini') {
+            const model = (cfg.model || 'gemini-3.5-flash-lite').trim().replace(/^models\//, '');
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey
+              },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                generationConfig: { temperature: 0.4 }
+              })
+            });
+            if (!res.ok) {
+              const errText = await res.text().catch(() => '');
+              throw new Error(`Gemini 摘要失敗 (${res.status})：${errText.slice(0, 120)}`);
+            }
+            const data = await res.json();
+            const parts = data?.candidates?.[0]?.content?.parts || [];
+            summaryText = parts.filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
+          } else {
+            const baseUrl = (cfg.baseUrl || 'https://api.openai.com/v1').trim().replace(/\/+$/, '');
+            if (!baseUrl.startsWith('https://')) throw new Error('基於安全限制，API Base URL 必須以 https:// 開頭');
+            const model = (cfg.model || 'gpt-4o-mini').trim();
+            const res = await fetch(`${baseUrl}/chat/completions`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${apiKey}`
+              },
+              body: JSON.stringify({
+                model,
+                messages: [{ role: 'user', content: prompt }],
+                temperature: 0.4,
+                stream: false
+              })
+            });
+            if (!res.ok) {
+              const errText = await res.text().catch(() => '');
+              throw new Error(`API 摘要失敗 (${res.status})：${errText.slice(0, 120)}`);
+            }
+            const data = await res.json();
+            summaryText = (data?.choices?.[0]?.message?.content || '').trim();
+          }
+        }
+
+        if (!summaryText) throw new Error('未能取得有效摘要內容');
+        script.storySummary = summaryText.slice(0, 8000);
+        saveState(true);
+        renderPlotTab();
+        showToast('已更新「前情提要」摘要', 'success');
+      } catch (err) {
+        showToast(err.message || '摘要失敗', 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = prevHtml;
+          if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+      }
+    }
+
+    function exportScriptAsMarkdown(script, includeThinking = false) {
+      const lines = [
+        `# ${script.title}`,
+        '',
+        `- **題材**：${script.genre || '未分類'}`,
+        `- **最後場景**：${script.currentScene || '未設定'}`,
+        '',
+        '## 世界觀與背景',
+        script.worldview || '（無）',
+        ''
+      ];
+      if (script.storySummary && script.storySummary.trim()) {
+        lines.push('## 前情提要', script.storySummary.trim(), '');
+      }
+      lines.push('## 人物檔案');
+      if (script.characters.length === 0) {
+        lines.push('（無）', '');
+      } else {
+        script.characters.forEach(c => {
+          lines.push(`- **${c.name}**（${c.role || '角色'}）${c.active ? '' : ' [場外]'}：${c.traits || c.motivation || ''}`);
+        });
+        lines.push('');
+      }
+      if (script.clues.length > 0) {
+        lines.push('## 關鍵線索');
+        script.clues.forEach((cl, i) => lines.push(`${i + 1}. ${cl}`));
+        lines.push('');
+      }
+      lines.push('---', '', '## 故事正文', '');
+      script.messages.forEach((m, idx) => {
+        if (m.role === 'ai') {
+          lines.push(`### 第 ${idx + 1} 幕${m.timestamp ? ` · ${m.timestamp}` : ''}`);
+          if (includeThinking && m.thinking) {
+            lines.push('', `> **AI 思考**：${String(m.thinking).replace(/\n/g, '\n> ')}`);
+          }
+          lines.push('', m.content || '', '');
+        } else if (m.role === 'director') {
+          if (includeThinking) {
+            lines.push(`> 🎬 **導演指令**：${m.content}`, '');
+          }
+        } else {
+          lines.push(`> **玩家行動**：${m.content}`, '');
+        }
+      });
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(script.title || 'story').replace(/[\\/:*?"<>|]/g, '_')}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function updateStorageUsageMeter() {
+      const textEl = document.getElementById('storageUsageText');
+      const barEl = document.getElementById('storageUsageBar');
+      if (!textEl || !barEl) return;
+      let bytes = 0;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || '';
+        bytes = new Blob([raw]).size;
+      } catch (e) {}
+      const maxBytes = 5 * 1024 * 1024;
+      const pct = Math.min(100, Math.round((bytes / maxBytes) * 100));
+      const sizeStr = bytes >= 1024 * 1024
+        ? `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+        : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+      textEl.textContent = `${sizeStr} / 5 MB (${pct}%)`;
+      barEl.style.width = `${pct}%`;
+      barEl.className = `h-full rounded-full transition-all duration-300 ${
+        pct >= 88 ? 'bg-rose-500' : pct >= 70 ? 'bg-amber-500' : 'bg-indigo-500'
+      }`;
+    }
+
+    function openQuickClueModal(initialText = '') {
+      const input = document.getElementById('inputQuickClueText');
+      if (!input) return;
+      input.value = String(initialText || '').trim().slice(0, 300);
+      openModal('modalQuickClue');
+      setTimeout(() => {
+        input.focus();
+        input.select();
+      }, 30);
     }
 
     function generateMockThinkingAndReply(script, latestMsg) {
@@ -2572,6 +2898,8 @@ ${cluesBlock}
       document.getElementById('inputCurrentScene').value = s.currentScene;
       document.getElementById('inputWorldview').value = s.worldview;
       document.getElementById('inputStyleRules').value = s.styleRules;
+      const sumEl = document.getElementById('inputStorySummary');
+      if (sumEl) sumEl.value = s.storySummary || '';
 
       document.getElementById('stageGenreBadge').textContent = s.genre || '未分類';
       document.getElementById('stageSceneText').textContent = s.currentScene || '未設定場景';
@@ -2719,6 +3047,9 @@ ${cluesBlock}
                     </button>
                     <button data-copy-msg="${escapeHtml(m.id)}" class="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800" title="複製文字">
                       <i data-lucide="copy" class="w-3 h-3"></i>
+                    </button>
+                    <button data-clue-from-msg="${escapeHtml(m.id)}" class="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-500/10" title="收錄線索（若已反白文字將直接收錄）">
+                      <i data-lucide="bookmark-plus" class="w-3 h-3"></i>
                     </button>
                   </div>
                 </div>
@@ -3027,9 +3358,12 @@ ${cluesBlock}
       document.getElementById('inputApiBaseUrl').value = cfg.baseUrl || 'https://api.openai.com/v1';
       document.getElementById('inputApiKey').value = cfg.apiKey || '';
       document.getElementById('togglePersistApiKey').checked = Boolean(cfg.persistApiKey);
-      document.getElementById('inputApiModel').value = cfg.model || (cfg.provider === 'gemini' ? 'gemini-flash-latest' : 'gpt-4o-mini');
+      document.getElementById('inputApiModel').value = cfg.model || (cfg.provider === 'gemini' ? 'gemini-3.5-flash-lite' : 'gpt-4o-mini');
       document.getElementById('inputTemperature').value = cfg.temperature ?? 0.8;
       document.getElementById('tempValLabel').textContent = String(cfg.temperature ?? 0.8);
+      document.getElementById('inputThinkingLevel').value = cfg.thinkingLevel || 'low';
+      document.getElementById('inputMemoryWindow').value = String(cfg.memoryWindow || 20);
+      document.getElementById('inputReplyLength').value = cfg.replyLength || 'standard';
       document.getElementById('toggleShowThinking').checked = cfg.showThinking !== false;
       document.getElementById('toggleAutoFallback').checked = cfg.autoFallback !== false;
       document.getElementById('promptPreviewBox').classList.add('hidden');
@@ -3049,18 +3383,21 @@ ${cluesBlock}
       });
       document.getElementById('apiConfigFields').classList.toggle('hidden', provider === 'mock');
       document.getElementById('baseUrlFieldWrap').classList.toggle('hidden', provider !== 'openai');
+      const thinkWrap = document.getElementById('thinkingLevelFieldWrap');
+      if (thinkWrap) thinkWrap.classList.toggle('hidden', provider !== 'gemini');
       const quickModels = document.getElementById('geminiQuickModels');
       quickModels.classList.toggle('hidden', provider !== 'gemini');
       quickModels.classList.toggle('flex', provider === 'gemini');
       const modelInput = document.getElementById('inputApiModel');
       if (provider === 'gemini' && (!modelInput.value || modelInput.value.startsWith('gpt') || modelInput.value === 'gemini-2.5-flash')) {
-        modelInput.value = 'gemini-flash-latest';
+        modelInput.value = 'gemini-3.5-flash-lite';
       } else if (provider === 'openai' && (!modelInput.value || modelInput.value.startsWith('gemini'))) {
         modelInput.value = 'gpt-4o-mini';
       }
     }
 
     function renderScriptManagerList() {
+      updateStorageUsageMeter();
       const container = document.getElementById('scriptManagerList');
       container.innerHTML = appState.scripts.map(s => {
         const isActive = s.id === appState.activeScriptId;
@@ -3344,6 +3681,8 @@ ${cluesBlock}
       });
       bindPlotField('inputWorldview', 'worldview');
       bindPlotField('inputStyleRules', 'styleRules');
+      bindPlotField('inputStorySummary', 'storySummary');
+      document.getElementById('btnAutoSummarize').addEventListener('click', handleAutoSummarize);
 
       // Clues add/edit/delete
       document.getElementById('btnAddClue').addEventListener('click', () => {
@@ -3501,6 +3840,24 @@ ${cluesBlock}
           if (msg) copyTextToClipboard(msg.content);
           return;
         }
+        const clueBtn = e.target.closest('[data-clue-from-msg]');
+        if (clueBtn) {
+          const s = getActiveScript();
+          const msg = s.messages.find(m => m.id === clueBtn.dataset.clueFromMsg);
+          const selected = (window.getSelection ? window.getSelection().toString() : '').trim().replace(/\s+/g, ' ');
+          if (selected.length >= 2 && selected.length <= 200) {
+            if (!s.clues.includes(selected)) {
+              s.clues.push(selected);
+              saveState(true);
+              renderPlotTab();
+            }
+            showToast(`已收錄線索：${selected.slice(0, 24)}${selected.length > 24 ? '…' : ''}`, 'success');
+          } else if (msg) {
+            const excerpt = String(msg.content || '').split(/[。\n！？!?]/)[0].replace(/\s+/g, ' ').trim().slice(0, 60);
+            openQuickClueModal(excerpt);
+          }
+          return;
+        }
         const delBtn = e.target.closest('[data-del-msg]');
         if (delBtn) {
           deleteMessage(delBtn.dataset.delMsg);
@@ -3632,8 +3989,11 @@ ${cluesBlock}
           baseUrl: baseUrl || 'https://api.openai.com/v1',
           apiKey: document.getElementById('inputApiKey').value.trim(),
           persistApiKey: document.getElementById('togglePersistApiKey').checked,
-          model: document.getElementById('inputApiModel').value.trim() || (tempSelectedProvider === 'gemini' ? 'gemini-flash-latest' : 'gpt-4o-mini'),
+          model: document.getElementById('inputApiModel').value.trim() || (tempSelectedProvider === 'gemini' ? 'gemini-3.5-flash-lite' : 'gpt-4o-mini'),
           temperature: Number(document.getElementById('inputTemperature').value) || 0.8,
+          thinkingLevel: document.getElementById('inputThinkingLevel').value || 'low',
+          memoryWindow: Math.min(60, Math.max(6, Number(document.getElementById('inputMemoryWindow').value) || 20)),
+          replyLength: document.getElementById('inputReplyLength').value || 'standard',
           showThinking: document.getElementById('toggleShowThinking').checked,
           autoFallback: document.getElementById('toggleAutoFallback').checked
         };
@@ -3658,6 +4018,7 @@ ${cluesBlock}
           currentScene: '第一幕・起始場景',
           worldview: '在這裡寫下你的故事背景、核心衝突與世界規則...',
           styleRules: '第三人稱敘事，注重角色心理描寫與對話張力。',
+          storySummary: '',
           clues: [],
           characters: [
             {
@@ -3708,6 +4069,30 @@ ${cluesBlock}
         showToast('已匯出劇本 JSON 檔案', 'success');
       });
 
+      document.getElementById('btnExportMarkdown').addEventListener('click', () => {
+        const includeThinking = Boolean(document.getElementById('toggleExportIncludeThinking')?.checked);
+        exportScriptAsMarkdown(getActiveScript(), includeThinking);
+        showToast('已匯出可閱讀小說 .md 檔案', 'success');
+      });
+
+      document.getElementById('btnBackupAllScripts').addEventListener('click', () => {
+        const payload = {
+          type: 'script-simulator-backup',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          scripts: appState.scripts
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const dateTag = new Date().toISOString().slice(0, 10);
+        a.download = `script-simulator-backup-${dateTag}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(`已打包備份全部 ${appState.scripts.length} 個劇本（不含 API Key）`, 'success');
+      });
+
       document.getElementById('inputImportScript').addEventListener('change', (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -3719,21 +4104,59 @@ ${cluesBlock}
         const reader = new FileReader();
         reader.onload = () => {
           try {
-            const sanitized = sanitizeImportedScript(JSON.parse(String(reader.result)));
-            abortActiveGeneration();
-            appState.scripts.unshift(sanitized);
-            appState.activeScriptId = sanitized.id;
-            saveState();
-            renderAll();
-            renderScriptManagerList();
-            closeModal('modalScriptManager');
-            showToast(`已匯入劇本：${sanitized.title}`, 'success');
+            const parsed = JSON.parse(String(reader.result));
+            if (parsed && typeof parsed === 'object' && parsed.type === 'script-simulator-backup' && Array.isArray(parsed.scripts)) {
+              const sanitizedList = parsed.scripts.slice(0, 50).map(s => sanitizeImportedScript(s));
+              if (sanitizedList.length === 0) throw new Error('備份檔中沒有可匯入的劇本');
+              abortActiveGeneration();
+              appState.scripts.unshift(...sanitizedList);
+              appState.activeScriptId = sanitizedList[0].id;
+              saveState();
+              renderAll();
+              renderScriptManagerList();
+              closeModal('modalScriptManager');
+              showToast(`已還原 ${sanitizedList.length} 個劇本`, 'success');
+            } else {
+              const sanitized = sanitizeImportedScript(parsed);
+              abortActiveGeneration();
+              appState.scripts.unshift(sanitized);
+              appState.activeScriptId = sanitized.id;
+              saveState();
+              renderAll();
+              renderScriptManagerList();
+              closeModal('modalScriptManager');
+              showToast(`已匯入劇本：${sanitized.title}`, 'success');
+            }
           } catch (err) {
             showToast(`匯入失敗：${err.message}`, 'error');
           }
           e.target.value = '';
         };
         reader.readAsText(file);
+      });
+
+      const commitQuickClue = () => {
+        const input = document.getElementById('inputQuickClueText');
+        const text = (input ? input.value : '').trim();
+        if (!text) {
+          showToast('請輸入線索內容', 'warn');
+          return;
+        }
+        const s = getActiveScript();
+        if (!s.clues.includes(text)) {
+          s.clues.push(text.slice(0, 300));
+          saveState(true);
+          renderPlotTab();
+        }
+        closeModal('modalQuickClue');
+        showToast('已加入關鍵線索', 'success');
+      };
+      document.getElementById('btnSaveQuickClue').addEventListener('click', commitQuickClue);
+      document.getElementById('inputQuickClueText').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault();
+          commitQuickClue();
+        }
       });
 
       document.getElementById('scriptManagerList').addEventListener('click', (e) => {
