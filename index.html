@@ -606,9 +606,9 @@
           <div id="openaiPresetsWrap" class="hidden flex-wrap items-center gap-1.5">
             <span class="text-[11px] text-slate-400">一鍵套用站點：</span>
             <button type="button" data-preset-url="https://api.openai.com/v1" data-preset-model="gpt-4.1-mini" data-preset-name="OpenAI GPT" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/35 transition">OpenAI GPT</button>
-            <button type="button" data-preset-url="https://api.deepseek.com/v1" data-preset-model="deepseek-chat" data-preset-name="DeepSeek" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/35 transition">DeepSeek</button>
-            <button type="button" data-preset-url="https://openrouter.ai/api/v1" data-preset-model="anthropic/claude-sonnet-4" data-preset-name="OpenRouter" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-violet-50 dark:bg-violet-500/15 hover:bg-violet-100 dark:hover:bg-violet-500/25 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/35 transition">OpenRouter</button>
-            <button type="button" data-preset-url="https://api.groq.com/openai/v1" data-preset-model="llama-3.3-70b-versatile" data-preset-name="Groq (免費快)" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/35 transition">Groq (免費快)</button>
+            <button type="button" data-preset-url="https://api.deepseek.com/v1" data-preset-model="deepseek-flash" data-preset-name="DeepSeek" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/35 transition">DeepSeek</button>
+            <button type="button" data-preset-url="https://openrouter.ai/api/v1" data-preset-model="anthropic/claude-sonnet-5.5" data-preset-name="OpenRouter" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-violet-50 dark:bg-violet-500/15 hover:bg-violet-100 dark:hover:bg-violet-500/25 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/35 transition">OpenRouter</button>
+            <button type="button" data-preset-url="https://api.groq.com/openai/v1" data-preset-model="openai/gpt-oss-120b" data-preset-name="Groq (免費快)" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/35 transition">Groq (免費快)</button>
           </div>
 
           <div id="baseUrlFieldWrap" class="hidden">
@@ -663,26 +663,22 @@
             <span class="text-[11px] text-slate-400">快速選取：</span>
             <button type="button" data-pick-model="gpt-4.1-mini" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-emerald-50 dark:bg-emerald-500/20 hover:bg-emerald-100 dark:hover:bg-emerald-500/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/40 transition">gpt-4.1-mini</button>
             <button type="button" data-pick-model="gpt-4.1" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gpt-4.1</button>
-            <button type="button" data-pick-model="gpt-4o-mini" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gpt-4o-mini</button>
-            <button type="button" data-pick-model="deepseek-chat" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">deepseek-chat</button>
-            <button type="button" data-pick-model="llama-3.3-70b-versatile" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">llama-3.3-70b-versatile</button>
+            <button type="button" data-pick-model="gpt-4.1-nano" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gpt-4.1-nano</button>
+            <button type="button" data-pick-model="deepseek-flash" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">deepseek-flash</button>
+            <button type="button" data-pick-model="openai/gpt-oss-120b" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">openai/gpt-oss-120b</button>
           </div>
 
           <div id="claudeQuickModels" class="hidden flex-wrap items-center gap-1.5">
             <span class="text-[11px] text-slate-400">快速選取：</span>
-            <button type="button" data-pick-model="claude-sonnet-4-5" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-orange-50 dark:bg-orange-500/20 hover:bg-orange-100 dark:hover:bg-orange-500/30 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-500/40 transition">claude-sonnet-4-5</button>
-            <button type="button" data-pick-model="claude-haiku-4-5" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-orange-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">claude-haiku-4-5</button>
-            <button type="button" data-pick-model="claude-opus-4-1" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-orange-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">claude-opus-4-1</button>
-            <button type="button" data-pick-model="claude-3-7-sonnet-latest" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-orange-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">claude-3-7-sonnet-latest</button>
+            <button type="button" data-pick-model="claude-sonnet-5-5" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-orange-50 dark:bg-orange-500/20 hover:bg-orange-100 dark:hover:bg-orange-500/30 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-500/40 transition">claude-sonnet-5-5</button>
+            <button type="button" data-pick-model="claude-haiku-5-5" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-orange-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">claude-haiku-5-5</button>
+            <button type="button" data-pick-model="claude-opus-5-5" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-orange-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">claude-opus-5-5</button>
           </div>
 
           <div id="xaiQuickModels" class="hidden flex-wrap items-center gap-1.5">
             <span class="text-[11px] text-slate-400">快速選取：</span>
-            <button type="button" data-pick-model="grok-3-mini" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-sky-50 dark:bg-sky-500/20 hover:bg-sky-100 dark:hover:bg-sky-500/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/40 transition">grok-3-mini</button>
-            <button type="button" data-pick-model="grok-3" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">grok-3</button>
-            <button type="button" data-pick-model="grok-3-fast" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">grok-3-fast</button>
-            <button type="button" data-pick-model="grok-4" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">grok-4</button>
-            <button type="button" data-pick-model="grok-4-fast-non-reasoning" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">grok-4-fast-non-reasoning</button>
+            <button type="button" data-pick-model="grok-4.3" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-sky-50 dark:bg-sky-500/20 hover:bg-sky-100 dark:hover:bg-sky-500/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/40 transition">grok-4.3</button>
+            <button type="button" data-pick-model="grok-4.7" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">grok-4.7</button>
           </div>
         </div>
 
@@ -1299,15 +1295,17 @@
         provider: 'mock',  // 'mock' | 'gemini' | 'openai' | 'claude' | 'xai'
         apiKey: '',
         apiKeys: { gemini: '', openai: '', claude: '', xai: '' },
+        apiKeysByBaseUrl: {},
         persistApiKey: false,
         baseUrl: 'https://api.openai.com/v1',
         model: 'gemini-3.5-flash-lite',
         modelsByProvider: {
           gemini: 'gemini-3.5-flash-lite',
           openai: 'gpt-4.1-mini',
-          claude: 'claude-sonnet-4-5',
-          xai: 'grok-3-mini'
+          claude: 'claude-sonnet-5-5',
+          xai: 'grok-4.3'
         },
+        modelsByBaseUrl: {},
         temperature: 0.8,
         thinkingLevel: 'low',
         memoryWindow: 20,
@@ -1324,7 +1322,41 @@
     let confirmCallback = null;
     let lastQuotaWarnAt = 0;
 
+    function normalizeBaseUrlKey(url) {
+      return String(url || 'https://api.openai.com/v1').trim().toLowerCase().replace(/\/+$/, '') || 'https://api.openai.com/v1';
+    }
+
+    function defaultModelForBaseUrl(url) {
+      const u = normalizeBaseUrlKey(url);
+      if (u.includes('deepseek.com')) return 'deepseek-flash';
+      if (u.includes('groq.com')) return 'openai/gpt-oss-120b';
+      if (u.includes('openrouter.ai')) return 'anthropic/claude-sonnet-5.5';
+      return 'gpt-4.1-mini';
+    }
+
+    function migrateLegacyModelId(modelId) {
+      const m = String(modelId || '').trim();
+      if (!m) return '';
+      if (/^(?:claude-3|claude-4|claude-sonnet-4|claude-haiku-4|claude-opus-4)/i.test(m)) {
+        if (/haiku/i.test(m)) return 'claude-haiku-5-5';
+        if (/opus/i.test(m)) return 'claude-opus-5-5';
+        return 'claude-sonnet-5-5';
+      }
+      if (m === 'anthropic/claude-sonnet-4') return 'anthropic/claude-sonnet-5.5';
+      if (m === 'deepseek/deepseek-chat' || m === 'deepseek/deepseek-chat-v3-0324:free') return 'deepseek/deepseek-v4.1-flash';
+      if (/^grok-(?:2|3|4$|4-fast)/i.test(m)) return 'grok-4.3';
+      if (m === 'deepseek-chat') return 'deepseek-flash';
+      if (m === 'llama-3.3-70b-versatile' || m === 'llama-3.1-8b-instant') return 'openai/gpt-oss-120b';
+      if (m === 'gemini-2.5-flash') return 'gemini-3.5-flash-lite';
+      return m;
+    }
+
+    function getValidStoryMessages(script) {
+      return (script && Array.isArray(script.messages) ? script.messages : []).filter(m => m && !m.isError);
+    }
+
     function loadState() {
+      let migrated = false;
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
@@ -1370,14 +1402,21 @@
               xai: '',
               ...(parsed.aiConfig.apiKeys && typeof parsed.aiConfig.apiKeys === 'object' ? parsed.aiConfig.apiKeys : {})
             };
+            const mergedBaseUrlKeys = {
+              ...(parsed.aiConfig.apiKeysByBaseUrl && typeof parsed.aiConfig.apiKeysByBaseUrl === 'object' ? parsed.aiConfig.apiKeysByBaseUrl : {})
+            };
             const mergedModels = {
               gemini: 'gemini-3.5-flash-lite',
               openai: 'gpt-4.1-mini',
-              claude: 'claude-sonnet-4-5',
-              xai: 'grok-3-mini',
+              claude: 'claude-sonnet-5-5',
+              xai: 'grok-4.3',
               ...(parsed.aiConfig.modelsByProvider && typeof parsed.aiConfig.modelsByProvider === 'object' ? parsed.aiConfig.modelsByProvider : {})
             };
+            const mergedBaseUrlModels = {
+              ...(parsed.aiConfig.modelsByBaseUrl && typeof parsed.aiConfig.modelsByBaseUrl === 'object' ? parsed.aiConfig.modelsByBaseUrl : {})
+            };
             const curProv = parsed.aiConfig.provider || 'mock';
+            const baseKey = normalizeBaseUrlKey(parsed.aiConfig.baseUrl);
             if (curProv !== 'mock') {
               if (parsed.aiConfig.apiKey && !mergedKeys[curProv]) {
                 mergedKeys[curProv] = String(parsed.aiConfig.apiKey);
@@ -1386,19 +1425,47 @@
                 mergedModels[curProv] = String(parsed.aiConfig.model);
               }
             }
-            const hasAnyPersistedKey = Boolean(parsed.aiConfig.apiKey) || Object.values(mergedKeys).some(v => Boolean(v));
+            if (mergedKeys.openai && !mergedBaseUrlKeys[baseKey]) {
+              mergedBaseUrlKeys[baseKey] = String(mergedKeys.openai);
+            }
+            if (mergedModels.openai && !mergedBaseUrlModels[baseKey]) {
+              mergedBaseUrlModels[baseKey] = String(mergedModels.openai);
+            }
+
+            // Migrate legacy / retired model IDs
+            Object.keys(mergedModels).forEach(k => {
+              const next = migrateLegacyModelId(mergedModels[k]);
+              if (next && next !== mergedModels[k]) {
+                mergedModels[k] = next;
+                migrated = true;
+              }
+            });
+            Object.keys(mergedBaseUrlModels).forEach(u => {
+              const next = migrateLegacyModelId(mergedBaseUrlModels[u]);
+              if (next && next !== mergedBaseUrlModels[u]) {
+                mergedBaseUrlModels[u] = next;
+                migrated = true;
+              }
+            });
+
+            const hasAnyPersistedKey = Boolean(parsed.aiConfig.apiKey) ||
+              Object.values(mergedKeys).some(v => Boolean(v)) ||
+              Object.values(mergedBaseUrlKeys).some(v => Boolean(v));
+
             appState.aiConfig = {
               ...appState.aiConfig,
               ...parsed.aiConfig,
               apiKeys: mergedKeys,
+              apiKeysByBaseUrl: mergedBaseUrlKeys,
               modelsByProvider: mergedModels,
+              modelsByBaseUrl: mergedBaseUrlModels,
               persistApiKey: hasExplicitPersist ? parsed.aiConfig.persistApiKey : hasAnyPersistedKey
             };
-            if (appState.aiConfig.modelsByProvider.gemini === 'gemini-2.5-flash') {
-              appState.aiConfig.modelsByProvider.gemini = 'gemini-3.5-flash-lite';
-            }
-            if (appState.aiConfig.provider === 'gemini' && appState.aiConfig.model === 'gemini-2.5-flash') {
-              appState.aiConfig.model = 'gemini-3.5-flash-lite';
+
+            const nextModel = migrateLegacyModelId(appState.aiConfig.model);
+            if (nextModel && nextModel !== appState.aiConfig.model) {
+              appState.aiConfig.model = nextModel;
+              migrated = true;
             }
             appState.aiConfig.memoryWindow = Math.min(60, Math.max(6, Number(appState.aiConfig.memoryWindow) || 20));
             if (!['low', 'medium', 'high', 'auto'].includes(appState.aiConfig.thinkingLevel)) {
@@ -1414,25 +1481,53 @@
             const rawSess = sessionStorage.getItem(SESSION_KEY_STORAGE);
             if (rawSess) {
               if (rawSess.trim().startsWith('{')) {
-                const sessMap = JSON.parse(rawSess);
-                if (sessMap && typeof sessMap === 'object') {
+                const sessObj = JSON.parse(rawSess);
+                if (sessObj && typeof sessObj === 'object') {
+                  const provMap = sessObj.providers && typeof sessObj.providers === 'object' ? sessObj.providers : sessObj;
                   ['gemini', 'openai', 'claude', 'xai'].forEach(k => {
-                    if (typeof sessMap[k] === 'string' && sessMap[k]) {
-                      appState.aiConfig.apiKeys[k] = sessMap[k];
+                    if (typeof provMap[k] === 'string' && provMap[k]) {
+                      appState.aiConfig.apiKeys[k] = provMap[k];
                     }
                   });
+                  if (sessObj.baseUrls && typeof sessObj.baseUrls === 'object') {
+                    Object.keys(sessObj.baseUrls).forEach(u => {
+                      if (typeof sessObj.baseUrls[u] === 'string' && sessObj.baseUrls[u]) {
+                        appState.aiConfig.apiKeysByBaseUrl[normalizeBaseUrlKey(u)] = sessObj.baseUrls[u];
+                      }
+                    });
+                  } else if (appState.aiConfig.apiKeys.openai) {
+                    const bk = normalizeBaseUrlKey(appState.aiConfig.baseUrl);
+                    if (!appState.aiConfig.apiKeysByBaseUrl[bk]) {
+                      appState.aiConfig.apiKeysByBaseUrl[bk] = appState.aiConfig.apiKeys.openai;
+                    }
+                  }
                 }
               } else if (appState.aiConfig.provider !== 'mock') {
-                appState.aiConfig.apiKeys[appState.aiConfig.provider] = rawSess;
+                const p = appState.aiConfig.provider;
+                appState.aiConfig.apiKeys[p] = rawSess;
+                if (p === 'openai') {
+                  appState.aiConfig.apiKeysByBaseUrl[normalizeBaseUrlKey(appState.aiConfig.baseUrl)] = rawSess;
+                }
               }
             }
           } catch (e) {}
         }
         const activeP = appState.aiConfig.provider;
-        appState.aiConfig.apiKey = activeP === 'mock' ? '' : (appState.aiConfig.apiKeys[activeP] || '');
-        if (activeP !== 'mock' && !appState.aiConfig.model) {
-          appState.aiConfig.model = appState.aiConfig.modelsByProvider[activeP] || defaultModelForProvider(activeP);
+        const activeBaseKey = normalizeBaseUrlKey(appState.aiConfig.baseUrl);
+        if (activeP === 'mock') {
+          appState.aiConfig.apiKey = '';
+        } else if (activeP === 'openai') {
+          appState.aiConfig.apiKey = appState.aiConfig.apiKeysByBaseUrl[activeBaseKey] || '';
+          if (!appState.aiConfig.model) {
+            appState.aiConfig.model = appState.aiConfig.modelsByBaseUrl[activeBaseKey] || defaultModelForBaseUrl(activeBaseKey);
+          }
+        } else {
+          appState.aiConfig.apiKey = appState.aiConfig.apiKeys[activeP] || '';
+          if (!appState.aiConfig.model) {
+            appState.aiConfig.model = appState.aiConfig.modelsByProvider[activeP] || defaultModelForProvider(activeP);
+          }
         }
+        if (migrated) saveState();
       } catch (e) {
         // Fallback silently to default in-memory state
       }
@@ -1443,10 +1538,12 @@
         const persistKey = Boolean(appState.aiConfig.persistApiKey);
         const emptyKeys = { gemini: '', openai: '', claude: '', xai: '' };
         const currentKeys = { ...emptyKeys, ...(appState.aiConfig.apiKeys || {}) };
+        const currentBaseUrlKeys = { ...(appState.aiConfig.apiKeysByBaseUrl || {}) };
         const storedAiConfig = {
           ...appState.aiConfig,
           apiKey: persistKey ? (appState.aiConfig.apiKey || '') : '',
-          apiKeys: persistKey ? currentKeys : emptyKeys
+          apiKeys: persistKey ? currentKeys : emptyKeys,
+          apiKeysByBaseUrl: persistKey ? currentBaseUrlKeys : {}
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           scripts: appState.scripts,
@@ -1457,9 +1554,13 @@
           aiConfig: storedAiConfig
         }));
         try {
-          const hasAnySessionKey = Object.values(currentKeys).some(v => Boolean(v));
+          const hasAnySessionKey = Object.values(currentKeys).some(v => Boolean(v)) ||
+            Object.values(currentBaseUrlKeys).some(v => Boolean(v));
           if (!persistKey && hasAnySessionKey) {
-            sessionStorage.setItem(SESSION_KEY_STORAGE, JSON.stringify(currentKeys));
+            sessionStorage.setItem(SESSION_KEY_STORAGE, JSON.stringify({
+              providers: currentKeys,
+              baseUrls: currentBaseUrlKeys
+            }));
           } else {
             sessionStorage.removeItem(SESSION_KEY_STORAGE);
           }
@@ -1881,12 +1982,13 @@ ${cluesBlock}
     async function callRealGemini(script) {
       const cfg = appState.aiConfig;
       const primaryModel = (cfg.model || 'gemini-3.5-flash-lite').trim().replace(/^models\//, '');
-      const apiKey = (cfg.apiKey || '').trim();
+      const apiKey = (cfg.apiKeys?.gemini || (cfg.provider === 'gemini' ? cfg.apiKey : '') || '').trim();
       if (!apiKey) throw new Error('請先在右上角「AI 設定」中填寫 Gemini API Key');
 
       const systemPrompt = buildSystemPrompt(script);
       const winSize = Math.min(60, Math.max(6, Number(cfg.memoryWindow) || 20));
-      const historyContents = script.messages.slice(-winSize).map(m => ({
+      const validMsgs = getValidStoryMessages(script);
+      const historyContents = validMsgs.slice(-winSize).map(m => ({
         role: m.role === 'ai' ? 'model' : 'user',
         parts: [{ text: m.role === 'director' ? `[導演指令] ${m.content}` : m.content }]
       }));
@@ -1946,15 +2048,24 @@ ${cluesBlock}
           updateStreamingDraft({ model, statusText: `正在連線 ${model} 進行串流推演...` });
 
           const reqController = new AbortController();
-          const onUserAbort = () => reqController.abort();
+          let userAborted = false;
+          const onUserAbort = () => {
+            userAborted = true;
+            reqController.abort();
+          };
           if (activeAbortController) {
             activeAbortController.signal.addEventListener('abort', onUserAbort, { once: true });
           }
           let timedOut = false;
-          const timeoutId = setTimeout(() => {
-            timedOut = true;
-            reqController.abort();
-          }, 25000);
+          let timeoutId = null;
+          const resetChunkTimeout = () => {
+            if (timeoutId) clearTimeout(timeoutId);
+            timeoutId = setTimeout(() => {
+              timedOut = true;
+              reqController.abort();
+            }, 25000);
+          };
+          resetChunkTimeout();
 
           let res;
           try {
@@ -1968,8 +2079,8 @@ ${cluesBlock}
               signal: reqController.signal
             });
           } catch (netErr) {
-            clearTimeout(timeoutId);
-            if (activeAbortController && activeAbortController.signal.aborted) {
+            if (timeoutId) clearTimeout(timeoutId);
+            if (userAborted) {
               throw new Error('已手動停止推演');
             }
             if (timedOut) {
@@ -1987,63 +2098,94 @@ ${cluesBlock}
           if (res.ok) {
             let thoughtText = '';
             let mainText = '';
+            let sawFinish = false;
+            let fatalStreamReason = '';
+            const processLine = (rawLine) => {
+              const trimmed = rawLine.trim();
+              if (!trimmed.startsWith('data:')) return;
+              const dataStr = trimmed.slice(5).trim();
+              if (!dataStr || dataStr === '[DONE]') return;
+              let chunk;
+              try {
+                chunk = JSON.parse(dataStr);
+              } catch (parseErr) {
+                return;
+              }
+              if (chunk?.error) {
+                fatalStreamReason = `${model}(${chunk.error.message ? String(chunk.error.message).slice(0, 40) : '串流錯誤'})`;
+                return;
+              }
+              const cand = chunk?.candidates?.[0];
+              const parts = cand?.content?.parts || [];
+              for (const p of parts) {
+                if (p.thought && p.text) thoughtText += p.text;
+                else if (p.text) mainText += p.text;
+              }
+              if (cand?.finishReason) {
+                if (/^(SAFETY|RECITATION|PROHIBITED_CONTENT|BLOCKLIST|SPII)$/i.test(cand.finishReason)) {
+                  fatalStreamReason = `${model}(${cand.finishReason})`;
+                } else {
+                  sawFinish = true;
+                }
+              }
+              const live = extractLiveStreamPreview(mainText, thoughtText);
+              updateStreamingDraft({
+                model,
+                thinking: live.thinking,
+                content: live.content,
+                statusText: live.content ? '' : 'AI 正在思考劇情...'
+              });
+            };
+
             try {
               const reader = res.body.getReader();
               const decoder = new TextDecoder('utf-8');
               let buffer = '';
-              let gotFirstChunk = false;
 
               while (true) {
+                resetChunkTimeout();
                 const { done, value } = await reader.read();
                 if (done) break;
-                if (!gotFirstChunk) {
-                  gotFirstChunk = true;
-                  clearTimeout(timeoutId);
-                }
                 buffer += decoder.decode(value, { stream: true });
                 const lines = buffer.split('\n');
                 buffer = lines.pop() || '';
-
                 for (const line of lines) {
-                  const trimmed = line.trim();
-                  if (!trimmed.startsWith('data:')) continue;
-                  const dataStr = trimmed.slice(5).trim();
-                  if (!dataStr || dataStr === '[DONE]') continue;
-                  try {
-                    const chunk = JSON.parse(dataStr);
-                    const parts = chunk?.candidates?.[0]?.content?.parts || [];
-                    for (const p of parts) {
-                      if (p.thought && p.text) thoughtText += p.text;
-                      else if (p.text) mainText += p.text;
-                    }
-                    const live = extractLiveStreamPreview(mainText, thoughtText);
-                    updateStreamingDraft({
-                      model,
-                      thinking: live.thinking,
-                      content: live.content,
-                      statusText: live.content ? '' : 'AI 正在思考劇情...'
-                    });
-                  } catch (parseErr) {
-                    // Wait for complete JSON chunk
-                  }
+                  processLine(line);
+                  if (fatalStreamReason) break;
+                }
+                if (fatalStreamReason) break;
+              }
+              buffer += decoder.decode();
+              if (!fatalStreamReason && buffer.trim()) {
+                for (const line of buffer.split('\n')) {
+                  processLine(line);
+                  if (fatalStreamReason) break;
                 }
               }
             } catch (streamErr) {
-              clearTimeout(timeoutId);
-              if (activeAbortController && activeAbortController.signal.aborted && mainText.trim()) {
+              if (timeoutId) clearTimeout(timeoutId);
+              if (userAborted && appState.activeScriptId === script.id && mainText.trim()) {
                 const partial = parseAiOutput(mainText, thoughtText.trim(), script);
                 partial.usedModel = model;
                 return partial;
               }
-              if (activeAbortController && activeAbortController.signal.aborted) {
+              if (userAborted) {
                 throw new Error('已手動停止推演');
               }
-              failureSummary.push(`${model}(串流中斷)`);
+              failureSummary.push(timedOut ? `${model}(串流逾時)` : `${model}(串流中斷)`);
               break;
             } finally {
-              clearTimeout(timeoutId);
+              if (timeoutId) clearTimeout(timeoutId);
             }
 
+            if (fatalStreamReason) {
+              failureSummary.push(fatalStreamReason);
+              break;
+            }
+            if (!sawFinish) {
+              failureSummary.push(`${model}(串流未完整結束)`);
+              break;
+            }
             if (mainText.trim()) {
               const parsed = parseAiOutput(mainText, thoughtText.trim(), script);
               parsed.usedModel = model;
@@ -2053,7 +2195,7 @@ ${cluesBlock}
             break;
           }
 
-          clearTimeout(timeoutId);
+          if (timeoutId) clearTimeout(timeoutId);
           // Auth/Key/Payment errors: stop immediately, switching models won't help
           if (res.status === 401 || res.status === 402 || res.status === 403) {
             const errText = await res.text().catch(() => '');
@@ -2096,17 +2238,22 @@ ${cluesBlock}
       if (!baseUrl.startsWith('https://')) {
         throw new Error('基於安全限制，API Base URL 必須以 https:// 開頭');
       }
-      const apiKey = (cfg.apiKey || '').trim();
-      if (!apiKey) throw new Error('請先在右上角「AI 設定」中填寫 API Key');
+      const apiKey = (
+        overrides.providerKey === 'xai'
+          ? (cfg.apiKeys?.xai || (cfg.provider === 'xai' ? cfg.apiKey : ''))
+          : (cfg.apiKeysByBaseUrl?.[normalizeBaseUrlKey(baseUrl)] || (cfg.provider === 'openai' ? cfg.apiKey : ''))
+      ).trim();
+      if (!apiKey) throw new Error(`請先在右上角「AI 設定」中填寫 ${overrides.providerLabel || 'API'} 金鑰`);
 
-      const defaultModel = overrides.defaultModel || 'gpt-4.1-mini';
+      const defaultModel = overrides.defaultModel || defaultModelForBaseUrl(baseUrl);
       const providerLabel = overrides.providerLabel || 'OpenAI 相容';
       const model = (cfg.model || defaultModel).trim();
       const systemPrompt = buildSystemPrompt(script);
       const winSize = Math.min(60, Math.max(6, Number(cfg.memoryWindow) || 20));
+      const validMsgs = getValidStoryMessages(script);
       const msgs = [
         { role: 'system', content: systemPrompt },
-        ...script.messages.slice(-winSize).map(m => ({
+        ...validMsgs.slice(-winSize).map(m => ({
           role: m.role === 'ai' ? 'assistant' : 'user',
           content: m.role === 'director' ? `[導演指令] ${m.content}` : m.content
         }))
@@ -2114,15 +2261,24 @@ ${cluesBlock}
 
       updateStreamingDraft({ model, statusText: `正在連線 ${providerLabel} (${model}) 進行串流推演...` });
       const reqController = new AbortController();
-      const onUserAbort = () => reqController.abort();
+      let userAborted = false;
+      const onUserAbort = () => {
+        userAborted = true;
+        reqController.abort();
+      };
       if (activeAbortController) {
         activeAbortController.signal.addEventListener('abort', onUserAbort, { once: true });
       }
       let timedOut = false;
-      const timeoutId = setTimeout(() => {
-        timedOut = true;
-        reqController.abort();
-      }, 25000);
+      let timeoutId = null;
+      const resetChunkTimeout = () => {
+        if (timeoutId) clearTimeout(timeoutId);
+        timeoutId = setTimeout(() => {
+          timedOut = true;
+          reqController.abort();
+        }, 25000);
+      };
+      resetChunkTimeout();
 
       let rawContent = '';
       let reasoning = '';
@@ -2144,45 +2300,72 @@ ${cluesBlock}
 
         if (!res.ok) {
           const errText = await res.text().catch(() => '');
-          throw new Error(`API 錯誤 (${res.status})：${errText.slice(0, 140)}`);
+          throw new Error(`${providerLabel} API 錯誤 (${res.status})：${errText.slice(0, 140)}`);
         }
 
         const contentType = res.headers.get('content-type') || '';
         if (contentType.includes('text/event-stream') && res.body) {
+          let sawStreamEnd = false;
+          const processLine = (rawLine) => {
+            const trimmed = rawLine.trim();
+            if (!trimmed.startsWith('data:')) return;
+            const dataStr = trimmed.slice(5).trim();
+            if (!dataStr) return;
+            if (dataStr === '[DONE]') {
+              sawStreamEnd = true;
+              return;
+            }
+            let chunk;
+            try {
+              chunk = JSON.parse(dataStr);
+            } catch (parseErr) {
+              return;
+            }
+            if (chunk?.error) {
+              throw new Error(`${providerLabel} 錯誤：${chunk.error.message || JSON.stringify(chunk.error).slice(0, 120)}`);
+            }
+            const choice0 = chunk?.choices?.[0];
+            const delta = choice0?.delta;
+            if (delta?.reasoning_content) reasoning += delta.reasoning_content;
+            if (delta?.reasoning) reasoning += delta.reasoning;
+            if (delta?.content) rawContent += delta.content;
+            if (choice0?.finish_reason === 'content_filter') {
+              throw new Error(`${providerLabel} 因安全過濾拒絕輸出`);
+            }
+            if (choice0?.finish_reason) {
+              sawStreamEnd = true;
+            }
+            const live = extractLiveStreamPreview(rawContent, reasoning);
+            updateStreamingDraft({
+              model,
+              thinking: live.thinking,
+              content: live.content,
+              statusText: live.content ? '' : 'AI 正在思考劇情...'
+            });
+          };
+
           const reader = res.body.getReader();
           const decoder = new TextDecoder('utf-8');
           let buffer = '';
-          let gotFirst = false;
           while (true) {
+            resetChunkTimeout();
             const { done, value } = await reader.read();
             if (done) break;
-            if (!gotFirst) {
-              gotFirst = true;
-              clearTimeout(timeoutId);
-            }
             buffer += decoder.decode(value, { stream: true });
             const lines = buffer.split('\n');
             buffer = lines.pop() || '';
             for (const line of lines) {
-              const trimmed = line.trim();
-              if (!trimmed.startsWith('data:')) continue;
-              const dataStr = trimmed.slice(5).trim();
-              if (!dataStr || dataStr === '[DONE]') continue;
-              try {
-                const chunk = JSON.parse(dataStr);
-                const delta = chunk?.choices?.[0]?.delta;
-                if (delta?.reasoning_content) reasoning += delta.reasoning_content;
-                if (delta?.reasoning) reasoning += delta.reasoning;
-                if (delta?.content) rawContent += delta.content;
-                const live = extractLiveStreamPreview(rawContent, reasoning);
-                updateStreamingDraft({
-                  model,
-                  thinking: live.thinking,
-                  content: live.content,
-                  statusText: live.content ? '' : 'AI 正在思考劇情...'
-                });
-              } catch (e) {}
+              processLine(line);
             }
+          }
+          buffer += decoder.decode();
+          if (buffer.trim()) {
+            for (const line of buffer.split('\n')) {
+              processLine(line);
+            }
+          }
+          if (!sawStreamEnd) {
+            throw new Error(`${providerLabel} 串流中途異常中斷，未收到完整回覆`);
           }
         } else {
           const data = await res.json();
@@ -2191,8 +2374,8 @@ ${cluesBlock}
           reasoning = choice?.reasoning_content || choice?.reasoning || '';
         }
       } catch (err) {
-        if (activeAbortController && activeAbortController.signal.aborted) {
-          if (rawContent.trim()) {
+        if (userAborted) {
+          if (appState.activeScriptId === script.id && rawContent.trim()) {
             const partial = parseAiOutput(rawContent, reasoning, script);
             partial.usedModel = model;
             return partial;
@@ -2204,7 +2387,7 @@ ${cluesBlock}
         }
         throw err;
       } finally {
-        clearTimeout(timeoutId);
+        if (timeoutId) clearTimeout(timeoutId);
       }
 
       if (!rawContent.trim()) throw new Error('API 未回傳有效內容');
@@ -2213,9 +2396,9 @@ ${cluesBlock}
       return parsed;
     }
 
-    function normalizeClaudeMessages(rawMessages) {
+    function normalizeClaudeMessages(rawSlice, hasOlderHistory = false) {
       const normalized = [];
-      for (const m of rawMessages) {
+      for (const m of rawSlice) {
         const role = m.role === 'ai' ? 'assistant' : 'user';
         const text = (m.role === 'director' ? `[導演指令] ${m.content}` : String(m.content || '')).trim();
         if (!text) continue;
@@ -2225,34 +2408,60 @@ ${cluesBlock}
           normalized.push({ role, content: text });
         }
       }
-      if (normalized.length === 0 || normalized[0].role !== 'user') {
-        normalized.unshift({ role: 'user', content: '請根據劇本設定展開第一幕。' });
+      if (normalized.length === 0) {
+        return [{
+          role: 'user',
+          content: hasOlderHistory ? '請承接前情提要與劇本設定，繼續推進下一幕劇情。' : '請根據劇本設定展開第一幕。'
+        }];
+      }
+      if (normalized[0].role === 'assistant') {
+        if (hasOlderHistory && normalized.length > 1) {
+          normalized.shift();
+        } else {
+          normalized.unshift({
+            role: 'user',
+            content: '（以下為劇本既有開場段落，請作為前文背景承接，勿重複開場）'
+          });
+        }
+      }
+      if (normalized[normalized.length - 1].role === 'assistant') {
+        normalized.push({ role: 'user', content: '請承接上述劇情繼續自然推進下一段發展。' });
       }
       return normalized;
     }
 
     async function callRealClaude(script) {
       const cfg = appState.aiConfig;
-      const apiKey = (cfg.apiKey || '').trim();
+      const apiKey = (cfg.apiKeys?.claude || (cfg.provider === 'claude' ? cfg.apiKey : '') || '').trim();
       if (!apiKey) throw new Error('請先在右上角「AI 設定」中填寫 Anthropic Claude API Key');
 
-      const model = (cfg.model || 'claude-sonnet-4-5').trim();
+      const model = (cfg.model || 'claude-sonnet-5-5').trim();
       const systemPrompt = buildSystemPrompt(script);
       const winSize = Math.min(60, Math.max(6, Number(cfg.memoryWindow) || 20));
-      const normalizedMsgs = normalizeClaudeMessages(script.messages.slice(-winSize));
-      const claudeTemp = Math.min(1, Math.max(0, Number(cfg.temperature) || 0.8));
+      const allValid = getValidStoryMessages(script);
+      const slice = allValid.slice(-winSize);
+      const normalizedMsgs = normalizeClaudeMessages(slice, allValid.length > slice.length);
 
       updateStreamingDraft({ model, statusText: `正在連線 Claude (${model}) 進行串流推演...` });
       const reqController = new AbortController();
-      const onUserAbort = () => reqController.abort();
+      let userAborted = false;
+      const onUserAbort = () => {
+        userAborted = true;
+        reqController.abort();
+      };
       if (activeAbortController) {
         activeAbortController.signal.addEventListener('abort', onUserAbort, { once: true });
       }
       let timedOut = false;
-      const timeoutId = setTimeout(() => {
-        timedOut = true;
-        reqController.abort();
-      }, 25000);
+      let timeoutId = null;
+      const resetChunkTimeout = () => {
+        if (timeoutId) clearTimeout(timeoutId);
+        timeoutId = setTimeout(() => {
+          timedOut = true;
+          reqController.abort();
+        }, 25000);
+      };
+      resetChunkTimeout();
 
       let rawContent = '';
       let reasoning = '';
@@ -2270,7 +2479,6 @@ ${cluesBlock}
             max_tokens: 4096,
             system: systemPrompt,
             messages: normalizedMsgs,
-            temperature: claudeTemp,
             stream: true
           }),
           signal: reqController.signal
@@ -2283,43 +2491,65 @@ ${cluesBlock}
 
         const contentType = res.headers.get('content-type') || '';
         if (contentType.includes('text/event-stream') && res.body) {
+          let sawMessageStop = false;
+          const processLine = (rawLine) => {
+            const trimmed = rawLine.trim();
+            if (!trimmed.startsWith('data:')) return;
+            const dataStr = trimmed.slice(5).trim();
+            if (!dataStr || dataStr === '[DONE]') return;
+            let evt;
+            try {
+              evt = JSON.parse(dataStr);
+            } catch (parseErr) {
+              return;
+            }
+            if (evt?.type === 'error' || evt?.error) {
+              throw new Error(`Claude 串流錯誤：${evt?.error?.message || evt?.message || '未知錯誤'}`);
+            }
+            if (evt?.type === 'message_delta' && evt?.delta?.stop_reason === 'refusal') {
+              throw new Error('Claude 因政策限制拒絕此次推演');
+            }
+            if (evt?.type === 'message_stop' || (evt?.type === 'message_delta' && evt?.delta?.stop_reason)) {
+              sawMessageStop = true;
+            }
+            if (evt?.type === 'content_block_delta' && evt.delta) {
+              if (evt.delta.type === 'thinking_delta' && evt.delta.thinking) {
+                reasoning += evt.delta.thinking;
+              } else if (evt.delta.type === 'text_delta' && evt.delta.text) {
+                rawContent += evt.delta.text;
+              }
+              const live = extractLiveStreamPreview(rawContent, reasoning);
+              updateStreamingDraft({
+                model,
+                thinking: live.thinking,
+                content: live.content,
+                statusText: live.content ? '' : 'Claude 正在思考劇情...'
+              });
+            }
+          };
+
           const reader = res.body.getReader();
           const decoder = new TextDecoder('utf-8');
           let buffer = '';
-          let gotFirst = false;
           while (true) {
+            resetChunkTimeout();
             const { done, value } = await reader.read();
             if (done) break;
-            if (!gotFirst) {
-              gotFirst = true;
-              clearTimeout(timeoutId);
-            }
             buffer += decoder.decode(value, { stream: true });
             const lines = buffer.split('\n');
             buffer = lines.pop() || '';
             for (const line of lines) {
-              const trimmed = line.trim();
-              if (!trimmed.startsWith('data:')) continue;
-              const dataStr = trimmed.slice(5).trim();
-              if (!dataStr || dataStr === '[DONE]') continue;
-              try {
-                const evt = JSON.parse(dataStr);
-                if (evt?.type === 'content_block_delta' && evt.delta) {
-                  if (evt.delta.type === 'thinking_delta' && evt.delta.thinking) {
-                    reasoning += evt.delta.thinking;
-                  } else if (evt.delta.type === 'text_delta' && evt.delta.text) {
-                    rawContent += evt.delta.text;
-                  }
-                  const live = extractLiveStreamPreview(rawContent, reasoning);
-                  updateStreamingDraft({
-                    model,
-                    thinking: live.thinking,
-                    content: live.content,
-                    statusText: live.content ? '' : 'Claude 正在思考劇情...'
-                  });
-                }
-              } catch (e) {}
+              processLine(line);
             }
+          }
+          buffer += decoder.decode();
+          if (buffer.trim()) {
+            for (const line of buffer.split('\n')) {
+              processLine(line);
+            }
+          }
+          if (!sawMessageStop) {
+            throw new Error('Claude 串流中途異常中斷，未收到完整回覆');
           }
         } else {
           const data = await res.json();
@@ -2330,8 +2560,8 @@ ${cluesBlock}
           }
         }
       } catch (err) {
-        if (activeAbortController && activeAbortController.signal.aborted) {
-          if (rawContent.trim()) {
+        if (userAborted) {
+          if (appState.activeScriptId === script.id && rawContent.trim()) {
             const partial = parseAiOutput(rawContent, reasoning, script);
             partial.usedModel = model;
             return partial;
@@ -2343,7 +2573,7 @@ ${cluesBlock}
         }
         throw err;
       } finally {
-        clearTimeout(timeoutId);
+        if (timeoutId) clearTimeout(timeoutId);
       }
 
       if (!rawContent.trim()) throw new Error('Claude API 未回傳有效內容');
@@ -2354,8 +2584,9 @@ ${cluesBlock}
 
     async function handleAutoSummarize() {
       const script = getActiveScript();
-      if (!script || script.messages.length < 2) {
-        showToast('對話紀錄至少需要 2 則才能整理摘要', 'warn');
+      const validMsgs = getValidStoryMessages(script);
+      if (!script || validMsgs.length < 2) {
+        showToast('有效對話紀錄至少需要 2 則才能整理摘要', 'warn');
         return;
       }
       const btn = document.getElementById('btnAutoSummarize');
@@ -2367,7 +2598,7 @@ ${cluesBlock}
 
       try {
         const cfg = appState.aiConfig;
-        const recentTranscript = script.messages.slice(-40).map((m, i) => {
+        const recentTranscript = validMsgs.slice(-40).map((m, i) => {
           const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
           const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, 220);
           return `${i + 1}. [${roleLabel}] ${clean}`;
@@ -2375,19 +2606,18 @@ ${cluesBlock}
 
         let summaryText = '';
         if (cfg.provider === 'mock') {
-          const bullets = script.messages.slice(-8).map(m => {
+          const bullets = validMsgs.slice(-8).map(m => {
             const roleLabel = m.role === 'ai' ? '劇情' : (m.role === 'director' ? '導演' : '行動');
             const firstLine = String(m.content || '').split(/\n+/)[0].replace(/\s+/g, ' ').trim().slice(0, 56);
             return `• [${roleLabel}] ${firstLine}${String(m.content || '').length > 56 ? '…' : ''}`;
           });
           summaryText = bullets.join('\n');
         } else {
-          const apiKey = (cfg.apiKey || '').trim();
-          if (!apiKey) throw new Error('請先在「AI 設定」填寫 API Key，或切回模擬模式');
-
           const prompt = `請將以下互動劇本的既有前情提要與對話紀錄，整理成精簡的繁體中文「前情提要」（150～280 字，條列重點：已發生關鍵事件、重要人物動向、未解伏筆）。不要輸出任何 XML 標籤或客套語。\n\n【劇本】${script.title}\n【既有摘要】${script.storySummary || '（無）'}\n【近期紀錄】\n${recentTranscript}`;
 
           if (cfg.provider === 'gemini') {
+            const apiKey = (cfg.apiKeys?.gemini || cfg.apiKey || '').trim();
+            if (!apiKey) throw new Error('請先在「AI 設定」填寫 Gemini API Key');
             const model = (cfg.model || 'gemini-3.5-flash-lite').trim().replace(/^models\//, '');
             const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
               method: 'POST',
@@ -2408,7 +2638,9 @@ ${cluesBlock}
             const parts = data?.candidates?.[0]?.content?.parts || [];
             summaryText = parts.filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
           } else if (cfg.provider === 'claude') {
-            const model = (cfg.model || 'claude-sonnet-4-5').trim();
+            const apiKey = (cfg.apiKeys?.claude || cfg.apiKey || '').trim();
+            if (!apiKey) throw new Error('請先在「AI 設定」填寫 Claude API Key');
+            const model = (cfg.model || 'claude-sonnet-5-5').trim();
             const res = await fetch('https://api.anthropic.com/v1/messages', {
               method: 'POST',
               headers: {
@@ -2421,7 +2653,6 @@ ${cluesBlock}
                 model,
                 max_tokens: 1024,
                 messages: [{ role: 'user', content: prompt }],
-                temperature: 0.4,
                 stream: false
               })
             });
@@ -2435,7 +2666,13 @@ ${cluesBlock}
           } else {
             const baseUrl = (cfg.provider === 'xai' ? 'https://api.x.ai/v1' : (cfg.baseUrl || 'https://api.openai.com/v1')).trim().replace(/\/+$/, '');
             if (!baseUrl.startsWith('https://')) throw new Error('基於安全限制，API Base URL 必須以 https:// 開頭');
-            const model = (cfg.model || (cfg.provider === 'xai' ? 'grok-3-mini' : 'gpt-4.1-mini')).trim();
+            const apiKey = (
+              cfg.provider === 'xai'
+                ? (cfg.apiKeys?.xai || cfg.apiKey)
+                : (cfg.apiKeysByBaseUrl?.[normalizeBaseUrlKey(baseUrl)] || cfg.apiKey)
+            ).trim();
+            if (!apiKey) throw new Error('請先在「AI 設定」填寫對應的 API Key');
+            const model = (cfg.model || (cfg.provider === 'xai' ? 'grok-4.3' : defaultModelForBaseUrl(baseUrl))).trim();
             const res = await fetch(`${baseUrl}/chat/completions`, {
               method: 'POST',
               headers: {
@@ -2503,7 +2740,7 @@ ${cluesBlock}
         lines.push('');
       }
       lines.push('---', '', '## 故事正文', '');
-      script.messages.forEach((m, idx) => {
+      getValidStoryMessages(script).forEach((m, idx) => {
         if (m.role === 'ai') {
           lines.push(`### 第 ${idx + 1} 幕${m.timestamp ? ` · ${m.timestamp}` : ''}`);
           if (includeThinking && m.thinking) {
@@ -2705,7 +2942,7 @@ ${cluesBlock}
       scrollToBottom();
 
       try {
-        const lastUserMsg = [...script.messages].reverse().find(m => m.role !== 'ai');
+        const lastUserMsg = [...getValidStoryMessages(script)].reverse().find(m => m.role !== 'ai');
         let result;
         if (appState.aiConfig.provider === 'gemini') {
           result = await callRealGemini(script);
@@ -2714,8 +2951,9 @@ ${cluesBlock}
         } else if (appState.aiConfig.provider === 'xai') {
           result = await callRealOpenAI(script, {
             baseUrl: 'https://api.x.ai/v1',
-            defaultModel: 'grok-3-mini',
-            providerLabel: 'xAI Grok'
+            defaultModel: 'grok-4.3',
+            providerLabel: 'xAI Grok',
+            providerKey: 'xai'
           });
         } else if (appState.aiConfig.provider === 'openai') {
           result = await callRealOpenAI(script);
@@ -2873,7 +3111,9 @@ ${cluesBlock}
       const script = getActiveScript();
       const idx = script.messages.findIndex(m => m.id === msgId);
       if (idx === -1) return;
-      createSnapshot(`重生成前備份（第 ${idx + 1} 則）`);
+      if (!script.messages[idx]?.isError) {
+        createSnapshot(`重生成前備份（第 ${idx + 1} 則）`);
+      }
       script.messages = script.messages.slice(0, idx);
       saveState();
       await triggerAiResponse();
@@ -3107,8 +3347,8 @@ ${cluesBlock}
 
     function defaultModelForProvider(provider) {
       if (provider === 'gemini') return 'gemini-3.5-flash-lite';
-      if (provider === 'claude') return 'claude-sonnet-4-5';
-      if (provider === 'xai') return 'grok-3-mini';
+      if (provider === 'claude') return 'claude-sonnet-5-5';
+      if (provider === 'xai') return 'grok-4.3';
       if (provider === 'openai') return 'gpt-4.1-mini';
       return 'gemini-3.5-flash-lite';
     }
@@ -3126,10 +3366,10 @@ ${cluesBlock}
         label.textContent = `Gemini (${appState.aiConfig.model || 'gemini-3.5-flash-lite'})`;
       } else if (p === 'claude') {
         dot.className = hasKey ? 'w-2 h-2 rounded-full bg-orange-500' : 'w-2 h-2 rounded-full bg-amber-500';
-        label.textContent = `Claude (${appState.aiConfig.model || 'claude-sonnet-4-5'})`;
+        label.textContent = `Claude (${appState.aiConfig.model || 'claude-sonnet-5-5'})`;
       } else if (p === 'xai') {
         dot.className = hasKey ? 'w-2 h-2 rounded-full bg-sky-500' : 'w-2 h-2 rounded-full bg-amber-500';
-        label.textContent = `xAI (${appState.aiConfig.model || 'grok-3-mini'})`;
+        label.textContent = `xAI (${appState.aiConfig.model || 'grok-4.3'})`;
       } else {
         dot.className = hasKey ? 'w-2 h-2 rounded-full bg-violet-500' : 'w-2 h-2 rounded-full bg-amber-500';
         label.textContent = `GPT/API (${appState.aiConfig.model || 'gpt-4.1-mini'})`;
@@ -3601,13 +3841,13 @@ ${cluesBlock}
           },
           {
             tone: 'slate',
-            heading: '3. 輕快經典備選：gpt-4o-mini',
-            model: 'gpt-4o-mini',
+            heading: '3. 輕快極省備選：gpt-4.1-nano',
+            model: 'gpt-4.1-nano',
             url: 'https://api.openai.com/v1',
-            desc: '延遲低、單價更省，適合快速測試劇本分支或短回合高頻互動。'
+            desc: '延遲低、單價極低，適合快速測試劇本分支或短回合高頻互動。'
           }
         ],
-        tip: '點上方「套用」會切換至 OpenAI 官方端點，下方也可選 DeepSeek / OpenRouter / Groq 一鍵預設。',
+        tip: '點上方「套用」會切換至 OpenAI 官方端點並切到 OpenAI 專屬金鑰，不會把別家 Key 帶過來。',
         linkText: '前往 OpenAI Platform →',
         linkUrl: 'https://platform.openai.com/'
       },
@@ -3616,10 +3856,10 @@ ${cluesBlock}
         items: [
           {
             tone: 'sky',
-            heading: '1. 主力敘事：deepseek-chat',
-            model: 'deepseek-chat',
+            heading: '1. 主力敘事：deepseek-flash',
+            model: 'deepseek-flash',
             url: 'https://api.deepseek.com/v1',
-            desc: '中文小說文筆極佳、價格極低，擅長古風武俠、都市情感與懸疑氛圍渲染。'
+            desc: '高速高吞吐且保留極佳中文小說文筆，價格極低，擅長古風武俠、都市情感與懸疑渲染。'
           },
           {
             tone: 'indigo',
@@ -3629,7 +3869,7 @@ ${cluesBlock}
             desc: '支援思考鏈 reasoning_content，適合高難度本格推理與嚴謹伏筆佈局（首字稍慢）。'
           }
         ],
-        tip: '使用 DeepSeek 請貼上 DeepSeek Platform 申請的專屬 API Key。',
+        tip: '使用 DeepSeek 請貼上 DeepSeek Platform 申請的專屬 API Key（依 Base URL 獨立儲存）。',
         linkText: '前往 DeepSeek Platform →',
         linkUrl: 'https://platform.deepseek.com/'
       },
@@ -3638,27 +3878,27 @@ ${cluesBlock}
         items: [
           {
             tone: 'violet',
-            heading: '1. 扮演王牌：anthropic/claude-sonnet-4',
-            model: 'anthropic/claude-sonnet-4',
+            heading: '1. 扮演王牌：anthropic/claude-sonnet-5.5',
+            model: 'anthropic/claude-sonnet-5.5',
             url: 'https://openrouter.ai/api/v1',
-            desc: '透過 OpenRouter 統一帳單呼叫 Claude Sonnet，角色心理張力與文筆表現極佳。'
-          },
-          {
-            tone: 'emerald',
-            heading: '2. 免費高 CP：deepseek/deepseek-chat-v3-0324:free',
-            model: 'deepseek/deepseek-chat-v3-0324:free',
-            url: 'https://openrouter.ai/api/v1',
-            desc: 'OpenRouter 提供每日免費額度（帶 :free 後綴），適合零成本體驗 DeepSeek。'
+            desc: '透過 OpenRouter 統一帳單呼叫 Claude Sonnet 5.5，角色心理張力與文筆表現極佳。'
           },
           {
             tone: 'sky',
-            heading: '3. 高速均衡：openai/gpt-4.1-mini',
-            model: 'openai/gpt-4.1-mini',
+            heading: '2. 高 CP 敘事：deepseek/deepseek-v4.1-flash',
+            model: 'deepseek/deepseek-v4.1-flash',
             url: 'https://openrouter.ai/api/v1',
-            desc: '格式穩定、不太挑系統提示詞，適合多角色劇本日常推進。'
+            desc: '高速度與高性價比的中文小說敘事模型，長對話表現流暢。'
+          },
+          {
+            tone: 'emerald',
+            heading: '3. 開源旗艦：openai/gpt-oss-120b',
+            model: 'openai/gpt-oss-120b',
+            url: 'https://openrouter.ai/api/v1',
+            desc: 'OpenAI 開源權重旗艦推理模型，格式穩定且價格親民。'
           }
         ],
-        tip: '只需一把 OpenRouter Key 就能自由填寫站上任意 model slug（含 :free 免費模型）。',
+        tip: 'OpenRouter 金鑰與其他相容站點完全分開儲存，可自由填入站上任意 model slug。',
         linkText: '前往 OpenRouter 模型列表 →',
         linkUrl: 'https://openrouter.ai/models'
       },
@@ -3667,20 +3907,20 @@ ${cluesBlock}
         items: [
           {
             tone: 'amber',
-            heading: '1. 免費主力：llama-3.3-70b-versatile',
-            model: 'llama-3.3-70b-versatile',
+            heading: '1. 免費主力：openai/gpt-oss-120b',
+            model: 'openai/gpt-oss-120b',
             url: 'https://api.groq.com/openai/v1',
-            desc: 'Groq 提供免費額度且生成速度飛快（幾乎秒回），繁中對白與劇本指令表現穩健。'
+            desc: 'Groq 免費提供高速推論（~500 tokens/s），適合高頻率互動扮演與複雜指令遵循。'
           },
           {
             tone: 'slate',
-            heading: '2. 極速輕量：llama-3.1-8b-instant',
-            model: 'llama-3.1-8b-instant',
+            heading: '2. 極速輕量：openai/gpt-oss-20b',
+            model: 'openai/gpt-oss-20b',
             url: 'https://api.groq.com/openai/v1',
-            desc: '極致低延遲與高免費配額，適合極短回合或純動作推進。'
+            desc: '極致低延遲（~1,000 tokens/s）與高免費配額，適合短回合或快速分支試玩。'
           }
         ],
-        tip: 'Groq 免費額度適合高頻試玩，請貼上 gsk_ 開頭的 Groq API Key。',
+        tip: '請貼上 gsk_ 開頭的 Groq 專屬 API Key（換網址或點套用不會沿用 OpenAI Key）。',
         linkText: '前往 Groq Console →',
         linkUrl: 'https://console.groq.com/'
       },
@@ -3689,24 +3929,24 @@ ${cluesBlock}
         items: [
           {
             tone: 'orange',
-            heading: '1. 角色扮演首選：claude-sonnet-4-5',
-            model: 'claude-sonnet-4-5',
-            desc: '文字扮演主力，細膩心理描寫、人物張力、對話節奏與潛台詞表現最強。'
+            heading: '1. 角色扮演首選：claude-sonnet-5-5',
+            model: 'claude-sonnet-5-5',
+            desc: '新一代扮演主力，細膩心理描寫、人物張力、對話節奏與潛台詞表現最強且回應更快。'
           },
           {
             tone: 'emerald',
-            heading: '2. 輕快省費：claude-haiku-4-5',
-            model: 'claude-haiku-4-5',
+            heading: '2. 輕快省費：claude-haiku-5-5',
+            model: 'claude-haiku-5-5',
             desc: '回應最快、成本最低，適合日常推進劇情或頻繁互動的支線場景。'
           },
           {
             tone: 'indigo',
-            heading: '3. 頂級長線推理：claude-opus-4-1',
-            model: 'claude-opus-4-1',
+            heading: '3. 頂級長線推理：claude-opus-5-5',
+            model: 'claude-opus-5-5',
             desc: '複雜群像戲、多重伏筆回收與高潮大場面最強，但費用最高。'
           }
         ],
-        tip: 'Anthropic 溫度上限為 1.0（程式會自動限制），且已自動附帶瀏覽器直連 CORS 標頭。',
+        tip: 'Claude 5.5 已停用自訂 temperature 參數（系統已自動省略並停用滑桿），並已自動附帶瀏覽器直連 CORS 標頭。',
         linkText: '前往 Anthropic Console →',
         linkUrl: 'https://console.anthropic.com/'
       },
@@ -3715,21 +3955,15 @@ ${cluesBlock}
         items: [
           {
             tone: 'sky',
-            heading: '1. 日常首選：grok-3-mini',
-            model: 'grok-3-mini',
-            desc: '便宜、反應快、語氣生動帶幽默感，適合日常扮演與輕鬆或黑色幽默題材。'
-          },
-          {
-            tone: 'indigo',
-            heading: '2. 敘事進階：grok-3',
-            model: 'grok-3',
-            desc: '敘事層次、角色性格維持與衝突張力更完整，長線對話穩定度佳。'
+            heading: '1. 日常與長線首選：grok-4.3',
+            model: 'grok-4.3',
+            desc: '百萬上下文、反應快、語氣生動且指令遵循穩定，適合各類型文字劇本扮演。'
           },
           {
             tone: 'violet',
-            heading: '3. 旗艦推理：grok-4',
-            model: 'grok-4',
-            desc: '最強世界觀推演與邏輯推理能力，適合硬核懸疑、科幻或策略劇本。'
+            heading: '2. 旗艦深度推理：grok-4.7',
+            model: 'grok-4.7',
+            desc: '最強世界觀推演與複雜多方博弈能力，適合硬核懸疑、科幻或策略劇本。'
           }
         ],
         tip: '已內建 xAI 原生端點 https://api.x.ai/v1，只需貼上 xai- 開頭的 API Key 即可串流推演。',
@@ -3871,18 +4105,21 @@ ${cluesBlock}
 
     let tempSelectedProvider = 'mock';
     let tempApiKeys = { gemini: '', openai: '', claude: '', xai: '' };
+    let tempApiKeysByBaseUrl = {};
+    let tempOpenaiBaseUrl = 'https://api.openai.com/v1';
     let tempModelsByProvider = {
       gemini: 'gemini-3.5-flash-lite',
       openai: 'gpt-4.1-mini',
-      claude: 'claude-sonnet-4-5',
-      xai: 'grok-3-mini'
+      claude: 'claude-sonnet-5-5',
+      xai: 'grok-4.3'
     };
+    let tempModelsByBaseUrl = {};
 
     function keyLabelForProvider(provider) {
       if (provider === 'gemini') return 'Gemini API Key（支援 AIza / AQ.，各引擎金鑰獨立儲存）';
       if (provider === 'claude') return 'Anthropic Claude API Key（sk-ant-...，各引擎金鑰獨立儲存）';
       if (provider === 'xai') return 'xAI Grok API Key（xai-...，各引擎金鑰獨立儲存）';
-      if (provider === 'openai') return 'OpenAI / 相容站點 API Key（如 sk-...，各引擎金鑰獨立儲存）';
+      if (provider === 'openai') return 'API Key（依 Base URL 獨立儲存，切換站點不會混用）';
       return 'API Key（預設僅保留於目前分頁，各引擎金鑰獨立儲存）';
     }
 
@@ -3890,8 +4127,26 @@ ${cluesBlock}
       if (provider === 'gemini') return '貼上 Gemini API Key（AIza... 或 AQ....）';
       if (provider === 'claude') return '貼上 Anthropic API Key（sk-ant-...）';
       if (provider === 'xai') return '貼上 xAI API Key（xai-...）';
-      if (provider === 'openai') return '貼上 OpenAI / 相容站點 API Key（sk-...）';
+      if (provider === 'openai') return '貼上目前 Base URL 對應的 API Key（sk-... / gsk_...）';
       return '貼上 API Key...';
+    }
+
+    function switchOpenaiBaseUrlInModal(newUrl, forcedModel = null, savePrev = true) {
+      const keyInput = document.getElementById('inputApiKey');
+      const modelInput = document.getElementById('inputApiModel');
+      if (savePrev && tempSelectedProvider === 'openai' && tempOpenaiBaseUrl) {
+        tempApiKeysByBaseUrl[tempOpenaiBaseUrl] = keyInput.value.trim();
+        const prevModel = modelInput.value.trim();
+        if (prevModel) tempModelsByBaseUrl[tempOpenaiBaseUrl] = prevModel;
+      }
+      tempOpenaiBaseUrl = normalizeBaseUrlKey(newUrl);
+      keyInput.value = tempApiKeysByBaseUrl[tempOpenaiBaseUrl] || '';
+      const nextModel = forcedModel || tempModelsByBaseUrl[tempOpenaiBaseUrl] || defaultModelForBaseUrl(tempOpenaiBaseUrl);
+      modelInput.value = nextModel;
+      modelInput.placeholder = defaultModelForBaseUrl(tempOpenaiBaseUrl);
+      if (forcedModel) {
+        tempModelsByBaseUrl[tempOpenaiBaseUrl] = forcedModel;
+      }
     }
 
     function openAiSettingsModal() {
@@ -3903,17 +4158,28 @@ ${cluesBlock}
         xai: '',
         ...(cfg.apiKeys && typeof cfg.apiKeys === 'object' ? cfg.apiKeys : {})
       };
-      if (cfg.provider !== 'mock' && cfg.apiKey && !tempApiKeys[cfg.provider]) {
+      tempApiKeysByBaseUrl = {
+        ...(cfg.apiKeysByBaseUrl && typeof cfg.apiKeysByBaseUrl === 'object' ? cfg.apiKeysByBaseUrl : {})
+      };
+      tempOpenaiBaseUrl = normalizeBaseUrlKey(cfg.baseUrl);
+      if (cfg.provider === 'openai' && cfg.apiKey && !tempApiKeysByBaseUrl[tempOpenaiBaseUrl]) {
+        tempApiKeysByBaseUrl[tempOpenaiBaseUrl] = cfg.apiKey;
+      } else if (cfg.provider !== 'mock' && cfg.provider !== 'openai' && cfg.apiKey && !tempApiKeys[cfg.provider]) {
         tempApiKeys[cfg.provider] = cfg.apiKey;
       }
       tempModelsByProvider = {
         gemini: 'gemini-3.5-flash-lite',
         openai: 'gpt-4.1-mini',
-        claude: 'claude-sonnet-4-5',
-        xai: 'grok-3-mini',
+        claude: 'claude-sonnet-5-5',
+        xai: 'grok-4.3',
         ...(cfg.modelsByProvider && typeof cfg.modelsByProvider === 'object' ? cfg.modelsByProvider : {})
       };
-      if (cfg.provider !== 'mock' && cfg.model) {
+      tempModelsByBaseUrl = {
+        ...(cfg.modelsByBaseUrl && typeof cfg.modelsByBaseUrl === 'object' ? cfg.modelsByBaseUrl : {})
+      };
+      if (cfg.provider === 'openai' && cfg.model) {
+        tempModelsByBaseUrl[tempOpenaiBaseUrl] = cfg.model;
+      } else if (cfg.provider !== 'mock' && cfg.model) {
         tempModelsByProvider[cfg.provider] = cfg.model;
       }
       document.getElementById('inputApiBaseUrl').value = cfg.baseUrl || 'https://api.openai.com/v1';
@@ -3935,9 +4201,15 @@ ${cluesBlock}
       const keyInput = document.getElementById('inputApiKey');
       const modelInput = document.getElementById('inputApiModel');
       if (!opts.skipSavePrev && tempSelectedProvider !== 'mock') {
-        tempApiKeys[tempSelectedProvider] = keyInput.value.trim();
-        const prevModel = modelInput.value.trim();
-        if (prevModel) tempModelsByProvider[tempSelectedProvider] = prevModel;
+        const curKey = keyInput.value.trim();
+        const curModel = modelInput.value.trim();
+        if (tempSelectedProvider === 'openai') {
+          tempApiKeysByBaseUrl[tempOpenaiBaseUrl] = curKey;
+          if (curModel) tempModelsByBaseUrl[tempOpenaiBaseUrl] = curModel;
+        } else {
+          tempApiKeys[tempSelectedProvider] = curKey;
+          if (curModel) tempModelsByProvider[tempSelectedProvider] = curModel;
+        }
       }
 
       tempSelectedProvider = provider;
@@ -3976,10 +4248,27 @@ ${cluesBlock}
       const keyLabelEl = document.getElementById('labelApiKeyTitle');
       if (keyLabelEl) keyLabelEl.textContent = keyLabelForProvider(provider);
 
+      const tempInput = document.getElementById('inputTemperature');
+      const tempLabel = document.getElementById('tempValLabel');
+      if (tempInput && tempLabel) {
+        const isClaude = provider === 'claude';
+        tempInput.disabled = isClaude;
+        tempInput.classList.toggle('opacity-50', isClaude);
+        tempInput.classList.toggle('cursor-not-allowed', isClaude);
+        tempLabel.textContent = isClaude ? '官方預設' : String(tempInput.value);
+      }
+
       keyInput.placeholder = keyPlaceholderForProvider(provider);
-      keyInput.value = provider === 'mock' ? '' : (tempApiKeys[provider] || '');
-      modelInput.placeholder = defaultModelForProvider(provider);
-      if (provider !== 'mock') {
+      if (provider === 'mock') {
+        keyInput.value = '';
+      } else if (provider === 'openai') {
+        tempOpenaiBaseUrl = normalizeBaseUrlKey(document.getElementById('inputApiBaseUrl').value);
+        keyInput.value = tempApiKeysByBaseUrl[tempOpenaiBaseUrl] || '';
+        modelInput.placeholder = defaultModelForBaseUrl(tempOpenaiBaseUrl);
+        modelInput.value = tempModelsByBaseUrl[tempOpenaiBaseUrl] || defaultModelForBaseUrl(tempOpenaiBaseUrl);
+      } else {
+        keyInput.value = tempApiKeys[provider] || '';
+        modelInput.placeholder = defaultModelForProvider(provider);
         modelInput.value = tempModelsByProvider[provider] || defaultModelForProvider(provider);
       }
 
@@ -4521,10 +4810,7 @@ ${cluesBlock}
         const btn = e.target.closest('[data-preset-url]');
         if (btn) {
           document.getElementById('inputApiBaseUrl').value = btn.dataset.presetUrl;
-          document.getElementById('inputApiModel').value = btn.dataset.presetModel;
-          if (tempSelectedProvider !== 'mock') {
-            tempModelsByProvider[tempSelectedProvider] = btn.dataset.presetModel;
-          }
+          switchOpenaiBaseUrlInModal(btn.dataset.presetUrl, btn.dataset.presetModel, true);
           const guidePop = document.getElementById('modelGuidePopover');
           if (guidePop && !guidePop.classList.contains('hidden')) {
             renderModelGuideContent(tempSelectedProvider);
@@ -4533,7 +4819,21 @@ ${cluesBlock}
           showToast(`已套用預設：${btn.dataset.presetName || btn.textContent.trim()}`, 'info');
         }
       });
-      document.getElementById('inputApiBaseUrl').addEventListener('input', () => {
+      const baseUrlInputEl = document.getElementById('inputApiBaseUrl');
+      baseUrlInputEl.addEventListener('focus', () => {
+        if (tempSelectedProvider === 'openai' && tempOpenaiBaseUrl) {
+          tempApiKeysByBaseUrl[tempOpenaiBaseUrl] = document.getElementById('inputApiKey').value.trim();
+          const curModel = document.getElementById('inputApiModel').value.trim();
+          if (curModel) tempModelsByBaseUrl[tempOpenaiBaseUrl] = curModel;
+        }
+      });
+      baseUrlInputEl.addEventListener('input', (e) => {
+        if (tempSelectedProvider === 'openai') {
+          const nextKey = normalizeBaseUrlKey(e.target.value);
+          if (nextKey !== tempOpenaiBaseUrl) {
+            switchOpenaiBaseUrlInModal(e.target.value, null, false);
+          }
+        }
         const guidePop = document.getElementById('modelGuidePopover');
         if (guidePop && !guidePop.classList.contains('hidden')) {
           renderModelGuideContent(tempSelectedProvider);
@@ -4564,12 +4864,16 @@ ${cluesBlock}
       modelGuidePop.addEventListener('click', (e) => {
         const pickBtn = e.target.closest('[data-pick-model]');
         if (pickBtn) {
-          document.getElementById('inputApiModel').value = pickBtn.dataset.pickModel;
-          if (tempSelectedProvider !== 'mock') {
-            tempModelsByProvider[tempSelectedProvider] = pickBtn.dataset.pickModel;
-          }
-          if (pickBtn.dataset.pickUrl) {
+          if (pickBtn.dataset.pickUrl && tempSelectedProvider === 'openai') {
             document.getElementById('inputApiBaseUrl').value = pickBtn.dataset.pickUrl;
+            switchOpenaiBaseUrlInModal(pickBtn.dataset.pickUrl, pickBtn.dataset.pickModel, true);
+          } else {
+            document.getElementById('inputApiModel').value = pickBtn.dataset.pickModel;
+            if (tempSelectedProvider === 'openai') {
+              tempModelsByBaseUrl[tempOpenaiBaseUrl] = pickBtn.dataset.pickModel;
+            } else if (tempSelectedProvider !== 'mock') {
+              tempModelsByProvider[tempSelectedProvider] = pickBtn.dataset.pickModel;
+            }
           }
           closeModelGuidePopover();
           showToast(`已填入推薦模型：${pickBtn.dataset.pickModel}`, 'success');
@@ -4600,7 +4904,14 @@ ${cluesBlock}
       });
       document.getElementById('btnClearApiKey').addEventListener('click', () => {
         document.getElementById('inputApiKey').value = '';
-        if (tempSelectedProvider !== 'mock') {
+        if (tempSelectedProvider === 'openai') {
+          tempApiKeysByBaseUrl[tempOpenaiBaseUrl] = '';
+          tempApiKeys.openai = '';
+          if (appState.aiConfig.apiKeysByBaseUrl) {
+            appState.aiConfig.apiKeysByBaseUrl[tempOpenaiBaseUrl] = '';
+          }
+          if (appState.aiConfig.apiKeys) appState.aiConfig.apiKeys.openai = '';
+        } else if (tempSelectedProvider !== 'mock') {
           tempApiKeys[tempSelectedProvider] = '';
           if (appState.aiConfig.apiKeys) {
             appState.aiConfig.apiKeys[tempSelectedProvider] = '';
@@ -4614,27 +4925,42 @@ ${cluesBlock}
         showToast('已清除目前引擎的 API Key', 'info');
       });
       document.getElementById('btnSaveAiSettings').addEventListener('click', () => {
-        const baseUrl = document.getElementById('inputApiBaseUrl').value.trim();
-        if (tempSelectedProvider === 'openai' && baseUrl && !baseUrl.startsWith('https://')) {
+        const baseUrlRaw = document.getElementById('inputApiBaseUrl').value.trim();
+        const finalBaseUrl = (baseUrlRaw || 'https://api.openai.com/v1').replace(/\/+$/, '');
+        if (tempSelectedProvider === 'openai' && baseUrlRaw && !baseUrlRaw.startsWith('https://')) {
           showToast('API Base URL 必須以 https:// 開頭', 'error');
           return;
         }
-        if (tempSelectedProvider !== 'mock') {
-          tempApiKeys[tempSelectedProvider] = document.getElementById('inputApiKey').value.trim();
-          tempModelsByProvider[tempSelectedProvider] = document.getElementById('inputApiModel').value.trim() || defaultModelForProvider(tempSelectedProvider);
+        const enteredKey = document.getElementById('inputApiKey').value.trim();
+        const enteredModel = document.getElementById('inputApiModel').value.trim();
+        const finalBaseKey = normalizeBaseUrlKey(finalBaseUrl);
+        if (tempSelectedProvider === 'openai') {
+          tempApiKeysByBaseUrl[finalBaseKey] = enteredKey;
+          tempModelsByBaseUrl[finalBaseKey] = enteredModel || defaultModelForBaseUrl(finalBaseKey);
+          tempApiKeys.openai = enteredKey;
+          tempModelsByProvider.openai = tempModelsByBaseUrl[finalBaseKey];
+        } else if (tempSelectedProvider !== 'mock') {
+          tempApiKeys[tempSelectedProvider] = enteredKey;
+          tempModelsByProvider[tempSelectedProvider] = enteredModel || defaultModelForProvider(tempSelectedProvider);
         }
-        const activeKey = tempSelectedProvider === 'mock' ? '' : (tempApiKeys[tempSelectedProvider] || '');
+        const activeKey = tempSelectedProvider === 'mock'
+          ? ''
+          : (tempSelectedProvider === 'openai' ? (tempApiKeysByBaseUrl[finalBaseKey] || '') : (tempApiKeys[tempSelectedProvider] || ''));
         const activeModel = tempSelectedProvider === 'mock'
           ? appState.aiConfig.model
-          : (tempModelsByProvider[tempSelectedProvider] || defaultModelForProvider(tempSelectedProvider));
+          : (tempSelectedProvider === 'openai'
+              ? (tempModelsByBaseUrl[finalBaseKey] || defaultModelForBaseUrl(finalBaseKey))
+              : (tempModelsByProvider[tempSelectedProvider] || defaultModelForProvider(tempSelectedProvider)));
         appState.aiConfig = {
           provider: tempSelectedProvider,
-          baseUrl: baseUrl || 'https://api.openai.com/v1',
+          baseUrl: finalBaseUrl,
           apiKey: activeKey,
           apiKeys: { ...tempApiKeys },
+          apiKeysByBaseUrl: { ...tempApiKeysByBaseUrl },
           persistApiKey: document.getElementById('togglePersistApiKey').checked,
           model: activeModel,
           modelsByProvider: { ...tempModelsByProvider },
+          modelsByBaseUrl: { ...tempModelsByBaseUrl },
           temperature: Number(document.getElementById('inputTemperature').value) || 0.8,
           thinkingLevel: document.getElementById('inputThinkingLevel').value || 'low',
           memoryWindow: Math.min(60, Math.max(6, Number(document.getElementById('inputMemoryWindow').value) || 20)),

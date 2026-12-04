@@ -26,9 +26,9 @@
 
 1. **內建模擬思考（Mock）**：免 API Key，可離線體驗打字機串流效果、角色互動與關鍵字登場機制。
 2. **Google Gemini 原生串流**：透過 `generativelanguage.googleapis.com` 原生 `streamGenerateContent` SSE 串流，支援 `thinkingConfig` 思考強度調整（壓低首字延遲）、指數退避重試與自動備援降級。
-3. **OpenAI GPT / 相容介面**：支援 OpenAI 官方及相容 `/chat/completions` 端點，內建 **OpenAI GPT、DeepSeek、OpenRouter、Groq** 一鍵站點預設，並支援 `reasoning_content` 顯示。
-4. **Anthropic Claude 原生串流**：直連 `api.anthropic.com/v1/messages`（含瀏覽器直連 CORS 標頭與 `thinking_delta` 解析），自動正規化交替對話序列並支援 `claude-sonnet-4-5`、`claude-haiku-4-5`、`claude-opus-4-1` 等型號。
-5. **xAI Grok 原生串流**：內建 `https://api.x.ai/v1` 端點，快速選取 `grok-3-mini`、`grok-3`、`grok-3-fast`、`grok-4` 等模型。
+3. **OpenAI GPT / 相容介面**：支援 OpenAI 官方及相容 `/chat/completions` 端點，內建 **OpenAI GPT（`gpt-4.1-mini`）、DeepSeek（`deepseek-flash`）、OpenRouter（`anthropic/claude-sonnet-5.5`）、Groq（`openai/gpt-oss-120b`）** 一鍵站點預設，並支援 `reasoning_content` 顯示。
+4. **Anthropic Claude 原生串流**：直連 `api.anthropic.com/v1/messages`（含瀏覽器直連 CORS 標頭、`thinking_delta` 解析與自動省略 `temperature`），自動正規化交替對話序列並支援 `claude-sonnet-5-5`、`claude-haiku-5-5`、`claude-opus-5-5`。
+5. **xAI Grok 原生串流**：內建 `https://api.x.ai/v1` 端點，快速選取 `grok-4.3` 與 `grok-4.7` 模型。
 
 ---
 
@@ -46,6 +46,6 @@
 
 ## 資料儲存與安全防護
 
-- **各引擎金鑰獨立隔離與不落地預設**：Gemini、OpenAI、Claude、xAI 的 API Key 分家儲存互不串流，預設僅暫存於目前分頁的 `sessionStorage`（關閉分頁即自動清除），並提供一鍵「清除」目前引擎金鑰；若在個人裝置需要長期記住，可手動勾選儲存至本機 `localStorage`。
+- **各引擎與站點金鑰獨立隔離與不落地預設**：Gemini、Claude、xAI 以及 OpenAI 相容模式下各 `Base URL`（如 `api.openai.com`、`api.deepseek.com`、`api.groq.com`、`openrouter.ai`）的 API Key 皆分開獨立儲存，切換引擎或站點網址時不會誤送別家金鑰；預設僅暫存於目前分頁的 `sessionStorage`（關閉分頁即自動清除），並提供一鍵「清除」目前引擎／站點金鑰；若在個人裝置需要長期記住，可手動勾選儲存至本機 `localStorage`。
 - **靜態 CSS 與嚴格傳輸防護**：已將 Tailwind Play CDN 改為預編譯本地 [tailwind.min.css](./tailwind.min.css)，移除未經 SRI 驗證的第三方執行期樣式腳本；頁面設有 `Content-Security-Policy`、`no-referrer` 與 Lucide CDN `sha384` SRI 完整性驗證；相容端點強制使用 `https://`，所有劇情文本與 JSON 匯入（上限 5 MB）皆經過轉義與欄位消毒。
 - 所有劇本進度、外觀設定皆儲存在瀏覽器本機（`script_forge_studio_v1`），不會上傳至任何第三方後端（僅在設定真實 AI 模式時直接向你指定的模型 API 發送請求）。
