@@ -24,6 +24,22 @@
     :root {
       --story-font-size: 16px;
       --story-line-height: 1.85;
+      --story-max-width: 768px;
+      --story-font-family: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      --sidebar-width: 340px;
+
+      --ui-canvas: #0d1017;
+      --ui-surface: #131722;
+      --ui-card: #151925;
+      --ui-card-head: #191f2e;
+      --ui-input: #1a1f2e;
+      --ui-border: rgba(30, 41, 59, 0.92);
+      --ui-text: #f1f5f9;
+      --ui-text-muted: #94a3b8;
+      --ui-accent: #6366f1;
+      --ui-accent-soft: rgba(99, 102, 241, 0.16);
+      --ui-accent-border: rgba(99, 102, 241, 0.42);
+      --ui-dialogue: #a5b4fc;
     }
 
     html, body {
@@ -41,6 +57,106 @@
       font-family: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
       position: fixed;
       inset: 0;
+      background-color: var(--ui-canvas) !important;
+      color: var(--ui-text) !important;
+    }
+
+    .ui-canvas {
+      background-color: var(--ui-canvas) !important;
+      color: var(--ui-text) !important;
+    }
+
+    .ui-surface {
+      background-color: var(--ui-surface) !important;
+      border-color: var(--ui-border) !important;
+      color: var(--ui-text) !important;
+    }
+
+    .ui-card {
+      background-color: var(--ui-card) !important;
+      border-color: var(--ui-border) !important;
+    }
+
+    .ui-card-head {
+      background-color: var(--ui-card-head) !important;
+      border-color: var(--ui-border) !important;
+    }
+
+    .ui-input {
+      background-color: var(--ui-input) !important;
+      border-color: var(--ui-border) !important;
+      color: var(--ui-text) !important;
+    }
+
+    .btn-accent {
+      background-color: var(--ui-accent) !important;
+      color: #ffffff !important;
+    }
+    .btn-accent:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .pill-accent {
+      background-color: var(--ui-accent-soft) !important;
+      border-color: var(--ui-accent-border) !important;
+      color: var(--ui-accent) !important;
+    }
+
+    .dialogue-quote {
+      color: var(--ui-dialogue);
+      font-weight: 500;
+    }
+
+    .reading-width-box {
+      max-width: var(--story-max-width);
+      margin-left: auto;
+      margin-right: auto;
+      width: 100%;
+      transition: max-width 0.18s ease;
+    }
+
+    @media (min-width: 1024px) {
+      #leftSidebar {
+        width: var(--sidebar-width);
+        flex-shrink: 0;
+        transition: width 0.2s ease, opacity 0.18s ease, transform 0.2s ease;
+      }
+      #leftSidebar.desktop-collapsed {
+        width: 0 !important;
+        min-width: 0 !important;
+        border-width: 0 !important;
+        overflow: hidden !important;
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+
+    .sidebar-resizer {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 6px;
+      cursor: col-resize;
+      z-index: 20;
+      transition: background-color 0.15s;
+    }
+    .sidebar-resizer:hover,
+    .sidebar-resizer.is-dragging {
+      background-color: var(--ui-accent-border);
+    }
+
+    details.plot-fold > summary {
+      list-style: none;
+      cursor: pointer;
+    }
+    details.plot-fold > summary::-webkit-details-marker {
+      display: none;
+    }
+    details.plot-fold > summary .fold-chevron {
+      transition: transform 0.16s ease;
+    }
+    details.plot-fold[open] > summary .fold-chevron {
+      transform: rotate(90deg);
     }
 
     .composer-safe-bottom {
@@ -50,6 +166,7 @@
     .story-content {
       font-size: var(--story-font-size);
       line-height: var(--story-line-height);
+      font-family: var(--story-font-family);
       word-break: break-word;
     }
 
@@ -105,50 +222,59 @@
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-[#0d1017] dark:text-slate-100 w-full overflow-hidden flex flex-col selection:bg-indigo-500/30">
+<body class="ui-canvas w-full overflow-hidden flex flex-col selection:bg-indigo-500/30">
 
   <!-- Top Header -->
-  <header class="h-12 sm:h-14 shrink-0 border-b border-slate-200 dark:border-slate-800/90 bg-white/95 dark:bg-[#131722]/95 backdrop-blur px-2 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30">
-    <!-- Left: Mobile sidebar toggle + Brand + Script Switcher -->
+  <header class="ui-surface h-12 sm:h-14 shrink-0 border-b backdrop-blur px-2 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30">
+    <!-- Left: Mobile/Desktop sidebar toggle + Brand + Script Switcher -->
     <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
       <button id="btnMobileSidebar" class="lg:hidden p-1.5 sm:p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0" title="開啟設定與人物面板" aria-label="開啟設定與人物面板">
         <i data-lucide="panel-left" class="w-5 h-5"></i>
       </button>
+      <button id="btnDesktopSidebar" class="hidden lg:inline-flex p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-500/15 transition shrink-0" title="收合 / 展開側邊欄 (Ctrl+B)" aria-label="收合或展開側邊欄">
+        <i id="desktopSidebarIcon" data-lucide="panel-left-close" class="w-4 h-4"></i>
+      </button>
 
       <div class="hidden md:flex items-center gap-2 pr-1 shrink-0">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-sm">
+        <div class="btn-accent w-8 h-8 rounded-lg flex items-center justify-center shadow-sm">
           <i data-lucide="feather" class="w-4 h-4"></i>
         </div>
-        <span class="font-semibold tracking-tight text-sm hidden xl:inline text-slate-800 dark:text-slate-100">劇本推演工坊</span>
+        <span class="font-semibold tracking-tight text-sm hidden xl:inline">劇本推演工坊</span>
       </div>
 
       <!-- Script Switcher -->
       <div class="relative flex items-center gap-1 min-w-0 flex-1 max-w-[260px]">
-        <select id="scriptSelector" aria-label="切換劇本" class="w-full min-w-0 truncate bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-medium rounded-lg px-2 sm:px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 cursor-pointer">
+        <select id="scriptSelector" aria-label="切換劇本" class="ui-input w-full min-w-0 truncate border text-xs sm:text-sm font-medium rounded-lg px-2 sm:px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 cursor-pointer">
         </select>
-        <button id="btnScriptManager" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0" title="管理 / 新增 / 匯入匯出劇本" aria-label="管理劇本">
+        <button id="btnScriptManager" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-500/15 transition shrink-0" title="管理 / 新增 / 匯入匯出劇本" aria-label="管理劇本">
           <i data-lucide="folder-cog" class="w-4 h-4"></i>
         </button>
       </div>
     </div>
 
-    <!-- Right: Font Size + Theme + AI Connection -->
+    <!-- Right: Font Size + UI Customize + Theme + AI Connection -->
     <div class="flex items-center gap-1 sm:gap-2 shrink-0">
       <!-- Font size adjuster -->
-      <div class="flex items-center bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-lg p-0.5" title="調整劇本文字大小">
-        <button id="btnFontDec" class="px-1.5 sm:px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition" aria-label="縮小字體">A-</button>
+      <div class="ui-input flex items-center border rounded-lg p-0.5" title="調整劇本文字大小">
+        <button id="btnFontDec" class="px-1.5 sm:px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md hover:bg-slate-500/15 transition" aria-label="縮小字體">A-</button>
         <span id="fontSizeLabel" class="hidden sm:inline px-1.5 text-xs font-mono text-slate-500 dark:text-slate-400 min-w-[38px] text-center select-none">16px</span>
-        <button id="btnFontInc" class="px-1.5 sm:px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition" aria-label="放大字體">A+</button>
+        <button id="btnFontInc" class="px-1.5 sm:px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md hover:bg-slate-500/15 transition" aria-label="放大字體">A+</button>
       </div>
 
+      <!-- UI Customize Button -->
+      <button id="btnUiSettings" class="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium border ui-input hover:bg-slate-500/15 transition" title="外觀配色與版面收放設定" aria-label="外觀與版面設定">
+        <i data-lucide="palette" class="w-3.5 h-3.5"></i>
+        <span class="hidden md:inline whitespace-nowrap">外觀版面</span>
+      </button>
+
       <!-- Theme toggle -->
-      <button id="btnThemeToggle" class="p-1.5 sm:p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="切換亮暗主題" aria-label="切換亮暗主題">
+      <button id="btnThemeToggle" class="p-1.5 sm:p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-500/15 transition" title="快速切換亮暗主題" aria-label="快速切換亮暗主題">
         <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
         <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
       </button>
 
       <!-- AI Config Button -->
-      <button id="btnAiSettings" class="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium border transition shadow-sm bg-indigo-50 dark:bg-indigo-500/15 border-indigo-200 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25" title="AI 思考與應答接入設定">
+      <button id="btnAiSettings" class="pill-accent flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium border transition shadow-sm hover:opacity-90" title="AI 思考與應答接入設定">
         <span id="aiStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
         <span id="aiStatusLabel" class="hidden sm:inline whitespace-nowrap">AI 模擬模式</span>
         <i data-lucide="cpu" class="w-3.5 h-3.5 sm:hidden"></i>
@@ -157,13 +283,15 @@
   </header>
 
   <!-- Main Workspace -->
-  <div class="flex-1 flex min-h-0 relative overflow-hidden">
+  <div id="mainWorkspace" class="flex-1 flex min-h-0 relative overflow-hidden">
 
     <!-- Mobile Backdrop -->
     <div id="sidebarBackdrop" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden lg:hidden"></div>
 
-    <!-- Left Studio Sidebar (Plot / Characters / History Snapshots) -->
-    <aside id="leftSidebar" class="fixed lg:static inset-y-0 left-0 z-50 lg:z-auto w-[310px] sm:w-[340px] max-w-[88vw] bg-white dark:bg-[#131722] border-r border-slate-200 dark:border-slate-800/90 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-2xl lg:shadow-none">
+    <!-- Studio Sidebar (Plot / Characters / History Snapshots) -->
+    <aside id="leftSidebar" class="ui-surface fixed lg:static inset-y-0 left-0 z-50 lg:z-auto w-[310px] sm:w-[340px] max-w-[88vw] border-r flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-2xl lg:shadow-none">
+      <!-- Desktop Drag Resizer -->
+      <div id="sidebarResizer" class="sidebar-resizer hidden lg:block right-0" title="拖曳調整側邊欄寬度"></div>
       <!-- Mobile Drawer Header -->
       <div class="lg:hidden flex items-center justify-between px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 shrink-0">
         <div class="flex items-center gap-2">
@@ -197,50 +325,65 @@
       <div class="flex-1 overflow-y-auto p-3.5 space-y-4">
 
         <!-- TAB 1: PLOT SETTINGS -->
-        <div id="tabPlot" class="space-y-3.5">
+        <div id="tabPlot" class="space-y-3">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">即時劇情設定（隨時修改生效）</span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">即時劇情設定（可獨立摺疊）</span>
             <span id="saveIndicator" class="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 opacity-0 transition-opacity">
               <i data-lucide="check" class="w-3 h-3"></i> 已儲存
             </span>
           </div>
 
-          <div>
-            <label for="inputScriptTitle" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">劇本名稱</label>
-            <input id="inputScriptTitle" type="text" class="w-full bg-slate-50 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
-          </div>
-
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label for="inputGenre" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">題材標籤</label>
-              <input id="inputGenre" type="text" placeholder="懸疑 / 科幻" class="w-full bg-slate-50 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          <details open class="plot-fold ui-card rounded-xl border p-2.5 space-y-2.5">
+            <summary class="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300 select-none">
+              <span class="flex items-center gap-1.5"><i data-lucide="chevron-right" class="fold-chevron w-3.5 h-3.5"></i> 基本資訊與當前場景</span>
+            </summary>
+            <div class="space-y-2.5 pt-1">
+              <div>
+                <label for="inputScriptTitle" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">劇本名稱</label>
+                <input id="inputScriptTitle" type="text" class="ui-input w-full border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label for="inputGenre" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">題材標籤</label>
+                  <input id="inputGenre" type="text" placeholder="懸疑 / 科幻" class="ui-input w-full border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+                </div>
+                <div>
+                  <label for="inputCurrentScene" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">當前場景 / 時間</label>
+                  <input id="inputCurrentScene" type="text" placeholder="雨夜・檔案室" class="ui-input w-full border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+                </div>
+              </div>
             </div>
-            <div>
-              <label for="inputCurrentScene" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">當前場景 / 時間</label>
-              <input id="inputCurrentScene" type="text" placeholder="雨夜・檔案室" class="w-full bg-slate-50 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          </details>
+
+          <details open class="plot-fold ui-card rounded-xl border p-2.5 space-y-2.5">
+            <summary class="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300 select-none">
+              <span class="flex items-center gap-1.5"><i data-lucide="chevron-right" class="fold-chevron w-3.5 h-3.5"></i> 世界觀與敘事規則</span>
+            </summary>
+            <div class="space-y-2.5 pt-1">
+              <div>
+                <label for="inputWorldview" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">世界觀與核心劇情背景</label>
+                <textarea id="inputWorldview" rows="5" placeholder="描述時代背景、核心衝突、隱藏真相..." class="ui-input w-full border rounded-lg px-3 py-2 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-y"></textarea>
+              </div>
+              <div>
+                <label for="inputStyleRules" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">敘事風格與 AI 規則</label>
+                <textarea id="inputStyleRules" rows="3" placeholder="例如：第三人稱沉浸敘事、注重環境光影與心理細節、每輪結尾保留懸念..." class="ui-input w-full border rounded-lg px-3 py-2 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-y"></textarea>
+              </div>
             </div>
-          </div>
+          </details>
 
-          <div>
-            <label for="inputWorldview" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">世界觀與核心劇情背景</label>
-            <textarea id="inputWorldview" rows="5" placeholder="描述時代背景、核心衝突、隱藏真相..." class="w-full bg-slate-50 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 rounded-lg px-3 py-2 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-y"></textarea>
-          </div>
-
-          <div>
-            <label for="inputStyleRules" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">敘事風格與 AI 規則</label>
-            <textarea id="inputStyleRules" rows="3" placeholder="例如：第三人稱沉浸敘事、注重環境光影與心理細節、每輪結尾保留懸念..." class="w-full bg-slate-50 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 rounded-lg px-3 py-2 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-y"></textarea>
-          </div>
-
-          <!-- Plot Clues / State Variables -->
-          <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <label class="text-xs font-medium text-slate-600 dark:text-slate-300">關鍵線索 / 劇情變數</label>
-              <button id="btnAddClue" class="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5">
-                <i data-lucide="plus" class="w-3 h-3"></i> 新增
-              </button>
+          <details open class="plot-fold ui-card rounded-xl border p-2.5 space-y-2">
+            <summary class="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300 select-none">
+              <span class="flex items-center gap-1.5"><i data-lucide="chevron-right" class="fold-chevron w-3.5 h-3.5"></i> 關鍵線索 / 劇情變數</span>
+            </summary>
+            <div class="pt-1 space-y-1.5">
+              <div class="flex justify-end">
+                <button id="btnAddClue" class="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5">
+                  <i data-lucide="plus" class="w-3 h-3"></i> 新增線索
+                </button>
+              </div>
+              <div id="clueList" class="space-y-1.5"></div>
             </div>
-            <div id="clueList" class="space-y-1.5"></div>
-          </div>
+          </details>
         </div>
 
         <!-- TAB 2: CHARACTERS -->
@@ -272,14 +415,14 @@
     </aside>
 
     <!-- Main Story Stage -->
-    <main class="flex-1 flex flex-col min-w-0 bg-slate-50 dark:bg-[#0d1017]">
+    <main class="ui-canvas flex-1 flex flex-col min-w-0">
 
       <!-- Scene Context Sub-bar -->
-      <div class="shrink-0 px-3 sm:px-4 py-1.5 sm:py-2 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-[#111520]/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs">
+      <div id="sceneContextBar" class="ui-surface shrink-0 px-3 sm:px-4 py-1.5 sm:py-2 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs">
         <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          <span id="stageGenreBadge" class="px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 font-medium shrink-0 text-[11px] sm:text-xs">懸疑</span>
-          <span class="text-slate-300 dark:text-slate-700 shrink-0">|</span>
-          <div class="flex items-center gap-1 text-slate-700 dark:text-slate-300 min-w-0">
+          <span id="stageGenreBadge" class="pill-accent px-2 py-0.5 rounded-md border font-medium shrink-0 text-[11px] sm:text-xs">懸疑</span>
+          <span class="text-slate-400/60 shrink-0">|</span>
+          <div class="flex items-center gap-1 min-w-0">
             <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-500 shrink-0"></i>
             <span id="stageSceneText" class="truncate font-medium">當前場景</span>
           </div>
@@ -288,34 +431,50 @@
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
           <span class="text-[11px] text-slate-400 shrink-0">在場：</span>
           <div id="activeCharPills" class="flex items-center gap-1 shrink-0"></div>
+          <button id="btnCollapseSceneBar" class="p-1 rounded-md text-slate-400 hover:bg-slate-500/15 transition shrink-0" title="收合場景列" aria-label="收合場景列">
+            <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+          </button>
         </div>
+      </div>
+
+      <!-- Collapsed Scene Bar Restore Pill -->
+      <div id="sceneRestoreBar" class="hidden shrink-0 px-3 py-1 flex justify-end border-b ui-surface">
+        <button id="btnRestoreSceneBar" class="flex items-center gap-1 text-[11px] text-slate-400 hover:text-indigo-400 transition">
+          <i data-lucide="chevron-down" class="w-3 h-3"></i> 展開場景列
+        </button>
       </div>
 
       <!-- Story Messages Stream -->
       <div id="storyStream" class="flex-1 overflow-y-auto px-2.5 sm:px-6 py-3.5 sm:py-5">
-        <div id="messagesContainer" class="max-w-3xl mx-auto space-y-4 sm:space-y-5 pb-4"></div>
+        <div id="messagesContainer" class="reading-width-box space-y-4 sm:space-y-5 pb-4"></div>
       </div>
 
       <!-- Suggested Actions Strip -->
       <div id="suggestionsWrap" class="shrink-0 px-2.5 sm:px-6 pt-0.5 pb-1.5">
-        <div id="suggestionsContainer" class="max-w-3xl mx-auto flex flex-nowrap sm:flex-wrap gap-1.5 overflow-x-auto no-scrollbar"></div>
+        <div id="suggestionsContainer" class="reading-width-box flex flex-nowrap sm:flex-wrap gap-1.5 overflow-x-auto no-scrollbar"></div>
       </div>
 
       <!-- Composer Bar -->
-      <div class="composer-safe-bottom shrink-0 border-t border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131722] px-2.5 sm:px-6 pt-2 sm:pt-2.5">
-        <div class="max-w-3xl mx-auto space-y-1.5">
+      <div id="composerWrap" class="ui-surface composer-safe-bottom shrink-0 border-t px-2.5 sm:px-6 pt-2 sm:pt-2.5">
+        <div class="reading-width-box space-y-1.5">
           <!-- Mode selector + Quick tools -->
           <div class="flex items-center justify-between gap-1.5">
             <div class="flex items-center gap-1 shrink-0">
               <button data-mode="action" class="input-mode-btn px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-medium transition">行動 / 對話</button>
               <button data-mode="director" class="input-mode-btn px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-medium transition">導演指令 <span class="hidden sm:inline">(OOC)</span></button>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button id="btnUndoTurn" class="flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="回朔撤銷最後一輪">
-                <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
-                <span>回朔上輪</span>
+            <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
+              <button id="btnToggleSuggestions" class="p-1 sm:px-1.5 sm:py-1 rounded-md text-[11px] text-slate-400 hover:bg-slate-500/15 transition" title="顯示 / 隱藏快速靈感列" aria-label="切換靈感列">
+                <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i>
               </button>
-              <button id="btnAutoContinue" class="flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 transition" title="讓 AI 直接推進下一段劇情">
+              <button id="btnToggleComposer" class="p-1 sm:px-1.5 sm:py-1 rounded-md text-[11px] text-slate-400 hover:bg-slate-500/15 transition" title="收合輸入區（專注閱讀模式）" aria-label="收合輸入區">
+                <i data-lucide="chevrons-down" class="w-3.5 h-3.5"></i>
+              </button>
+              <button id="btnUndoTurn" class="flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 hover:text-amber-500 hover:bg-slate-500/15 transition" title="回朔撤銷最後一輪">
+                <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">回朔上輪</span>
+              </button>
+              <button id="btnAutoContinue" class="flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs text-indigo-500 hover:bg-indigo-500/15 transition" title="讓 AI 直接推進下一段劇情">
                 <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                 <span>自動推進</span>
               </button>
@@ -324,13 +483,21 @@
 
           <!-- Single-Line Input Row -->
           <div class="flex items-center gap-1.5 sm:gap-2">
-            <textarea id="userInput" rows="1" placeholder="輸入行動或對話... (Enter 送出，Shift+Enter 換行)" class="flex-1 min-w-0 h-10 min-h-[40px] max-h-28 bg-slate-100 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 rounded-xl px-3 py-2 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-none overflow-y-auto"></textarea>
-            <button id="btnSend" class="h-10 px-3 sm:px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition shadow-sm shrink-0" aria-label="送出推演">
+            <textarea id="userInput" rows="1" placeholder="輸入行動或對話... (Enter 送出，Shift+Enter 換行)" class="ui-input flex-1 min-w-0 h-10 min-h-[40px] max-h-28 border rounded-xl px-3 py-2 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-none overflow-y-auto"></textarea>
+            <button id="btnSend" class="btn-accent h-10 px-3 sm:px-4 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition shadow-sm shrink-0" aria-label="送出推演">
               <i data-lucide="send" class="w-4 h-4"></i>
               <span class="hidden sm:inline">推演</span>
             </button>
           </div>
         </div>
+      </div>
+
+      <!-- Collapsed Composer Restore Bar (Focus Reading Mode) -->
+      <div id="collapsedComposerBar" class="hidden ui-surface composer-safe-bottom shrink-0 border-t px-4 py-1.5 flex items-center justify-between text-xs">
+        <span class="text-slate-400">專注閱讀模式（已收合輸入區）</span>
+        <button id="btnRestoreComposer" class="pill-accent flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium transition">
+          <i data-lucide="chevrons-up" class="w-3.5 h-3.5"></i> 展開輸入區
+        </button>
       </div>
 
     </main>
@@ -515,6 +682,165 @@
         </div>
 
         <div id="scriptManagerList" class="space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: UI Customization (Colors & Layout) -->
+  <div id="modalUiSettings" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="ui-card border rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden fade-in">
+      <div class="ui-card-head px-5 py-3.5 border-b flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="palette" class="w-4 h-4 text-indigo-400"></i>
+          <h3 class="font-semibold text-base">外觀配色與版面收放</h3>
+        </div>
+        <button data-close-modal="modalUiSettings" class="p-1 rounded-lg text-slate-400 hover:bg-slate-500/15">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-5 max-h-[76vh] overflow-y-auto text-sm">
+        <!-- Section 1: Colors & Presets -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">背景配色主題</h4>
+            <button id="btnResetUiPrefs" class="text-xs text-rose-400 hover:underline">重設全部外觀與版面</button>
+          </div>
+          <div id="surfacePresetGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <button type="button" data-surface-preset="midnight" class="surface-preset-btn p-2 rounded-xl border text-left transition">
+              <div class="flex items-center gap-1.5 mb-1"><span class="w-3.5 h-3.5 rounded-full border border-white/20" style="background:#0d1017"></span><span class="text-xs font-medium">深海夜藍</span></div>
+              <div class="text-[10px] opacity-70">預設深色</div>
+            </button>
+            <button type="button" data-surface-preset="obsidian" class="surface-preset-btn p-2 rounded-xl border text-left transition">
+              <div class="flex items-center gap-1.5 mb-1"><span class="w-3.5 h-3.5 rounded-full border border-white/20" style="background:#070709"></span><span class="text-xs font-medium">極簡純黑</span></div>
+              <div class="text-[10px] opacity-70">OLED 高對比</div>
+            </button>
+            <button type="button" data-surface-preset="sepia-dark" class="surface-preset-btn p-2 rounded-xl border text-left transition">
+              <div class="flex items-center gap-1.5 mb-1"><span class="w-3.5 h-3.5 rounded-full border border-white/20" style="background:#1c1917"></span><span class="text-xs font-medium">暖炭墨夜</span></div>
+              <div class="text-[10px] opacity-70">護眼暖灰</div>
+            </button>
+            <button type="button" data-surface-preset="slate-light" class="surface-preset-btn p-2 rounded-xl border text-left transition">
+              <div class="flex items-center gap-1.5 mb-1"><span class="w-3.5 h-3.5 rounded-full border border-black/15" style="background:#f8fafc"></span><span class="text-xs font-medium">晴晝素白</span></div>
+              <div class="text-[10px] opacity-70">明亮清晰</div>
+            </button>
+            <button type="button" data-surface-preset="parchment" class="surface-preset-btn p-2 rounded-xl border text-left transition">
+              <div class="flex items-center gap-1.5 mb-1"><span class="w-3.5 h-3.5 rounded-full border border-black/15" style="background:#f4efe6"></span><span class="text-xs font-medium">羊皮紙</span></div>
+              <div class="text-[10px] opacity-70">小說紙感</div>
+            </button>
+          </div>
+
+          <!-- Accent color -->
+          <div class="space-y-1.5">
+            <label class="block text-xs font-medium text-slate-400">主強調色（按鈕・提示・標記）</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-accent-swatch="#6366f1" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" style="background:#6366f1" title="靛藍"></button>
+              <button type="button" data-accent-swatch="#10b981" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" style="background:#10b981" title="翡翠綠"></button>
+              <button type="button" data-accent-swatch="#f59e0b" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" style="background:#f59e0b" title="琥珀金"></button>
+              <button type="button" data-accent-swatch="#f43f5e" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" style="background:#f43f5e" title="薔薇紅"></button>
+              <button type="button" data-accent-swatch="#06b6d4" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" style="background:#06b6d4" title="青藍"></button>
+              <button type="button" data-accent-swatch="#8b5cf6" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" style="background:#8b5cf6" title="紫羅蘭"></button>
+              <label class="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg ui-input border cursor-pointer">
+                <span>自訂</span>
+                <input id="inputAccentColor" type="color" value="#6366f1" class="w-5 h-5 bg-transparent border-0 cursor-pointer p-0" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Custom Fine-Grained Color Overrides -->
+          <div class="ui-input border rounded-xl p-3 space-y-2.5">
+            <label class="flex items-center justify-between cursor-pointer select-none">
+              <div>
+                <div class="text-xs font-medium">進階自訂色票覆寫</div>
+                <div class="text-[11px] text-slate-400">微調畫布底色、面板底色、正文文字與對話引號色</div>
+              </div>
+              <input id="toggleCustomColors" type="checkbox" class="w-4 h-4 accent-indigo-600 cursor-pointer" />
+            </label>
+            <div id="customColorGrid" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+              <label class="flex items-center justify-between gap-2 text-xs ui-card border rounded-lg px-2.5 py-1.5">
+                <span>畫布底色</span>
+                <input id="inputCustomCanvasBg" type="color" class="w-6 h-6 bg-transparent border-0 cursor-pointer p-0" />
+              </label>
+              <label class="flex items-center justify-between gap-2 text-xs ui-card border rounded-lg px-2.5 py-1.5">
+                <span>面板卡片</span>
+                <input id="inputCustomSurfaceBg" type="color" class="w-6 h-6 bg-transparent border-0 cursor-pointer p-0" />
+              </label>
+              <label class="flex items-center justify-between gap-2 text-xs ui-card border rounded-lg px-2.5 py-1.5">
+                <span>正文文字</span>
+                <input id="inputCustomStoryText" type="color" class="w-6 h-6 bg-transparent border-0 cursor-pointer p-0" />
+              </label>
+              <label class="flex items-center justify-between gap-2 text-xs ui-card border rounded-lg px-2.5 py-1.5">
+                <span>對話引號</span>
+                <input id="inputCustomDialogueColor" type="color" class="w-6 h-6 bg-transparent border-0 cursor-pointer p-0" />
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 2: Typography & Reading Width -->
+        <section class="space-y-3 border-t pt-4" style="border-color: var(--ui-border)">
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">閱讀排版</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1.5">正文字體</label>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" data-font-family="sans" class="font-family-btn px-3 py-1.5 rounded-lg border text-xs font-medium transition">現代黑體</button>
+                <button type="button" data-font-family="serif" class="font-family-btn px-3 py-1.5 rounded-lg border text-xs font-serif font-medium transition">小說襯線</button>
+              </div>
+            </div>
+            <div>
+              <label for="inputLineHeight" class="block text-xs font-medium text-slate-400 mb-1.5">行距 (<span id="lineHeightLabel">1.85</span>)</label>
+              <input id="inputLineHeight" type="range" min="1.5" max="2.2" step="0.05" value="1.85" class="w-full accent-indigo-600 mt-1.5" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1.5">閱讀欄寬</label>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-reading-width="narrow" class="reading-width-btn px-2 py-1.5 rounded-lg border text-xs font-medium transition">窄 (640)</button>
+              <button type="button" data-reading-width="standard" class="reading-width-btn px-2 py-1.5 rounded-lg border text-xs font-medium transition">標準 (768)</button>
+              <button type="button" data-reading-width="wide" class="reading-width-btn px-2 py-1.5 rounded-lg border text-xs font-medium transition">寬 (960)</button>
+              <button type="button" data-reading-width="full" class="reading-width-btn px-2 py-1.5 rounded-lg border text-xs font-medium transition">全寬</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 3: Panel Position & Collapse -->
+        <section class="space-y-3 border-t pt-4" style="border-color: var(--ui-border)">
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">版面位置與區塊收放</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1.5">側邊欄位置</label>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" data-sidebar-side="left" class="sidebar-side-btn px-3 py-1.5 rounded-lg border text-xs font-medium transition">靠左顯示</button>
+                <button type="button" data-sidebar-side="right" class="sidebar-side-btn px-3 py-1.5 rounded-lg border text-xs font-medium transition">靠右顯示</button>
+              </div>
+            </div>
+            <div>
+              <label for="inputSidebarWidth" class="block text-xs font-medium text-slate-400 mb-1.5">桌面側欄寬度 (<span id="sidebarWidthLabel">340</span>px)</label>
+              <input id="inputSidebarWidth" type="range" min="260" max="480" step="10" value="340" class="w-full accent-indigo-600 mt-1.5" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <label class="flex items-center justify-between p-2.5 rounded-xl ui-input border cursor-pointer">
+              <span>顯示側邊欄 (Ctrl+B)</span>
+              <input id="toggleSidebarVisible" type="checkbox" class="w-4 h-4 accent-indigo-600 cursor-pointer" />
+            </label>
+            <label class="flex items-center justify-between p-2.5 rounded-xl ui-input border cursor-pointer">
+              <span>顯示頂部場景列</span>
+              <input id="toggleSceneBarVisible" type="checkbox" class="w-4 h-4 accent-indigo-600 cursor-pointer" />
+            </label>
+            <label class="flex items-center justify-between p-2.5 rounded-xl ui-input border cursor-pointer">
+              <span>顯示快速靈感列</span>
+              <input id="toggleSuggestionsVisible" type="checkbox" class="w-4 h-4 accent-indigo-600 cursor-pointer" />
+            </label>
+            <label class="flex items-center justify-between p-2.5 rounded-xl ui-input border cursor-pointer">
+              <span>收合底部輸入區</span>
+              <input id="toggleComposerCollapsed" type="checkbox" class="w-4 h-4 accent-indigo-600 cursor-pointer" />
+            </label>
+          </div>
+        </section>
+      </div>
+      <div class="ui-card-head px-5 py-3 border-t flex justify-end">
+        <button data-close-modal="modalUiSettings" class="btn-accent px-4 py-1.5 rounded-lg text-xs font-medium transition">完成</button>
       </div>
     </div>
   </div>
@@ -720,6 +1046,88 @@
     // =========================================================
     const STORAGE_KEY = 'script_forge_studio_v1';
 
+    const DEFAULT_UI_PREFS = {
+      surfacePreset: 'midnight', // 'midnight' | 'obsidian' | 'sepia-dark' | 'slate-light' | 'parchment'
+      accentColor: '#6366f1',
+      customColorsEnabled: false,
+      customCanvasBg: '#0d1017',
+      customSurfaceBg: '#131722',
+      customStoryText: '#f1f5f9',
+      customDialogueColor: '#a5b4fc',
+      fontFamily: 'sans',        // 'sans' | 'serif'
+      lineHeight: 1.85,
+      readingWidth: 'standard',  // 'narrow' | 'standard' | 'wide' | 'full'
+      sidebarSide: 'left',       // 'left' | 'right'
+      sidebarWidth: 340,
+      sidebarCollapsed: false,
+      showSceneBar: true,
+      showSuggestions: true,
+      composerCollapsed: false
+    };
+
+    const SURFACE_PRESETS = {
+      midnight: {
+        isDark: true,
+        canvas: '#0d1017',
+        surface: '#131722',
+        card: '#151925',
+        cardHead: '#191f2e',
+        input: '#1a1f2e',
+        border: 'rgba(30, 41, 59, 0.92)',
+        text: '#f1f5f9',
+        muted: '#94a3b8',
+        dialogue: '#a5b4fc'
+      },
+      obsidian: {
+        isDark: true,
+        canvas: '#050507',
+        surface: '#0b0c10',
+        card: '#111318',
+        cardHead: '#161920',
+        input: '#151821',
+        border: 'rgba(39, 39, 42, 0.9)',
+        text: '#fafafa',
+        muted: '#a1a1aa',
+        dialogue: '#c4b5fd'
+      },
+      'sepia-dark': {
+        isDark: true,
+        canvas: '#181512',
+        surface: '#211d19',
+        card: '#27221d',
+        cardHead: '#2e2822',
+        input: '#2b2520',
+        border: 'rgba(68, 64, 60, 0.85)',
+        text: '#f5efe6',
+        muted: '#a8a29e',
+        dialogue: '#fcd34d'
+      },
+      'slate-light': {
+        isDark: false,
+        canvas: '#f8fafc',
+        surface: '#ffffff',
+        card: '#ffffff',
+        cardHead: '#f8fafc',
+        input: '#f1f5f9',
+        border: 'rgba(226, 232, 240, 0.95)',
+        text: '#0f172a',
+        muted: '#64748b',
+        dialogue: '#4338ca'
+      },
+      parchment: {
+        isDark: false,
+        canvas: '#f3ede1',
+        surface: '#faf6ee',
+        card: '#fcf9f2',
+        cardHead: '#f4eee2',
+        input: '#efe7d8',
+        border: 'rgba(214, 203, 185, 0.95)',
+        text: '#2c251d',
+        muted: '#786b59',
+        dialogue: '#9a3412'
+      }
+    };
+
     let appState = {
       scripts: JSON.parse(JSON.stringify(DEFAULT_SCRIPTS)),
       activeScriptId: DEFAULT_SCRIPTS[0].id,
@@ -727,6 +1135,7 @@
       theme: 'dark',
       inputMode: 'action', // 'action' | 'director'
       activeTab: 'plot',   // 'plot' | 'characters' | 'snapshots'
+      uiPrefs: { ...DEFAULT_UI_PREFS },
       aiConfig: {
         provider: 'mock',  // 'mock' | 'gemini' | 'openai'
         apiKey: '',
@@ -763,6 +1172,19 @@
           if (parsed.theme === 'light' || parsed.theme === 'dark') {
             appState.theme = parsed.theme;
           }
+          if (parsed.uiPrefs && typeof parsed.uiPrefs === 'object') {
+            appState.uiPrefs = { ...DEFAULT_UI_PREFS, ...parsed.uiPrefs };
+            if (!SURFACE_PRESETS[appState.uiPrefs.surfacePreset]) {
+              appState.uiPrefs.surfacePreset = appState.theme === 'light' ? 'slate-light' : 'midnight';
+            }
+            appState.uiPrefs.sidebarWidth = Math.min(480, Math.max(260, Number(appState.uiPrefs.sidebarWidth) || 340));
+            appState.uiPrefs.lineHeight = Math.min(2.2, Math.max(1.5, Number(appState.uiPrefs.lineHeight) || 1.85));
+          } else {
+            appState.uiPrefs = {
+              ...DEFAULT_UI_PREFS,
+              surfacePreset: appState.theme === 'light' ? 'slate-light' : 'midnight'
+            };
+          }
           if (parsed.aiConfig) {
             appState.aiConfig = { ...appState.aiConfig, ...parsed.aiConfig };
             if (appState.aiConfig.provider === 'gemini' && appState.aiConfig.model === 'gemini-2.5-flash') {
@@ -782,6 +1204,7 @@
           activeScriptId: appState.activeScriptId,
           fontSize: appState.fontSize,
           theme: appState.theme,
+          uiPrefs: appState.uiPrefs,
           aiConfig: appState.aiConfig
         }));
       } catch (e) {
@@ -863,7 +1286,7 @@
         let html = p
           .replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold text-slate-950 dark:text-white">$1</strong>')
           .replace(/\*(.+?)\*/g, '<em class="italic opacity-90">$1</em>')
-          .replace(/(「[^」]+」)/g, '<span class="text-indigo-700 dark:text-indigo-300 font-medium">$1</span>')
+          .replace(/(「[^」]+」)/g, '<span class="dialogue-quote">$1</span>')
           .replace(/\n/g, '<br>');
         return `<p>${html}</p>`;
       }).join('');
@@ -1562,7 +1985,7 @@ ${cluesBlock}
         btn.setAttribute('aria-label', '停止生成');
       } else {
         btn.disabled = false;
-        btn.className = 'h-10 px-3 sm:px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition shadow-sm shrink-0';
+        btn.className = 'btn-accent h-10 px-3 sm:px-4 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition shadow-sm shrink-0';
         btn.innerHTML = '<i data-lucide="send" class="w-4 h-4"></i><span class="hidden sm:inline">推演</span>';
         btn.setAttribute('aria-label', '送出推演');
       }
@@ -1779,13 +2202,197 @@ ${cluesBlock}
     // =========================================================
     // 6. RENDER FUNCTIONS
     // =========================================================
-    function applyThemeAndFont() {
+    function hexToRgba(hex, alpha) {
+      const clean = String(hex || '').replace('#', '').trim();
+      if (!/^[0-9a-fA-F]{6}$/.test(clean)) return `rgba(99, 102, 241, ${alpha})`;
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function applyUiPrefs() {
+      const prefs = appState.uiPrefs || DEFAULT_UI_PREFS;
+      const preset = SURFACE_PRESETS[prefs.surfacePreset] || SURFACE_PRESETS.midnight;
+      appState.theme = preset.isDark ? 'dark' : 'light';
+
       const html = document.documentElement;
-      if (appState.theme === 'dark') html.classList.add('dark');
+      if (preset.isDark) html.classList.add('dark');
       else html.classList.remove('dark');
 
-      document.documentElement.style.setProperty('--story-font-size', `${appState.fontSize}px`);
-      document.getElementById('fontSizeLabel').textContent = `${appState.fontSize}px`;
+      const rootStyle = html.style;
+      const canvasColor = (prefs.customColorsEnabled && prefs.customCanvasBg) ? prefs.customCanvasBg : preset.canvas;
+      const surfaceColor = (prefs.customColorsEnabled && prefs.customSurfaceBg) ? prefs.customSurfaceBg : preset.surface;
+      const cardColor = (prefs.customColorsEnabled && prefs.customSurfaceBg) ? prefs.customSurfaceBg : preset.card;
+      const storyTextColor = (prefs.customColorsEnabled && prefs.customStoryText) ? prefs.customStoryText : preset.text;
+      const dialogueColor = (prefs.customColorsEnabled && prefs.customDialogueColor) ? prefs.customDialogueColor : preset.dialogue;
+      const accent = /^#[0-9a-fA-F]{6}$/.test(prefs.accentColor || '') ? prefs.accentColor : '#6366f1';
+
+      rootStyle.setProperty('--ui-canvas', canvasColor);
+      rootStyle.setProperty('--ui-surface', surfaceColor);
+      rootStyle.setProperty('--ui-card', cardColor);
+      rootStyle.setProperty('--ui-card-head', preset.cardHead);
+      rootStyle.setProperty('--ui-input', preset.input);
+      rootStyle.setProperty('--ui-border', preset.border);
+      rootStyle.setProperty('--ui-text', storyTextColor);
+      rootStyle.setProperty('--ui-text-muted', preset.muted);
+      rootStyle.setProperty('--ui-accent', accent);
+      rootStyle.setProperty('--ui-accent-soft', hexToRgba(accent, preset.isDark ? 0.18 : 0.12));
+      rootStyle.setProperty('--ui-accent-border', hexToRgba(accent, 0.45));
+      rootStyle.setProperty('--ui-dialogue', dialogueColor);
+
+      const widthMap = { narrow: '640px', standard: '768px', wide: '960px', full: '100%' };
+      rootStyle.setProperty('--story-max-width', widthMap[prefs.readingWidth] || '768px');
+      rootStyle.setProperty(
+        '--story-font-family',
+        prefs.fontFamily === 'serif'
+          ? '"Noto Serif TC", Georgia, serif'
+          : '"Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif'
+      );
+      rootStyle.setProperty('--story-line-height', String(prefs.lineHeight || 1.85));
+      rootStyle.setProperty('--story-font-size', `${appState.fontSize}px`);
+      rootStyle.setProperty('--sidebar-width', `${Math.min(480, Math.max(260, prefs.sidebarWidth || 340))}px`);
+
+      const fontSizeLabel = document.getElementById('fontSizeLabel');
+      if (fontSizeLabel) fontSizeLabel.textContent = `${appState.fontSize}px`;
+
+      // Workspace side (left / right) + Sidebar collapse + Mobile drawer direction
+      const workspace = document.getElementById('mainWorkspace');
+      const sidebar = document.getElementById('leftSidebar');
+      const resizer = document.getElementById('sidebarResizer');
+      const isRight = prefs.sidebarSide === 'right';
+      if (workspace) {
+        workspace.classList.toggle('lg:flex-row-reverse', isRight);
+      }
+      if (sidebar) {
+        const isDrawerOpen = !sidebar.classList.contains('-translate-x-full') && !sidebar.classList.contains('translate-x-full');
+        sidebar.classList.toggle('left-0', !isRight);
+        sidebar.classList.toggle('right-0', isRight);
+        sidebar.classList.toggle('border-r', !isRight);
+        sidebar.classList.toggle('border-l', isRight);
+        sidebar.classList.remove('-translate-x-full', 'translate-x-full');
+        if (!isDrawerOpen) {
+          sidebar.classList.add(isRight ? 'translate-x-full' : '-translate-x-full');
+        }
+        sidebar.classList.toggle('desktop-collapsed', Boolean(prefs.sidebarCollapsed));
+      }
+      if (resizer) {
+        resizer.classList.toggle('right-0', !isRight);
+        resizer.classList.toggle('left-0', isRight);
+      }
+
+      const desktopIcon = document.getElementById('desktopSidebarIcon');
+      if (desktopIcon) {
+        const iconName = isRight
+          ? (prefs.sidebarCollapsed ? 'panel-right-open' : 'panel-right-close')
+          : (prefs.sidebarCollapsed ? 'panel-left-open' : 'panel-left-close');
+        desktopIcon.setAttribute('data-lucide', iconName);
+      }
+
+      // Scene bar, suggestions strip, composer bar visibility
+      const sceneBar = document.getElementById('sceneContextBar');
+      const sceneRestore = document.getElementById('sceneRestoreBar');
+      if (sceneBar && sceneRestore) {
+        sceneBar.classList.toggle('hidden', !prefs.showSceneBar);
+        sceneRestore.classList.toggle('hidden', Boolean(prefs.showSceneBar));
+      }
+
+      const sugWrap = document.getElementById('suggestionsWrap');
+      const btnTogSug = document.getElementById('btnToggleSuggestions');
+      if (sugWrap) {
+        sugWrap.classList.toggle('hidden', !prefs.showSuggestions || Boolean(prefs.composerCollapsed));
+      }
+      if (btnTogSug) {
+        btnTogSug.classList.toggle('text-amber-400', Boolean(prefs.showSuggestions));
+        btnTogSug.classList.toggle('text-slate-400', !prefs.showSuggestions);
+      }
+
+      const composerWrap = document.getElementById('composerWrap');
+      const collapsedBar = document.getElementById('collapsedComposerBar');
+      if (composerWrap && collapsedBar) {
+        composerWrap.classList.toggle('hidden', Boolean(prefs.composerCollapsed));
+        collapsedBar.classList.toggle('hidden', !prefs.composerCollapsed);
+      }
+
+      renderUiSettingsControls();
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function applyThemeAndFont() {
+      applyUiPrefs();
+    }
+
+    function renderUiSettingsControls() {
+      const prefs = appState.uiPrefs || DEFAULT_UI_PREFS;
+      document.querySelectorAll('.surface-preset-btn').forEach(btn => {
+        const active = btn.dataset.surfacePreset === prefs.surfacePreset;
+        btn.className = `surface-preset-btn p-2 rounded-xl border text-left transition ${
+          active ? 'pill-accent ring-1 ring-indigo-500/40' : 'ui-input hover:opacity-90'
+        }`;
+      });
+      document.querySelectorAll('.accent-swatch').forEach(btn => {
+        const active = btn.dataset.accentSwatch.toLowerCase() === (prefs.accentColor || '').toLowerCase();
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-white', active);
+        btn.classList.toggle('scale-110', active);
+      });
+      const accentInput = document.getElementById('inputAccentColor');
+      if (accentInput) accentInput.value = prefs.accentColor || '#6366f1';
+
+      const togCustom = document.getElementById('toggleCustomColors');
+      const customGrid = document.getElementById('customColorGrid');
+      if (togCustom && customGrid) {
+        togCustom.checked = Boolean(prefs.customColorsEnabled);
+        customGrid.classList.toggle('hidden', !prefs.customColorsEnabled);
+      }
+      const preset = SURFACE_PRESETS[prefs.surfacePreset] || SURFACE_PRESETS.midnight;
+      const setColorVal = (id, val, fallback) => {
+        const el = document.getElementById(id);
+        if (el) el.value = /^#[0-9a-fA-F]{6}$/.test(val || '') ? val : fallback;
+      };
+      setColorVal('inputCustomCanvasBg', prefs.customCanvasBg, preset.canvas);
+      setColorVal('inputCustomSurfaceBg', prefs.customSurfaceBg, preset.surface);
+      setColorVal('inputCustomStoryText', prefs.customStoryText, preset.text);
+      setColorVal('inputCustomDialogueColor', prefs.customDialogueColor, preset.dialogue);
+
+      document.querySelectorAll('.font-family-btn').forEach(btn => {
+        const active = btn.dataset.fontFamily === prefs.fontFamily;
+        btn.className = `font-family-btn px-3 py-1.5 rounded-lg border text-xs ${btn.dataset.fontFamily === 'serif' ? 'font-serif' : ''} font-medium transition ${
+          active ? 'btn-accent border-transparent' : 'ui-input'
+        }`;
+      });
+      const lhInput = document.getElementById('inputLineHeight');
+      const lhLabel = document.getElementById('lineHeightLabel');
+      if (lhInput && lhLabel) {
+        lhInput.value = String(prefs.lineHeight || 1.85);
+        lhLabel.textContent = Number(prefs.lineHeight || 1.85).toFixed(2).replace(/0$/, '');
+      }
+      document.querySelectorAll('.reading-width-btn').forEach(btn => {
+        const active = btn.dataset.readingWidth === prefs.readingWidth;
+        btn.className = `reading-width-btn px-2 py-1.5 rounded-lg border text-xs font-medium transition ${
+          active ? 'btn-accent border-transparent' : 'ui-input'
+        }`;
+      });
+      document.querySelectorAll('.sidebar-side-btn').forEach(btn => {
+        const active = btn.dataset.sidebarSide === prefs.sidebarSide;
+        btn.className = `sidebar-side-btn px-3 py-1.5 rounded-lg border text-xs font-medium transition ${
+          active ? 'btn-accent border-transparent' : 'ui-input'
+        }`;
+      });
+      const swInput = document.getElementById('inputSidebarWidth');
+      const swLabel = document.getElementById('sidebarWidthLabel');
+      if (swInput && swLabel) {
+        swInput.value = String(prefs.sidebarWidth || 340);
+        swLabel.textContent = String(prefs.sidebarWidth || 340);
+      }
+      const setCheck = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.checked = Boolean(v);
+      };
+      setCheck('toggleSidebarVisible', !prefs.sidebarCollapsed);
+      setCheck('toggleSceneBarVisible', prefs.showSceneBar);
+      setCheck('toggleSuggestionsVisible', prefs.showSuggestions);
+      setCheck('toggleComposerCollapsed', prefs.composerCollapsed);
     }
 
     function renderAiStatusPill() {
@@ -1941,9 +2548,9 @@ ${cluesBlock}
 
           if (m.role === 'ai') {
             return `
-              <article class="group rounded-2xl bg-white dark:bg-[#151925] border ${m.isError ? 'border-rose-500/40' : 'border-slate-200/90 dark:border-slate-800/90'} shadow-sm overflow-hidden fade-in">
+              <article class="ui-card group rounded-2xl border ${m.isError ? 'border-rose-500/40' : ''} shadow-sm overflow-hidden fade-in">
                 <!-- Header -->
-                <div class="px-3.5 sm:px-4 py-2 bg-slate-50/70 dark:bg-[#191f2e]/70 border-b border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+                <div class="ui-card-head px-3.5 sm:px-4 py-2 border-b flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
                   <div class="flex items-center gap-1.5 min-w-0">
                     <span class="w-5 h-5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                       <i data-lucide="sparkles" class="w-3 h-3"></i>
@@ -1993,7 +2600,7 @@ ${cluesBlock}
                       </div>
                     </div>
                   ` : `
-                    <div class="story-content text-slate-800 dark:text-slate-100">${renderFormattedStory(m.content)}</div>
+                    <div class="story-content">${renderFormattedStory(m.content)}</div>
                   `}
                 </div>
               </article>
@@ -2045,8 +2652,8 @@ ${cluesBlock}
       if (isGenerating && streamingDraft) {
         const showThink = appState.aiConfig.showThinking && Boolean(streamingDraft.thinking);
         container.innerHTML += `
-          <article id="streamingCard" class="rounded-2xl bg-white dark:bg-[#151925] border border-indigo-400/60 dark:border-indigo-500/50 shadow-sm overflow-hidden fade-in">
-            <div class="px-3.5 sm:px-4 py-2 bg-indigo-50/60 dark:bg-indigo-950/30 border-b border-indigo-200/50 dark:border-indigo-500/20 flex items-center justify-between gap-2 text-xs">
+          <article id="streamingCard" class="ui-card rounded-2xl border shadow-sm overflow-hidden fade-in" style="border-color: var(--ui-accent-border)">
+            <div class="ui-card-head px-3.5 sm:px-4 py-2 border-b flex items-center justify-between gap-2 text-xs">
               <div class="flex items-center gap-2 min-w-0">
                 <div class="flex items-center gap-1 shrink-0">
                   <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 pulse-dot"></span>
@@ -2066,7 +2673,7 @@ ${cluesBlock}
             </details>
             <div class="p-4 sm:p-5">
               <div id="streamingStatusText" class="${streamingDraft.statusText ? '' : 'hidden'} text-xs text-slate-500 dark:text-slate-400 mb-1">${escapeHtml(streamingDraft.statusText || '')}</div>
-              <div id="streamingBody" class="story-content text-slate-800 dark:text-slate-100">${streamingDraft.content ? renderFormattedStory(streamingDraft.content) + '<span class="inline-block w-1.5 h-4 ml-0.5 align-middle bg-indigo-500 animate-pulse rounded-sm"></span>' : ''}</div>
+              <div id="streamingBody" class="story-content">${streamingDraft.content ? renderFormattedStory(streamingDraft.content) + '<span class="inline-block w-1.5 h-4 ml-0.5 align-middle bg-indigo-500 animate-pulse rounded-sm"></span>' : ''}</div>
             </div>
           </article>
         `;
@@ -2275,18 +2882,65 @@ ${cluesBlock}
     // 8. EVENT BINDINGS
     // =========================================================
     function bindEvents() {
-      // Mobile sidebar drawer
+      // Mobile sidebar drawer (supports left or right side)
       const sidebar = document.getElementById('leftSidebar');
       const backdrop = document.getElementById('sidebarBackdrop');
+      const isDrawerClosed = () => sidebar.classList.contains('-translate-x-full') || sidebar.classList.contains('translate-x-full');
       const toggleDrawer = (open) => {
-        sidebar.classList.toggle('-translate-x-full', !open);
+        const closedClass = appState.uiPrefs.sidebarSide === 'right' ? 'translate-x-full' : '-translate-x-full';
+        sidebar.classList.remove('-translate-x-full', 'translate-x-full');
+        if (!open) sidebar.classList.add(closedClass);
         backdrop.classList.toggle('hidden', !open);
       };
       document.getElementById('btnMobileSidebar').addEventListener('click', () => {
-        toggleDrawer(sidebar.classList.contains('-translate-x-full'));
+        toggleDrawer(isDrawerClosed());
       });
       document.getElementById('btnCloseMobileSidebar').addEventListener('click', () => toggleDrawer(false));
       backdrop.addEventListener('click', () => toggleDrawer(false));
+
+      // Desktop sidebar collapse & Ctrl+B shortcut
+      const toggleDesktopSidebar = () => {
+        appState.uiPrefs.sidebarCollapsed = !appState.uiPrefs.sidebarCollapsed;
+        applyUiPrefs();
+        saveState();
+      };
+      document.getElementById('btnDesktopSidebar').addEventListener('click', toggleDesktopSidebar);
+      window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+          e.preventDefault();
+          toggleDesktopSidebar();
+        }
+      });
+
+      // Desktop sidebar drag resizer
+      const resizerEl = document.getElementById('sidebarResizer');
+      if (resizerEl) {
+        resizerEl.addEventListener('mousedown', (startEv) => {
+          if (window.innerWidth < 1024 || appState.uiPrefs.sidebarCollapsed) return;
+          startEv.preventDefault();
+          resizerEl.classList.add('is-dragging');
+          const startX = startEv.clientX;
+          const startWidth = appState.uiPrefs.sidebarWidth || 340;
+          const isRight = appState.uiPrefs.sidebarSide === 'right';
+          const onMove = (ev) => {
+            const delta = isRight ? (startX - ev.clientX) : (ev.clientX - startX);
+            appState.uiPrefs.sidebarWidth = Math.min(480, Math.max(260, Math.round(startWidth + delta)));
+            document.documentElement.style.setProperty('--sidebar-width', `${appState.uiPrefs.sidebarWidth}px`);
+            const swLabel = document.getElementById('sidebarWidthLabel');
+            const swInput = document.getElementById('inputSidebarWidth');
+            if (swLabel) swLabel.textContent = String(appState.uiPrefs.sidebarWidth);
+            if (swInput) swInput.value = String(appState.uiPrefs.sidebarWidth);
+          };
+          const onUp = () => {
+            resizerEl.classList.remove('is-dragging');
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+            saveState();
+          };
+          window.addEventListener('mousemove', onMove);
+          window.addEventListener('mouseup', onUp);
+        });
+      }
 
       // Script selector
       document.getElementById('scriptSelector').addEventListener('change', (e) => {
@@ -2310,11 +2964,147 @@ ${cluesBlock}
         saveState();
       });
 
-      // Theme toggle
+      // Theme quick toggle (switches between light & dark presets while preserving custom choices)
       document.getElementById('btnThemeToggle').addEventListener('click', () => {
-        appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
-        applyThemeAndFont();
+        const cur = SURFACE_PRESETS[appState.uiPrefs.surfacePreset] || SURFACE_PRESETS.midnight;
+        appState.uiPrefs.surfacePreset = cur.isDark ? 'slate-light' : 'midnight';
+        applyUiPrefs();
         saveState();
+      });
+
+      // Quick Scene Bar, Suggestions & Focus Composer toggles
+      document.getElementById('btnCollapseSceneBar').addEventListener('click', () => {
+        appState.uiPrefs.showSceneBar = false;
+        applyUiPrefs();
+        saveState();
+      });
+      document.getElementById('btnRestoreSceneBar').addEventListener('click', () => {
+        appState.uiPrefs.showSceneBar = true;
+        applyUiPrefs();
+        saveState();
+      });
+      document.getElementById('btnToggleSuggestions').addEventListener('click', () => {
+        appState.uiPrefs.showSuggestions = !appState.uiPrefs.showSuggestions;
+        applyUiPrefs();
+        saveState();
+      });
+      document.getElementById('btnToggleComposer').addEventListener('click', () => {
+        appState.uiPrefs.composerCollapsed = true;
+        applyUiPrefs();
+        saveState();
+      });
+      document.getElementById('btnRestoreComposer').addEventListener('click', () => {
+        appState.uiPrefs.composerCollapsed = false;
+        applyUiPrefs();
+        saveState();
+      });
+
+      // UI Customization Modal
+      document.getElementById('btnUiSettings').addEventListener('click', () => {
+        renderUiSettingsControls();
+        openModal('modalUiSettings');
+      });
+      document.querySelectorAll('.surface-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.uiPrefs.surfacePreset = btn.dataset.surfacePreset;
+          applyUiPrefs();
+          saveState();
+        });
+      });
+      document.querySelectorAll('.accent-swatch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.uiPrefs.accentColor = btn.dataset.accentSwatch;
+          applyUiPrefs();
+          saveState();
+        });
+      });
+      document.getElementById('inputAccentColor').addEventListener('input', (e) => {
+        appState.uiPrefs.accentColor = e.target.value;
+        applyUiPrefs();
+        saveState();
+      });
+      document.getElementById('toggleCustomColors').addEventListener('change', (e) => {
+        appState.uiPrefs.customColorsEnabled = e.target.checked;
+        const p = SURFACE_PRESETS[appState.uiPrefs.surfacePreset] || SURFACE_PRESETS.midnight;
+        if (e.target.checked) {
+          if (!appState.uiPrefs.customCanvasBg) appState.uiPrefs.customCanvasBg = p.canvas;
+          if (!appState.uiPrefs.customSurfaceBg) appState.uiPrefs.customSurfaceBg = p.surface;
+          if (!appState.uiPrefs.customStoryText) appState.uiPrefs.customStoryText = p.text;
+          if (!appState.uiPrefs.customDialogueColor) appState.uiPrefs.customDialogueColor = p.dialogue;
+        }
+        applyUiPrefs();
+        saveState();
+      });
+      const bindColorOverride = (id, key) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          appState.uiPrefs.customColorsEnabled = true;
+          appState.uiPrefs[key] = e.target.value;
+          applyUiPrefs();
+          saveState();
+        });
+      };
+      bindColorOverride('inputCustomCanvasBg', 'customCanvasBg');
+      bindColorOverride('inputCustomSurfaceBg', 'customSurfaceBg');
+      bindColorOverride('inputCustomStoryText', 'customStoryText');
+      bindColorOverride('inputCustomDialogueColor', 'customDialogueColor');
+
+      document.querySelectorAll('.font-family-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.uiPrefs.fontFamily = btn.dataset.fontFamily;
+          applyUiPrefs();
+          saveState();
+        });
+      });
+      document.getElementById('inputLineHeight').addEventListener('input', (e) => {
+        appState.uiPrefs.lineHeight = Number(e.target.value) || 1.85;
+        applyUiPrefs();
+        saveState();
+      });
+      document.querySelectorAll('.reading-width-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.uiPrefs.readingWidth = btn.dataset.readingWidth;
+          applyUiPrefs();
+          saveState();
+        });
+      });
+      document.querySelectorAll('.sidebar-side-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.uiPrefs.sidebarSide = btn.dataset.sidebarSide;
+          applyUiPrefs();
+          saveState();
+        });
+      });
+      document.getElementById('inputSidebarWidth').addEventListener('input', (e) => {
+        appState.uiPrefs.sidebarWidth = Number(e.target.value) || 340;
+        applyUiPrefs();
+        saveState();
+      });
+      document.getElementById('toggleSidebarVisible').addEventListener('change', (e) => {
+        appState.uiPrefs.sidebarCollapsed = !e.target.checked;
+        applyUiPrefs();
+        saveState();
+      });
+      document.getElementById('toggleSceneBarVisible').addEventListener('change', (e) => {
+        appState.uiPrefs.showSceneBar = e.target.checked;
+        applyUiPrefs();
+        saveState();
+      });
+      document.getElementById('toggleSuggestionsVisible').addEventListener('change', (e) => {
+        appState.uiPrefs.showSuggestions = e.target.checked;
+        applyUiPrefs();
+        saveState();
+      });
+      document.getElementById('toggleComposerCollapsed').addEventListener('change', (e) => {
+        appState.uiPrefs.composerCollapsed = e.target.checked;
+        applyUiPrefs();
+        saveState();
+      });
+      document.getElementById('btnResetUiPrefs').addEventListener('click', () => {
+        appState.uiPrefs = { ...DEFAULT_UI_PREFS };
+        appState.fontSize = 16;
+        applyUiPrefs();
+        saveState();
+        showToast('已還原全部外觀配色與版面設定', 'info');
       });
 
       // Sidebar tabs
