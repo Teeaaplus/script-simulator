@@ -642,20 +642,24 @@
             </label>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-2 gap-3 items-start">
             <div>
-              <div class="flex items-center justify-between gap-1 mb-1">
+              <div class="flex items-center justify-between gap-1 mb-1 min-h-[24px]">
                 <label for="inputApiModel" class="block text-xs font-medium text-slate-500 dark:text-slate-400">模型名稱</label>
                 <button id="btnModelGuideTip" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="modelGuidePopover" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 transition">
                   <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
                   <span>選型攻略</span>
                 </button>
               </div>
-              <input id="inputApiModel" type="text" placeholder="gemini-3.5-flash-lite" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+              <input id="inputApiModel" type="text" placeholder="gemini-3.5-flash-lite" class="w-full h-[34px] bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
             </div>
             <div>
-              <label for="inputTemperature" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">創意溫度 (<span id="tempValLabel">0.8</span>)</label>
-              <input id="inputTemperature" type="range" min="0.1" max="1.5" step="0.1" value="0.8" class="w-full accent-indigo-600 mt-2" />
+              <div class="flex items-center justify-between gap-1 mb-1 min-h-[24px]">
+                <label for="inputTemperature" class="block text-xs font-medium text-slate-500 dark:text-slate-400">創意溫度 (<span id="tempValLabel">0.8</span>)</label>
+              </div>
+              <div class="h-[34px] flex items-center">
+                <input id="inputTemperature" type="range" min="0.1" max="1.5" step="0.1" value="0.8" class="w-full accent-indigo-600" />
+              </div>
             </div>
           </div>
 
@@ -759,47 +763,20 @@
     </div>
   </div>
 
-  <!-- FLOATING POPOVER: Free-Tier Model Selection Guide -->
-  <div id="modelGuidePopover" role="dialog" aria-label="免費文字扮演・模型 CP 值指南" class="fixed z-[60] hidden w-[min(22rem,calc(100vw-2rem))] rounded-2xl bg-white dark:bg-[#1a2133] border border-slate-200 dark:border-slate-700 shadow-2xl p-3.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200 fade-in">
+  <!-- FLOATING POPOVER: Per-Provider Model Selection Guide -->
+  <div id="modelGuidePopover" role="dialog" aria-label="模型選型攻略" class="fixed z-[60] hidden w-[min(22rem,calc(100vw-2rem))] max-h-[min(80vh,34rem)] overflow-y-auto rounded-2xl bg-white dark:bg-[#1a2133] border border-slate-200 dark:border-slate-700 shadow-2xl p-3.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200 fade-in">
     <div class="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-slate-200 dark:border-slate-700/80">
       <div class="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100">
-        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-500"></i>
-        <span>免費文字扮演・模型 CP 值指南</span>
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i>
+        <span id="modelGuideTitle">模型選型攻略</span>
       </div>
-      <button id="btnCloseModelGuide" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="關閉選型攻略">
+      <button id="btnCloseModelGuide" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0" aria-label="關閉選型攻略">
         <i data-lucide="x" class="w-3.5 h-3.5"></i>
       </button>
     </div>
 
-    <div class="space-y-2">
-      <div class="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/30">
-        <div class="flex items-center justify-between gap-2 mb-1">
-          <span class="font-semibold text-emerald-700 dark:text-emerald-300">1. 首選主力：gemini-3.5-flash-lite</span>
-          <button type="button" data-pick-model="gemini-3.5-flash-lite" class="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition">套用</button>
-        </div>
-        <p class="text-[11px] text-slate-600 dark:text-slate-300">免費每日額度（RPD）大、速度極快且不易 503，繁中角色扮演與劇本標籤輸出最穩定，日常推劇首選。</p>
-      </div>
-
-      <div class="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-500/10 border border-indigo-200/80 dark:border-indigo-500/30">
-        <div class="flex items-center justify-between gap-2 mb-1">
-          <span class="font-semibold text-indigo-700 dark:text-indigo-300">2. 關鍵劇情補強：gemini-3.6-flash</span>
-          <button type="button" data-pick-model="gemini-3.6-flash" class="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition">套用</button>
-        </div>
-        <p class="text-[11px] text-slate-600 dark:text-slate-300">文筆細膩度、長線伏筆與情緒張力更佳，適合大場面或高潮轉折時切換；免費次數較少，尖峰偶爾會 503。</p>
-      </div>
-
-      <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80">
-        <div class="font-semibold text-slate-700 dark:text-slate-200 mb-1">3. 超大量備用：Gemma 系列（gemma-3-27b-it / gemma-4）</div>
-        <p class="text-[11px] text-slate-600 dark:text-slate-300">免費每日額度最高，但繁中扮演文筆與標籤服從度較弱，且部分型號不支援 <code class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-900">system_instruction</code>（可能回 400），不建議當主力。</p>
-      </div>
-    </div>
-
-    <div class="mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-700/80 flex flex-col gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-      <p>提示：不同模型的免費 RPD 額度分開計算，建議主力用 <span class="font-mono text-slate-700 dark:text-slate-200">flash-lite</span> 並開啟下方「自動降級」。</p>
-      <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline font-medium w-fit">
-        <span>前往 AI Studio 查即時額度 →</span>
-      </a>
-    </div>
+    <div id="modelGuideBody" class="space-y-2"></div>
+    <div id="modelGuideFooter" class="mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-700/80 flex flex-col gap-1.5 text-[11px] text-slate-500 dark:text-slate-400"></div>
   </div>
 
   <!-- MODAL: Script Manager -->
@@ -1333,11 +1310,18 @@
       activeTab: 'plot',   // 'plot' | 'characters' | 'snapshots'
       uiPrefs: { ...DEFAULT_UI_PREFS },
       aiConfig: {
-        provider: 'mock',  // 'mock' | 'gemini' | 'openai'
+        provider: 'mock',  // 'mock' | 'gemini' | 'openai' | 'claude' | 'xai'
         apiKey: '',
+        apiKeys: { gemini: '', openai: '', claude: '', xai: '' },
         persistApiKey: false,
         baseUrl: 'https://api.openai.com/v1',
         model: 'gemini-3.5-flash-lite',
+        modelsByProvider: {
+          gemini: 'gemini-3.5-flash-lite',
+          openai: 'gpt-4.1-mini',
+          claude: 'claude-sonnet-4-5',
+          xai: 'grok-3-mini'
+        },
         temperature: 0.8,
         thinkingLevel: 'low',
         memoryWindow: 20,
@@ -1393,11 +1377,40 @@
           }
           if (parsed.aiConfig) {
             const hasExplicitPersist = typeof parsed.aiConfig.persistApiKey === 'boolean';
+            const mergedKeys = {
+              gemini: '',
+              openai: '',
+              claude: '',
+              xai: '',
+              ...(parsed.aiConfig.apiKeys && typeof parsed.aiConfig.apiKeys === 'object' ? parsed.aiConfig.apiKeys : {})
+            };
+            const mergedModels = {
+              gemini: 'gemini-3.5-flash-lite',
+              openai: 'gpt-4.1-mini',
+              claude: 'claude-sonnet-4-5',
+              xai: 'grok-3-mini',
+              ...(parsed.aiConfig.modelsByProvider && typeof parsed.aiConfig.modelsByProvider === 'object' ? parsed.aiConfig.modelsByProvider : {})
+            };
+            const curProv = parsed.aiConfig.provider || 'mock';
+            if (curProv !== 'mock') {
+              if (parsed.aiConfig.apiKey && !mergedKeys[curProv]) {
+                mergedKeys[curProv] = String(parsed.aiConfig.apiKey);
+              }
+              if (parsed.aiConfig.model && !parsed.aiConfig.modelsByProvider?.[curProv]) {
+                mergedModels[curProv] = String(parsed.aiConfig.model);
+              }
+            }
+            const hasAnyPersistedKey = Boolean(parsed.aiConfig.apiKey) || Object.values(mergedKeys).some(v => Boolean(v));
             appState.aiConfig = {
               ...appState.aiConfig,
               ...parsed.aiConfig,
-              persistApiKey: hasExplicitPersist ? parsed.aiConfig.persistApiKey : Boolean(parsed.aiConfig.apiKey)
+              apiKeys: mergedKeys,
+              modelsByProvider: mergedModels,
+              persistApiKey: hasExplicitPersist ? parsed.aiConfig.persistApiKey : hasAnyPersistedKey
             };
+            if (appState.aiConfig.modelsByProvider.gemini === 'gemini-2.5-flash') {
+              appState.aiConfig.modelsByProvider.gemini = 'gemini-3.5-flash-lite';
+            }
             if (appState.aiConfig.provider === 'gemini' && appState.aiConfig.model === 'gemini-2.5-flash') {
               appState.aiConfig.model = 'gemini-3.5-flash-lite';
             }
@@ -1412,9 +1425,27 @@
         }
         if (!appState.aiConfig.persistApiKey) {
           try {
-            const sessKey = sessionStorage.getItem(SESSION_KEY_STORAGE);
-            if (sessKey) appState.aiConfig.apiKey = sessKey;
+            const rawSess = sessionStorage.getItem(SESSION_KEY_STORAGE);
+            if (rawSess) {
+              if (rawSess.trim().startsWith('{')) {
+                const sessMap = JSON.parse(rawSess);
+                if (sessMap && typeof sessMap === 'object') {
+                  ['gemini', 'openai', 'claude', 'xai'].forEach(k => {
+                    if (typeof sessMap[k] === 'string' && sessMap[k]) {
+                      appState.aiConfig.apiKeys[k] = sessMap[k];
+                    }
+                  });
+                }
+              } else if (appState.aiConfig.provider !== 'mock') {
+                appState.aiConfig.apiKeys[appState.aiConfig.provider] = rawSess;
+              }
+            }
           } catch (e) {}
+        }
+        const activeP = appState.aiConfig.provider;
+        appState.aiConfig.apiKey = activeP === 'mock' ? '' : (appState.aiConfig.apiKeys[activeP] || '');
+        if (activeP !== 'mock' && !appState.aiConfig.model) {
+          appState.aiConfig.model = appState.aiConfig.modelsByProvider[activeP] || defaultModelForProvider(activeP);
         }
       } catch (e) {
         // Fallback silently to default in-memory state
@@ -1424,9 +1455,12 @@
     function saveState(showIndicator = false) {
       try {
         const persistKey = Boolean(appState.aiConfig.persistApiKey);
+        const emptyKeys = { gemini: '', openai: '', claude: '', xai: '' };
+        const currentKeys = { ...emptyKeys, ...(appState.aiConfig.apiKeys || {}) };
         const storedAiConfig = {
           ...appState.aiConfig,
-          apiKey: persistKey ? (appState.aiConfig.apiKey || '') : ''
+          apiKey: persistKey ? (appState.aiConfig.apiKey || '') : '',
+          apiKeys: persistKey ? currentKeys : emptyKeys
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           scripts: appState.scripts,
@@ -1437,8 +1471,9 @@
           aiConfig: storedAiConfig
         }));
         try {
-          if (!persistKey && appState.aiConfig.apiKey) {
-            sessionStorage.setItem(SESSION_KEY_STORAGE, appState.aiConfig.apiKey);
+          const hasAnySessionKey = Object.values(currentKeys).some(v => Boolean(v));
+          if (!persistKey && hasAnySessionKey) {
+            sessionStorage.setItem(SESSION_KEY_STORAGE, JSON.stringify(currentKeys));
           } else {
             sessionStorage.removeItem(SESSION_KEY_STORAGE);
           }
@@ -3534,6 +3569,186 @@ ${cluesBlock}
       pop.style.top = `${Math.round(top)}px`;
     }
 
+    const MODEL_GUIDES = {
+      gemini: {
+        title: 'Gemini 免費扮演・模型 CP 值指南',
+        items: [
+          {
+            tone: 'emerald',
+            heading: '1. 首選主力：gemini-3.5-flash-lite',
+            model: 'gemini-3.5-flash-lite',
+            desc: '免費每日額度（RPD）大、速度極快且不易 503，繁中角色扮演與劇本標籤最穩，日常推劇首選。'
+          },
+          {
+            tone: 'indigo',
+            heading: '2. 關鍵劇情補強：gemini-3.6-flash',
+            model: 'gemini-3.6-flash',
+            desc: '文筆細膩度、長線伏筆與情緒張力更佳，適合大場面或高潮轉折時切換（免費次數較少）。'
+          },
+          {
+            tone: 'slate',
+            heading: '3. 超大量備用：Gemma 系列（gemma-3-27b-it / gemma-4）',
+            model: '',
+            desc: '免費每日額度最高，但繁中扮演與標籤服從度較弱，且部分型號不支援 system_instruction（可能回 400），不建議當主力。'
+          }
+        ],
+        tip: '不同模型的免費 RPD 額度分開計算，建議主力用 flash-lite 並開啟下方「自動降級」。',
+        linkText: '前往 AI Studio 查即時額度 →',
+        linkUrl: 'https://aistudio.google.com/'
+      },
+      openai: {
+        title: 'GPT / 相容站點・選型攻略',
+        items: [
+          {
+            tone: 'emerald',
+            heading: '1. OpenAI 性價比主力：gpt-4.1-mini',
+            model: 'gpt-4.1-mini',
+            url: 'https://api.openai.com/v1',
+            desc: '繁中語感自然、長對話與 <thinking> / <suggestions> 標籤服從度極穩，日常扮演 CP 值高。'
+          },
+          {
+            tone: 'sky',
+            heading: '2. 中文小說文筆：DeepSeek (deepseek-chat)',
+            model: 'deepseek-chat',
+            url: 'https://api.deepseek.com/v1',
+            desc: '價格極低，中文小說描寫、古風武俠與懸疑氛圍表現出色，點套用會自動帶入 DeepSeek 端點。'
+          },
+          {
+            tone: 'amber',
+            heading: '3. 免費極速體驗：Groq (llama-3.3-70b-versatile)',
+            model: 'llama-3.3-70b-versatile',
+            url: 'https://api.groq.com/openai/v1',
+            desc: 'Groq 提供免費額度且生成速度飛快，適合快速試玩（也支援 OpenRouter 等相容站點）。'
+          }
+        ],
+        tip: '點上方「套用」會自動填入對應模型與 Base URL，請記得貼上該站點自己的 API Key。',
+        linkText: '前往 OpenAI Platform →',
+        linkUrl: 'https://platform.openai.com/'
+      },
+      claude: {
+        title: 'Anthropic Claude・選型攻略',
+        items: [
+          {
+            tone: 'orange',
+            heading: '1. 角色扮演首選：claude-sonnet-4-5',
+            model: 'claude-sonnet-4-5',
+            desc: '文字扮演主力，細膩心理描寫、人物張力、對話節奏與潛台詞表現最強。'
+          },
+          {
+            tone: 'emerald',
+            heading: '2. 輕快省費：claude-haiku-4-5',
+            model: 'claude-haiku-4-5',
+            desc: '回應最快、成本最低，適合日常推進劇情或頻繁互動的支線場景。'
+          },
+          {
+            tone: 'indigo',
+            heading: '3. 頂級長線推理：claude-opus-4-1',
+            model: 'claude-opus-4-1',
+            desc: '複雜群像戲、多重伏筆回收與高潮大場面最強，但費用最高。'
+          }
+        ],
+        tip: 'Anthropic 溫度上限為 1.0（程式會自動限制），且已自動附帶瀏覽器直連 CORS 標頭。',
+        linkText: '前往 Anthropic Console →',
+        linkUrl: 'https://console.anthropic.com/'
+      },
+      xai: {
+        title: 'xAI Grok・選型攻略',
+        items: [
+          {
+            tone: 'sky',
+            heading: '1. 日常首選：grok-3-mini',
+            model: 'grok-3-mini',
+            desc: '便宜、反應快、語氣生動帶幽默感，適合日常扮演與輕鬆或黑色幽默題材。'
+          },
+          {
+            tone: 'indigo',
+            heading: '2. 敘事進階：grok-3',
+            model: 'grok-3',
+            desc: '敘事層次、角色性格維持與衝突張力更完整，長線對話穩定度佳。'
+          },
+          {
+            tone: 'violet',
+            heading: '3. 旗艦推理：grok-4',
+            model: 'grok-4',
+            desc: '最強世界觀推演與邏輯推理能力，適合硬核懸疑、科幻或策略劇本。'
+          }
+        ],
+        tip: '已內建 xAI 原生端點 https://api.x.ai/v1，只需貼上 xai- 開頭的 API Key 即可串流推演。',
+        linkText: '前往 xAI Console →',
+        linkUrl: 'https://console.x.ai/'
+      }
+    };
+
+    const GUIDE_CARD_STYLES = {
+      emerald: {
+        box: 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200/80 dark:border-emerald-500/30',
+        title: 'text-emerald-700 dark:text-emerald-300',
+        btn: 'bg-emerald-600 hover:bg-emerald-500 text-white'
+      },
+      indigo: {
+        box: 'bg-indigo-50/70 dark:bg-indigo-500/10 border-indigo-200/80 dark:border-indigo-500/30',
+        title: 'text-indigo-700 dark:text-indigo-300',
+        btn: 'bg-indigo-600 hover:bg-indigo-500 text-white'
+      },
+      sky: {
+        box: 'bg-sky-50/70 dark:bg-sky-500/10 border-sky-200/80 dark:border-sky-500/30',
+        title: 'text-sky-700 dark:text-sky-300',
+        btn: 'bg-sky-600 hover:bg-sky-500 text-white'
+      },
+      amber: {
+        box: 'bg-amber-50/70 dark:bg-amber-500/10 border-amber-200/80 dark:border-amber-500/30',
+        title: 'text-amber-700 dark:text-amber-300',
+        btn: 'bg-amber-600 hover:bg-amber-500 text-white'
+      },
+      orange: {
+        box: 'bg-orange-50/70 dark:bg-orange-500/10 border-orange-200/80 dark:border-orange-500/30',
+        title: 'text-orange-700 dark:text-orange-300',
+        btn: 'bg-orange-600 hover:bg-orange-500 text-white'
+      },
+      violet: {
+        box: 'bg-violet-50/70 dark:bg-violet-500/10 border-violet-200/80 dark:border-violet-500/30',
+        title: 'text-violet-700 dark:text-violet-300',
+        btn: 'bg-violet-600 hover:bg-violet-500 text-white'
+      },
+      slate: {
+        box: 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700/80',
+        title: 'text-slate-700 dark:text-slate-200',
+        btn: 'bg-slate-600 hover:bg-slate-500 text-white'
+      }
+    };
+
+    function renderModelGuideContent(provider) {
+      const guide = MODEL_GUIDES[provider] || MODEL_GUIDES.gemini;
+      const titleEl = document.getElementById('modelGuideTitle');
+      const bodyEl = document.getElementById('modelGuideBody');
+      const footerEl = document.getElementById('modelGuideFooter');
+      if (!titleEl || !bodyEl || !footerEl) return;
+
+      titleEl.textContent = guide.title;
+      bodyEl.innerHTML = guide.items.map(item => {
+        const st = GUIDE_CARD_STYLES[item.tone] || GUIDE_CARD_STYLES.slate;
+        const applyBtn = item.model
+          ? `<button type="button" data-pick-model="${escapeHtml(item.model)}"${item.url ? ` data-pick-url="${escapeHtml(item.url)}"` : ''} class="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-medium ${st.btn} transition">套用</button>`
+          : '';
+        return `
+          <div class="p-2.5 rounded-xl border ${st.box}">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="font-semibold ${st.title}">${escapeHtml(item.heading)}</span>
+              ${applyBtn}
+            </div>
+            <p class="text-[11px] text-slate-600 dark:text-slate-300">${escapeHtml(item.desc)}</p>
+          </div>
+        `;
+      }).join('');
+
+      footerEl.innerHTML = `
+        <p>${escapeHtml(guide.tip)}</p>
+        <a href="${escapeHtml(guide.linkUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline font-medium w-fit">
+          <span>${escapeHtml(guide.linkText)}</span>
+        </a>
+      `;
+    }
+
     function openModelGuidePopover(pin = false) {
       const btn = document.getElementById('btnModelGuideTip');
       const pop = document.getElementById('modelGuidePopover');
@@ -3543,6 +3758,7 @@ ${cluesBlock}
         modelGuideHideTimer = null;
       }
       if (pin) modelGuidePinned = true;
+      renderModelGuideContent(tempSelectedProvider);
       pop.classList.remove('hidden');
       btn.setAttribute('aria-expanded', 'true');
       positionModelGuidePopover();
@@ -3583,13 +3799,47 @@ ${cluesBlock}
       openModal('modalCharacter');
     }
 
+    let tempSelectedProvider = 'mock';
+    let tempApiKeys = { gemini: '', openai: '', claude: '', xai: '' };
+    let tempModelsByProvider = {
+      gemini: 'gemini-3.5-flash-lite',
+      openai: 'gpt-4.1-mini',
+      claude: 'claude-sonnet-4-5',
+      xai: 'grok-3-mini'
+    };
+
+    function keyPlaceholderForProvider(provider) {
+      if (provider === 'gemini') return '貼上 Gemini API Key（AIza... 或 AQ....）';
+      if (provider === 'claude') return '貼上 Anthropic API Key（sk-ant-...）';
+      if (provider === 'xai') return '貼上 xAI API Key（xai-...）';
+      if (provider === 'openai') return '貼上 OpenAI / 相容站點 API Key（sk-...）';
+      return '貼上 API Key...';
+    }
+
     function openAiSettingsModal() {
       const cfg = appState.aiConfig;
-      selectProviderInModal(cfg.provider);
+      tempApiKeys = {
+        gemini: '',
+        openai: '',
+        claude: '',
+        xai: '',
+        ...(cfg.apiKeys && typeof cfg.apiKeys === 'object' ? cfg.apiKeys : {})
+      };
+      if (cfg.provider !== 'mock' && cfg.apiKey && !tempApiKeys[cfg.provider]) {
+        tempApiKeys[cfg.provider] = cfg.apiKey;
+      }
+      tempModelsByProvider = {
+        gemini: 'gemini-3.5-flash-lite',
+        openai: 'gpt-4.1-mini',
+        claude: 'claude-sonnet-4-5',
+        xai: 'grok-3-mini',
+        ...(cfg.modelsByProvider && typeof cfg.modelsByProvider === 'object' ? cfg.modelsByProvider : {})
+      };
+      if (cfg.provider !== 'mock' && cfg.model) {
+        tempModelsByProvider[cfg.provider] = cfg.model;
+      }
       document.getElementById('inputApiBaseUrl').value = cfg.baseUrl || 'https://api.openai.com/v1';
-      document.getElementById('inputApiKey').value = cfg.apiKey || '';
       document.getElementById('togglePersistApiKey').checked = Boolean(cfg.persistApiKey);
-      document.getElementById('inputApiModel').value = cfg.model || defaultModelForProvider(cfg.provider);
       document.getElementById('inputTemperature').value = cfg.temperature ?? 0.8;
       document.getElementById('tempValLabel').textContent = String(cfg.temperature ?? 0.8);
       document.getElementById('inputThinkingLevel').value = cfg.thinkingLevel || 'low';
@@ -3598,11 +3848,20 @@ ${cluesBlock}
       document.getElementById('toggleShowThinking').checked = cfg.showThinking !== false;
       document.getElementById('toggleAutoFallback').checked = cfg.autoFallback !== false;
       document.getElementById('promptPreviewBox').classList.add('hidden');
+      tempSelectedProvider = cfg.provider || 'mock';
+      selectProviderInModal(tempSelectedProvider, { skipSavePrev: true });
       openModal('modalAiSettings');
     }
 
-    let tempSelectedProvider = 'mock';
-    function selectProviderInModal(provider) {
+    function selectProviderInModal(provider, opts = {}) {
+      const keyInput = document.getElementById('inputApiKey');
+      const modelInput = document.getElementById('inputApiModel');
+      if (!opts.skipSavePrev && tempSelectedProvider !== 'mock') {
+        tempApiKeys[tempSelectedProvider] = keyInput.value.trim();
+        const prevModel = modelInput.value.trim();
+        if (prevModel) tempModelsByProvider[tempSelectedProvider] = prevModel;
+      }
+
       tempSelectedProvider = provider;
       document.querySelectorAll('.provider-btn').forEach(btn => {
         const active = btn.dataset.provider === provider;
@@ -3630,17 +3889,17 @@ ${cluesBlock}
       const thinkWrap = document.getElementById('thinkingLevelFieldWrap');
       if (thinkWrap) thinkWrap.classList.toggle('hidden', provider !== 'gemini');
 
-      const modelInput = document.getElementById('inputApiModel');
+      keyInput.placeholder = keyPlaceholderForProvider(provider);
+      keyInput.value = provider === 'mock' ? '' : (tempApiKeys[provider] || '');
       modelInput.placeholder = defaultModelForProvider(provider);
-      const cur = (modelInput.value || '').trim();
-      const belongsElsewhere = (
-        (provider === 'gemini' && (/^(gpt|claude|grok|deepseek|llama)/i.test(cur) || cur === 'gemini-2.5-flash')) ||
-        (provider === 'claude' && /^(gemini|gpt|grok|deepseek|llama)/i.test(cur)) ||
-        (provider === 'xai' && /^(gemini|gpt|claude|deepseek|llama)/i.test(cur)) ||
-        (provider === 'openai' && /^(gemini|claude-|grok)/i.test(cur))
-      );
-      if (provider !== 'mock' && (!cur || belongsElsewhere)) {
-        modelInput.value = defaultModelForProvider(provider);
+      if (provider !== 'mock') {
+        modelInput.value = tempModelsByProvider[provider] || defaultModelForProvider(provider);
+      }
+
+      const guidePop = document.getElementById('modelGuidePopover');
+      if (guidePop && !guidePop.classList.contains('hidden')) {
+        renderModelGuideContent(provider);
+        positionModelGuidePopover();
       }
     }
 
@@ -4204,6 +4463,12 @@ ${cluesBlock}
         const pickBtn = e.target.closest('[data-pick-model]');
         if (pickBtn) {
           document.getElementById('inputApiModel').value = pickBtn.dataset.pickModel;
+          if (tempSelectedProvider !== 'mock') {
+            tempModelsByProvider[tempSelectedProvider] = pickBtn.dataset.pickModel;
+          }
+          if (pickBtn.dataset.pickUrl) {
+            document.getElementById('inputApiBaseUrl').value = pickBtn.dataset.pickUrl;
+          }
           closeModelGuidePopover();
           showToast(`已填入推薦模型：${pickBtn.dataset.pickModel}`, 'success');
         }
@@ -4233,11 +4498,18 @@ ${cluesBlock}
       });
       document.getElementById('btnClearApiKey').addEventListener('click', () => {
         document.getElementById('inputApiKey').value = '';
-        appState.aiConfig.apiKey = '';
-        try { sessionStorage.removeItem(SESSION_KEY_STORAGE); } catch (e) {}
+        if (tempSelectedProvider !== 'mock') {
+          tempApiKeys[tempSelectedProvider] = '';
+          if (appState.aiConfig.apiKeys) {
+            appState.aiConfig.apiKeys[tempSelectedProvider] = '';
+          }
+        }
+        if (appState.aiConfig.provider === tempSelectedProvider) {
+          appState.aiConfig.apiKey = '';
+        }
         saveState();
         renderAiStatusPill();
-        showToast('已從記憶體與本機儲存清除 API Key', 'info');
+        showToast('已清除目前引擎的 API Key', 'info');
       });
       document.getElementById('btnSaveAiSettings').addEventListener('click', () => {
         const baseUrl = document.getElementById('inputApiBaseUrl').value.trim();
@@ -4245,12 +4517,22 @@ ${cluesBlock}
           showToast('API Base URL 必須以 https:// 開頭', 'error');
           return;
         }
+        if (tempSelectedProvider !== 'mock') {
+          tempApiKeys[tempSelectedProvider] = document.getElementById('inputApiKey').value.trim();
+          tempModelsByProvider[tempSelectedProvider] = document.getElementById('inputApiModel').value.trim() || defaultModelForProvider(tempSelectedProvider);
+        }
+        const activeKey = tempSelectedProvider === 'mock' ? '' : (tempApiKeys[tempSelectedProvider] || '');
+        const activeModel = tempSelectedProvider === 'mock'
+          ? appState.aiConfig.model
+          : (tempModelsByProvider[tempSelectedProvider] || defaultModelForProvider(tempSelectedProvider));
         appState.aiConfig = {
           provider: tempSelectedProvider,
           baseUrl: baseUrl || 'https://api.openai.com/v1',
-          apiKey: document.getElementById('inputApiKey').value.trim(),
+          apiKey: activeKey,
+          apiKeys: { ...tempApiKeys },
           persistApiKey: document.getElementById('togglePersistApiKey').checked,
-          model: document.getElementById('inputApiModel').value.trim() || defaultModelForProvider(tempSelectedProvider),
+          model: activeModel,
+          modelsByProvider: { ...tempModelsByProvider },
           temperature: Number(document.getElementById('inputTemperature').value) || 0.8,
           thinkingLevel: document.getElementById('inputThinkingLevel').value || 'low',
           memoryWindow: Math.min(60, Math.max(6, Number(document.getElementById('inputMemoryWindow').value) || 20)),
