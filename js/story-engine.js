@@ -166,7 +166,7 @@ export function updateStreamingDraft(patch) {
   if (!runtime.streamingDraft) {
     runtime.streamingDraft = { thinking: '', content: '', model: '', statusText: 'AI 思考推演中...' };
   }
-  runtime.streamingDraft = { ...streamingDraft, ...patch };
+  runtime.streamingDraft = { ...runtime.streamingDraft, ...patch };
   const card = document.getElementById('streamingCard');
   if (!card) {
     engineHooks.renderMessages();
