@@ -42,7 +42,8 @@
 
 ---
 
-## 資料儲存與安全提醒
+## 資料儲存與安全防護
 
-- 所有劇本進度、設定與 API Key 皆僅儲存在瀏覽器本機的 `localStorage`（key：`script_forge_studio_v1`），不會上傳至任何第三方後端（僅在設定真實 AI 模式時直接向你指定的模型 API 發送請求）。
-- 請勿在公用或共用電腦上填入正式 API Key；需要清理時請清空「AI 設定」中的金鑰或清除網站瀏覽資料。
+- **API Key 不落地預設**：API Key 預設僅暫存於目前分頁的 `sessionStorage`（關閉分頁即自動清除），並提供一鍵「清除」按鈕；若在個人裝置需要長期記住，可於「AI 設定」手動勾選儲存至本機 `localStorage`。
+- **傳輸與輸入防護**：頁面設有 `Content-Security-Policy`、`no-referrer` 與 Lucide CDN `sha384` SRI 完整性驗證；OpenAI 相容端點強制使用 `https://`，所有劇情文本與 JSON 匯入（上限 5 MB）皆經過轉義與欄位消毒。
+- 所有劇本進度、外觀設定皆儲存在瀏覽器本機（`script_forge_studio_v1`），不會上傳至任何第三方後端（僅在設定真實 AI 模式時直接向你指定的模型 API 發送請求）。

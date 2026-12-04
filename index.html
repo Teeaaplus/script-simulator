@@ -3,9 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>劇本推演工坊 — 互動式文字劇本模擬面板</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17" referrerpolicy="no-referrer"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" integrity="sha384-ieG+IKD0d/ZPXyCBTMVAbqsQdns8QGJR/e26WMw7M4fkaI/rHcS/YIoi+ah9WGge" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -597,8 +599,15 @@
           </div>
 
           <div>
-            <label for="inputApiKey" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">API Key（僅儲存在本機瀏覽器，支援 AQ. / AIza 等任意長度金鑰）</label>
-            <input id="inputApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="貼上 API Key（支援新版 AQ. 或舊版 AIza 開頭）..." class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+            <label for="inputApiKey" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">API Key（預設僅保留於目前分頁，支援 AQ. / AIza 等任意長度金鑰）</label>
+            <div class="flex items-center gap-1.5">
+              <input id="inputApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="貼上 API Key（支援新版 AQ. 或舊版 AIza 開頭）..." class="flex-1 min-w-0 bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+              <button id="btnClearApiKey" type="button" class="px-2.5 py-2 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 transition shrink-0" title="立即從記憶體與本機儲存移除 API Key">清除</button>
+            </div>
+            <label class="mt-2 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">
+              <input id="togglePersistApiKey" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600 cursor-pointer" />
+              <span>長期記住金鑰於本機 localStorage（未勾選時關閉分頁即自動清除）</span>
+            </label>
           </div>
 
           <div class="grid grid-cols-2 gap-3">
@@ -1045,6 +1054,7 @@
     // 2. APPLICATION STATE & STORAGE
     // =========================================================
     const STORAGE_KEY = 'script_forge_studio_v1';
+    const SESSION_KEY_STORAGE = 'script_forge_session_apikey_v1';
 
     const DEFAULT_UI_PREFS = {
       surfacePreset: 'midnight', // 'midnight' | 'obsidian' | 'sepia-dark' | 'slate-light' | 'parchment'
@@ -1139,6 +1149,7 @@
       aiConfig: {
         provider: 'mock',  // 'mock' | 'gemini' | 'openai'
         apiKey: '',
+        persistApiKey: false,
         baseUrl: 'https://api.openai.com/v1',
         model: 'gemini-flash-latest',
         temperature: 0.8,
@@ -1179,6 +1190,11 @@
             }
             appState.uiPrefs.sidebarWidth = Math.min(480, Math.max(260, Number(appState.uiPrefs.sidebarWidth) || 340));
             appState.uiPrefs.lineHeight = Math.min(2.2, Math.max(1.5, Number(appState.uiPrefs.lineHeight) || 1.85));
+            appState.uiPrefs.accentColor = sanitizeHexColor(appState.uiPrefs.accentColor, '#6366f1');
+            appState.uiPrefs.customCanvasBg = sanitizeHexColor(appState.uiPrefs.customCanvasBg, DEFAULT_UI_PREFS.customCanvasBg);
+            appState.uiPrefs.customSurfaceBg = sanitizeHexColor(appState.uiPrefs.customSurfaceBg, DEFAULT_UI_PREFS.customSurfaceBg);
+            appState.uiPrefs.customStoryText = sanitizeHexColor(appState.uiPrefs.customStoryText, DEFAULT_UI_PREFS.customStoryText);
+            appState.uiPrefs.customDialogueColor = sanitizeHexColor(appState.uiPrefs.customDialogueColor, DEFAULT_UI_PREFS.customDialogueColor);
           } else {
             appState.uiPrefs = {
               ...DEFAULT_UI_PREFS,
@@ -1186,11 +1202,22 @@
             };
           }
           if (parsed.aiConfig) {
-            appState.aiConfig = { ...appState.aiConfig, ...parsed.aiConfig };
+            const hasExplicitPersist = typeof parsed.aiConfig.persistApiKey === 'boolean';
+            appState.aiConfig = {
+              ...appState.aiConfig,
+              ...parsed.aiConfig,
+              persistApiKey: hasExplicitPersist ? parsed.aiConfig.persistApiKey : Boolean(parsed.aiConfig.apiKey)
+            };
             if (appState.aiConfig.provider === 'gemini' && appState.aiConfig.model === 'gemini-2.5-flash') {
               appState.aiConfig.model = 'gemini-flash-latest';
             }
           }
+        }
+        if (!appState.aiConfig.persistApiKey) {
+          try {
+            const sessKey = sessionStorage.getItem(SESSION_KEY_STORAGE);
+            if (sessKey) appState.aiConfig.apiKey = sessKey;
+          } catch (e) {}
         }
       } catch (e) {
         // Fallback silently to default in-memory state
@@ -1199,14 +1226,26 @@
 
     function saveState(showIndicator = false) {
       try {
+        const persistKey = Boolean(appState.aiConfig.persistApiKey);
+        const storedAiConfig = {
+          ...appState.aiConfig,
+          apiKey: persistKey ? (appState.aiConfig.apiKey || '') : ''
+        };
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           scripts: appState.scripts,
           activeScriptId: appState.activeScriptId,
           fontSize: appState.fontSize,
           theme: appState.theme,
           uiPrefs: appState.uiPrefs,
-          aiConfig: appState.aiConfig
+          aiConfig: storedAiConfig
         }));
+        try {
+          if (!persistKey && appState.aiConfig.apiKey) {
+            sessionStorage.setItem(SESSION_KEY_STORAGE, appState.aiConfig.apiKey);
+          } else {
+            sessionStorage.removeItem(SESSION_KEY_STORAGE);
+          }
+        } catch (e) {}
       } catch (e) {
         // Ignore storage quota / sandbox restrictions
       }
@@ -1271,12 +1310,70 @@
       confirmCallback = null;
     }
 
+    function sanitizeHexColor(val, fallback) {
+      return /^#[0-9a-fA-F]{6}$/.test(String(val || '').trim()) ? String(val).trim() : fallback;
+    }
+
+    function sanitizeImportedScript(raw) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        throw new Error('JSON 結構不符劇本格式');
+      }
+      const title = String(raw.title || '').trim().slice(0, 120);
+      if (!title || !Array.isArray(raw.characters) || !Array.isArray(raw.messages)) {
+        throw new Error('JSON 結構不符劇本格式');
+      }
+      const safeMsg = (m) => {
+        if (!m || typeof m !== 'object') return null;
+        const role = m.role === 'ai' || m.role === 'director' ? m.role : 'user';
+        return {
+          id: uid('m'),
+          role,
+          content: String(m.content || '').slice(0, 20000),
+          thinking: m.thinking ? String(m.thinking).slice(0, 10000) : '',
+          suggestions: Array.isArray(m.suggestions) ? m.suggestions.slice(0, 3).map(s => String(s || '').slice(0, 200)) : [],
+          directorIdeas: Array.isArray(m.directorIdeas) ? m.directorIdeas.slice(0, 3).map(s => String(s || '').slice(0, 200)) : [],
+          usedModel: m.usedModel ? String(m.usedModel).slice(0, 80) : '',
+          isError: Boolean(m.isError),
+          timestamp: String(m.timestamp || '').slice(0, 20)
+        };
+      };
+      return {
+        id: uid('script'),
+        title,
+        genre: String(raw.genre || '自訂題材').slice(0, 60),
+        currentScene: String(raw.currentScene || '').slice(0, 200),
+        worldview: String(raw.worldview || '').slice(0, 20000),
+        styleRules: String(raw.styleRules || '').slice(0, 10000),
+        clues: Array.isArray(raw.clues) ? raw.clues.slice(0, 100).map(c => String(c || '').slice(0, 300)) : [],
+        characters: raw.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(c => ({
+          id: uid('c'),
+          avatar: String(c.avatar || '👤').trim().slice(0, 4) || '👤',
+          name: String(c.name || '未命名角色').trim().slice(0, 60) || '未命名角色',
+          role: String(c.role || '').slice(0, 80),
+          status: String(c.status || '').slice(0, 120),
+          traits: String(c.traits || '').slice(0, 400),
+          motivation: String(c.motivation || '').slice(0, 800),
+          active: c.active !== false
+        })),
+        messages: raw.messages.slice(0, 2000).map(safeMsg).filter(Boolean),
+        snapshots: Array.isArray(raw.snapshots) ? raw.snapshots.slice(0, 20).filter(sn => sn && typeof sn === 'object').map(sn => ({
+          id: uid('snap'),
+          label: String(sn.label || '匯入存檔').slice(0, 120),
+          createdAt: String(sn.createdAt || '').slice(0, 20),
+          currentScene: String(sn.currentScene || '').slice(0, 200),
+          messageCount: Array.isArray(sn.messages) ? Math.min(2000, sn.messages.length) : 0,
+          messages: Array.isArray(sn.messages) ? sn.messages.slice(0, 2000).map(safeMsg).filter(Boolean) : []
+        })) : []
+      };
+    }
+
     function escapeHtml(str) {
       return String(str || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function renderFormattedStory(text) {
@@ -2221,12 +2318,12 @@ ${cluesBlock}
       else html.classList.remove('dark');
 
       const rootStyle = html.style;
-      const canvasColor = (prefs.customColorsEnabled && prefs.customCanvasBg) ? prefs.customCanvasBg : preset.canvas;
-      const surfaceColor = (prefs.customColorsEnabled && prefs.customSurfaceBg) ? prefs.customSurfaceBg : preset.surface;
-      const cardColor = (prefs.customColorsEnabled && prefs.customSurfaceBg) ? prefs.customSurfaceBg : preset.card;
-      const storyTextColor = (prefs.customColorsEnabled && prefs.customStoryText) ? prefs.customStoryText : preset.text;
-      const dialogueColor = (prefs.customColorsEnabled && prefs.customDialogueColor) ? prefs.customDialogueColor : preset.dialogue;
-      const accent = /^#[0-9a-fA-F]{6}$/.test(prefs.accentColor || '') ? prefs.accentColor : '#6366f1';
+      const canvasColor = prefs.customColorsEnabled ? sanitizeHexColor(prefs.customCanvasBg, preset.canvas) : preset.canvas;
+      const surfaceColor = prefs.customColorsEnabled ? sanitizeHexColor(prefs.customSurfaceBg, preset.surface) : preset.surface;
+      const cardColor = prefs.customColorsEnabled ? sanitizeHexColor(prefs.customSurfaceBg, preset.card) : preset.card;
+      const storyTextColor = prefs.customColorsEnabled ? sanitizeHexColor(prefs.customStoryText, preset.text) : preset.text;
+      const dialogueColor = prefs.customColorsEnabled ? sanitizeHexColor(prefs.customDialogueColor, preset.dialogue) : preset.dialogue;
+      const accent = sanitizeHexColor(prefs.accentColor, '#6366f1');
 
       rootStyle.setProperty('--ui-canvas', canvasColor);
       rootStyle.setProperty('--ui-surface', surfaceColor);
@@ -2816,6 +2913,7 @@ ${cluesBlock}
       selectProviderInModal(cfg.provider);
       document.getElementById('inputApiBaseUrl').value = cfg.baseUrl || 'https://api.openai.com/v1';
       document.getElementById('inputApiKey').value = cfg.apiKey || '';
+      document.getElementById('togglePersistApiKey').checked = Boolean(cfg.persistApiKey);
       document.getElementById('inputApiModel').value = cfg.model || (cfg.provider === 'gemini' ? 'gemini-flash-latest' : 'gpt-4o-mini');
       document.getElementById('inputTemperature').value = cfg.temperature ?? 0.8;
       document.getElementById('tempValLabel').textContent = String(cfg.temperature ?? 0.8);
@@ -3358,6 +3456,14 @@ ${cluesBlock}
         box.textContent = buildSystemPrompt(getActiveScript());
         box.classList.toggle('hidden');
       });
+      document.getElementById('btnClearApiKey').addEventListener('click', () => {
+        document.getElementById('inputApiKey').value = '';
+        appState.aiConfig.apiKey = '';
+        try { sessionStorage.removeItem(SESSION_KEY_STORAGE); } catch (e) {}
+        saveState();
+        renderAiStatusPill();
+        showToast('已從記憶體與本機儲存清除 API Key', 'info');
+      });
       document.getElementById('btnSaveAiSettings').addEventListener('click', () => {
         const baseUrl = document.getElementById('inputApiBaseUrl').value.trim();
         if (tempSelectedProvider === 'openai' && baseUrl && !baseUrl.startsWith('https://')) {
@@ -3368,6 +3474,7 @@ ${cluesBlock}
           provider: tempSelectedProvider,
           baseUrl: baseUrl || 'https://api.openai.com/v1',
           apiKey: document.getElementById('inputApiKey').value.trim(),
+          persistApiKey: document.getElementById('togglePersistApiKey').checked,
           model: document.getElementById('inputApiModel').value.trim() || (tempSelectedProvider === 'gemini' ? 'gemini-flash-latest' : 'gpt-4o-mini'),
           temperature: Number(document.getElementById('inputTemperature').value) || 0.8,
           showThinking: document.getElementById('toggleShowThinking').checked,
@@ -3447,24 +3554,23 @@ ${cluesBlock}
       document.getElementById('inputImportScript').addEventListener('change', (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
+        if (file.size > 5 * 1024 * 1024) {
+          showToast('匯入失敗：檔案大小不可超過 5 MB', 'error');
+          e.target.value = '';
+          return;
+        }
         const reader = new FileReader();
         reader.onload = () => {
           try {
-            const parsed = JSON.parse(String(reader.result));
-            if (!parsed.title || !Array.isArray(parsed.characters) || !Array.isArray(parsed.messages)) {
-              throw new Error('JSON 結構不符劇本格式');
-            }
-            parsed.id = uid('script');
-            parsed.clues = Array.isArray(parsed.clues) ? parsed.clues : [];
-            parsed.snapshots = Array.isArray(parsed.snapshots) ? parsed.snapshots : [];
+            const sanitized = sanitizeImportedScript(JSON.parse(String(reader.result)));
             abortActiveGeneration();
-            appState.scripts.unshift(parsed);
-            appState.activeScriptId = parsed.id;
+            appState.scripts.unshift(sanitized);
+            appState.activeScriptId = sanitized.id;
             saveState();
             renderAll();
             renderScriptManagerList();
             closeModal('modalScriptManager');
-            showToast(`已匯入劇本：${parsed.title}`, 'success');
+            showToast(`已匯入劇本：${sanitized.title}`, 'success');
           } catch (err) {
             showToast(`匯入失敗：${err.message}`, 'error');
           }
