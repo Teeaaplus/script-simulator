@@ -612,7 +612,13 @@
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="inputApiModel" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">模型名稱</label>
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <label for="inputApiModel" class="block text-xs font-medium text-slate-500 dark:text-slate-400">模型名稱</label>
+                <button id="btnModelGuideTip" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="modelGuidePopover" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 transition">
+                  <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+                  <span>選型攻略</span>
+                </button>
+              </div>
               <input id="inputApiModel" type="text" placeholder="gemini-flash-latest" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
             </div>
             <div>
@@ -625,6 +631,7 @@
             <span class="text-[11px] text-slate-400">快速選取：</span>
             <button type="button" data-pick-model="gemini-flash-latest" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/40 transition">gemini-flash-latest</button>
             <button type="button" data-pick-model="gemini-3.5-flash-lite" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-3.5-flash-lite</button>
+            <button type="button" data-pick-model="gemini-3.6-flash" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-3.6-flash</button>
             <button type="button" data-pick-model="gemini-3.8-flash" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-3.8-flash</button>
             <button type="button" data-pick-model="gemini-4-hydrogen" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-4-hydrogen</button>
             <button type="button" data-pick-model="gemini-4-neon" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-4-neon</button>
@@ -661,6 +668,49 @@
         <button data-close-modal="modalAiSettings" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">取消</button>
         <button id="btnSaveAiSettings" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition">套用設定</button>
       </div>
+    </div>
+  </div>
+
+  <!-- FLOATING POPOVER: Free-Tier Model Selection Guide -->
+  <div id="modelGuidePopover" role="dialog" aria-label="免費文字扮演・模型 CP 值指南" class="fixed z-[60] hidden w-[min(22rem,calc(100vw-2rem))] rounded-2xl bg-white dark:bg-[#1a2133] border border-slate-200 dark:border-slate-700 shadow-2xl p-3.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200 fade-in">
+    <div class="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-slate-200 dark:border-slate-700/80">
+      <div class="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-500"></i>
+        <span>免費文字扮演・模型 CP 值指南</span>
+      </div>
+      <button id="btnCloseModelGuide" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="關閉選型攻略">
+        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+
+    <div class="space-y-2">
+      <div class="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/30">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="font-semibold text-emerald-700 dark:text-emerald-300">1. 首選主力：gemini-3.5-flash-lite</span>
+          <button type="button" data-pick-model="gemini-3.5-flash-lite" class="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition">套用</button>
+        </div>
+        <p class="text-[11px] text-slate-600 dark:text-slate-300">免費每日額度（RPD）大、速度極快且不易 503，繁中角色扮演與劇本標籤輸出最穩定，日常推劇首選。</p>
+      </div>
+
+      <div class="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-500/10 border border-indigo-200/80 dark:border-indigo-500/30">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="font-semibold text-indigo-700 dark:text-indigo-300">2. 關鍵劇情補強：gemini-3.6-flash</span>
+          <button type="button" data-pick-model="gemini-3.6-flash" class="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition">套用</button>
+        </div>
+        <p class="text-[11px] text-slate-600 dark:text-slate-300">文筆細膩度、長線伏筆與情緒張力更佳，適合大場面或高潮轉折時切換；免費次數較少，尖峰偶爾會 503。</p>
+      </div>
+
+      <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80">
+        <div class="font-semibold text-slate-700 dark:text-slate-200 mb-1">3. 超大量備用：Gemma 系列（gemma-3-27b-it / gemma-4）</div>
+        <p class="text-[11px] text-slate-600 dark:text-slate-300">免費每日額度最高，但繁中扮演文筆與標籤服從度較弱，且部分型號不支援 <code class="font-mono text-[10px] px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-900">system_instruction</code>（可能回 400），不建議當主力。</p>
+      </div>
+    </div>
+
+    <div class="mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-700/80 flex flex-col gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+      <p>提示：不同模型的免費 RPD 額度分開計算，建議主力用 <span class="font-mono text-slate-700 dark:text-slate-200">flash-lite</span> 並開啟下方「自動降級」。</p>
+      <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline font-medium w-fit">
+        <span>前往 AI Studio 查即時額度 →</span>
+      </a>
     </div>
   </div>
 
@@ -2890,6 +2940,69 @@ ${cluesBlock}
         m.classList.add('hidden');
         m.classList.remove('flex');
       }
+      if (id === 'modalAiSettings') {
+        closeModelGuidePopover();
+      }
+    }
+
+    let modelGuidePinned = false;
+    let modelGuideHideTimer = null;
+
+    function positionModelGuidePopover() {
+      const btn = document.getElementById('btnModelGuideTip');
+      const pop = document.getElementById('modelGuidePopover');
+      if (!btn || !pop || pop.classList.contains('hidden')) return;
+      const btnRect = btn.getBoundingClientRect();
+      const popRect = pop.getBoundingClientRect();
+      const margin = 12;
+      const gap = 8;
+
+      let left = btnRect.left;
+      const maxLeft = Math.max(margin, window.innerWidth - popRect.width - margin);
+      left = Math.min(Math.max(margin, left), maxLeft);
+
+      let top = btnRect.bottom + gap;
+      if (top + popRect.height > window.innerHeight - margin && btnRect.top - popRect.height - gap >= margin) {
+        top = btnRect.top - popRect.height - gap;
+      }
+      const maxTop = Math.max(margin, window.innerHeight - popRect.height - margin);
+      top = Math.min(Math.max(margin, top), maxTop);
+
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+    }
+
+    function openModelGuidePopover(pin = false) {
+      const btn = document.getElementById('btnModelGuideTip');
+      const pop = document.getElementById('modelGuidePopover');
+      if (!btn || !pop) return;
+      if (modelGuideHideTimer) {
+        clearTimeout(modelGuideHideTimer);
+        modelGuideHideTimer = null;
+      }
+      if (pin) modelGuidePinned = true;
+      pop.classList.remove('hidden');
+      btn.setAttribute('aria-expanded', 'true');
+      positionModelGuidePopover();
+    }
+
+    function closeModelGuidePopover() {
+      const btn = document.getElementById('btnModelGuideTip');
+      const pop = document.getElementById('modelGuidePopover');
+      if (modelGuideHideTimer) {
+        clearTimeout(modelGuideHideTimer);
+        modelGuideHideTimer = null;
+      }
+      modelGuidePinned = false;
+      if (pop) pop.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+
+    function scheduleCloseModelGuidePopover() {
+      if (modelGuideHideTimer) clearTimeout(modelGuideHideTimer);
+      modelGuideHideTimer = setTimeout(() => {
+        if (!modelGuidePinned) closeModelGuidePopover();
+      }, 180);
     }
 
     function openCharacterModal(charId = null) {
@@ -3448,6 +3561,50 @@ ${cluesBlock}
           document.getElementById('inputApiModel').value = btn.dataset.pickModel;
         }
       });
+
+      // Model Selection Guide Floating Popover
+      const btnModelGuide = document.getElementById('btnModelGuideTip');
+      const modelGuidePop = document.getElementById('modelGuidePopover');
+      const aiModalScrollBody = document.querySelector('#modalAiSettings .overflow-y-auto');
+      btnModelGuide.addEventListener('mouseenter', () => openModelGuidePopover(false));
+      btnModelGuide.addEventListener('mouseleave', scheduleCloseModelGuidePopover);
+      btnModelGuide.addEventListener('click', () => {
+        if (!modelGuidePop.classList.contains('hidden') && modelGuidePinned) {
+          closeModelGuidePopover();
+        } else {
+          openModelGuidePopover(true);
+        }
+      });
+      modelGuidePop.addEventListener('mouseenter', () => {
+        if (modelGuideHideTimer) {
+          clearTimeout(modelGuideHideTimer);
+          modelGuideHideTimer = null;
+        }
+      });
+      modelGuidePop.addEventListener('mouseleave', scheduleCloseModelGuidePopover);
+      modelGuidePop.addEventListener('click', (e) => {
+        const pickBtn = e.target.closest('[data-pick-model]');
+        if (pickBtn) {
+          document.getElementById('inputApiModel').value = pickBtn.dataset.pickModel;
+          closeModelGuidePopover();
+          showToast(`已填入推薦模型：${pickBtn.dataset.pickModel}`, 'success');
+        }
+      });
+      document.getElementById('btnCloseModelGuide').addEventListener('click', closeModelGuidePopover);
+      document.addEventListener('click', (e) => {
+        if (!modelGuidePop.classList.contains('hidden') && !modelGuidePop.contains(e.target) && !btnModelGuide.contains(e.target)) {
+          closeModelGuidePopover();
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modelGuidePop.classList.contains('hidden')) {
+          closeModelGuidePopover();
+        }
+      });
+      window.addEventListener('resize', positionModelGuidePopover);
+      if (aiModalScrollBody) {
+        aiModalScrollBody.addEventListener('scroll', positionModelGuidePopover);
+      }
       document.getElementById('inputTemperature').addEventListener('input', (e) => {
         document.getElementById('tempValLabel').textContent = e.target.value;
       });
