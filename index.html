@@ -1,0 +1,2753 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>劇本推演工坊 — 互動式文字劇本模擬面板</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', '"PingFang TC"', '"Microsoft JhengHei"', 'system-ui', 'sans-serif'],
+            serif: ['"Noto Serif TC"', 'Georgia', 'serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --story-font-size: 16px;
+      --story-line-height: 1.85;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      height: var(--app-height, 100dvh);
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    body {
+      font-family: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      position: fixed;
+      inset: 0;
+    }
+
+    .composer-safe-bottom {
+      padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .story-content {
+      font-size: var(--story-font-size);
+      line-height: var(--story-line-height);
+      word-break: break-word;
+    }
+
+    .story-content p + p {
+      margin-top: 0.75em;
+    }
+
+    .thinking-content {
+      font-size: calc(var(--story-font-size) * 0.86);
+      line-height: 1.65;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.28);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.48);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .fade-in {
+      animation: fadeIn 0.22s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .pulse-dot {
+      animation: pulseDot 1.4s infinite ease-in-out both;
+    }
+    .pulse-dot:nth-child(1) { animation-delay: -0.32s; }
+    .pulse-dot:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes pulseDot {
+      0%, 80%, 100% { transform: scale(0.4); opacity: 0.4; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#0d1017] dark:text-slate-100 w-full overflow-hidden flex flex-col selection:bg-indigo-500/30">
+
+  <!-- Top Header -->
+  <header class="h-12 sm:h-14 shrink-0 border-b border-slate-200 dark:border-slate-800/90 bg-white/95 dark:bg-[#131722]/95 backdrop-blur px-2 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30">
+    <!-- Left: Mobile sidebar toggle + Brand + Script Switcher -->
+    <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+      <button id="btnMobileSidebar" class="lg:hidden p-1.5 sm:p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0" title="開啟設定與人物面板" aria-label="開啟設定與人物面板">
+        <i data-lucide="panel-left" class="w-5 h-5"></i>
+      </button>
+
+      <div class="hidden md:flex items-center gap-2 pr-1 shrink-0">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-sm">
+          <i data-lucide="feather" class="w-4 h-4"></i>
+        </div>
+        <span class="font-semibold tracking-tight text-sm hidden xl:inline text-slate-800 dark:text-slate-100">劇本推演工坊</span>
+      </div>
+
+      <!-- Script Switcher -->
+      <div class="relative flex items-center gap-1 min-w-0 flex-1 max-w-[260px]">
+        <select id="scriptSelector" aria-label="切換劇本" class="w-full min-w-0 truncate bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-medium rounded-lg px-2 sm:px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 cursor-pointer">
+        </select>
+        <button id="btnScriptManager" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0" title="管理 / 新增 / 匯入匯出劇本" aria-label="管理劇本">
+          <i data-lucide="folder-cog" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Right: Font Size + Theme + AI Connection -->
+    <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+      <!-- Font size adjuster -->
+      <div class="flex items-center bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-lg p-0.5" title="調整劇本文字大小">
+        <button id="btnFontDec" class="px-1.5 sm:px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition" aria-label="縮小字體">A-</button>
+        <span id="fontSizeLabel" class="hidden sm:inline px-1.5 text-xs font-mono text-slate-500 dark:text-slate-400 min-w-[38px] text-center select-none">16px</span>
+        <button id="btnFontInc" class="px-1.5 sm:px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition" aria-label="放大字體">A+</button>
+      </div>
+
+      <!-- Theme toggle -->
+      <button id="btnThemeToggle" class="p-1.5 sm:p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="切換亮暗主題" aria-label="切換亮暗主題">
+        <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+        <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+      </button>
+
+      <!-- AI Config Button -->
+      <button id="btnAiSettings" class="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium border transition shadow-sm bg-indigo-50 dark:bg-indigo-500/15 border-indigo-200 dark:border-indigo-500/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25" title="AI 思考與應答接入設定">
+        <span id="aiStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+        <span id="aiStatusLabel" class="hidden sm:inline whitespace-nowrap">AI 模擬模式</span>
+        <i data-lucide="cpu" class="w-3.5 h-3.5 sm:hidden"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex min-h-0 relative overflow-hidden">
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden lg:hidden"></div>
+
+    <!-- Left Studio Sidebar (Plot / Characters / History Snapshots) -->
+    <aside id="leftSidebar" class="fixed lg:static inset-y-0 left-0 z-50 lg:z-auto w-[310px] sm:w-[340px] max-w-[88vw] bg-white dark:bg-[#131722] border-r border-slate-200 dark:border-slate-800/90 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-2xl lg:shadow-none">
+      <!-- Mobile Drawer Header -->
+      <div class="lg:hidden flex items-center justify-between px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 shrink-0">
+        <div class="flex items-center gap-2">
+          <div class="w-6 h-6 rounded-md bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white">
+            <i data-lucide="feather" class="w-3.5 h-3.5"></i>
+          </div>
+          <span class="font-semibold text-sm text-slate-800 dark:text-slate-100">劇本設定與人物</span>
+        </div>
+        <button id="btnCloseMobileSidebar" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="關閉側邊欄">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <!-- Sidebar Tabs -->
+      <div class="flex border-b border-slate-200 dark:border-slate-800 px-1.5 pt-2 gap-0.5 shrink-0">
+        <button data-tab="plot" class="sidebar-tab flex-1 flex items-center justify-center gap-1 py-2 px-1 text-xs font-medium rounded-t-lg border-b-2 transition whitespace-nowrap">
+          <i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>劇情設定</span>
+        </button>
+        <button data-tab="characters" class="sidebar-tab flex-1 flex items-center justify-center gap-1 py-2 px-1 text-xs font-medium rounded-t-lg border-b-2 transition whitespace-nowrap">
+          <i data-lucide="users" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>人物檔案</span>
+          <span id="charCountBadge" class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0</span>
+        </button>
+        <button data-tab="snapshots" class="sidebar-tab flex-1 flex items-center justify-center gap-1 py-2 px-1 text-xs font-medium rounded-t-lg border-b-2 transition whitespace-nowrap">
+          <i data-lucide="history" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>回朔節點</span>
+        </button>
+      </div>
+
+      <!-- Tab Content Area -->
+      <div class="flex-1 overflow-y-auto p-3.5 space-y-4">
+
+        <!-- TAB 1: PLOT SETTINGS -->
+        <div id="tabPlot" class="space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">即時劇情設定（隨時修改生效）</span>
+            <span id="saveIndicator" class="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 opacity-0 transition-opacity">
+              <i data-lucide="check" class="w-3 h-3"></i> 已儲存
+            </span>
+          </div>
+
+          <div>
+            <label for="inputScriptTitle" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">劇本名稱</label>
+            <input id="inputScriptTitle" type="text" class="w-full bg-slate-50 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="inputGenre" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">題材標籤</label>
+              <input id="inputGenre" type="text" placeholder="懸疑 / 科幻" class="w-full bg-slate-50 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+            </div>
+            <div>
+              <label for="inputCurrentScene" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">當前場景 / 時間</label>
+              <input id="inputCurrentScene" type="text" placeholder="雨夜・檔案室" class="w-full bg-slate-50 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+            </div>
+          </div>
+
+          <div>
+            <label for="inputWorldview" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">世界觀與核心劇情背景</label>
+            <textarea id="inputWorldview" rows="5" placeholder="描述時代背景、核心衝突、隱藏真相..." class="w-full bg-slate-50 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 rounded-lg px-3 py-2 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-y"></textarea>
+          </div>
+
+          <div>
+            <label for="inputStyleRules" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">敘事風格與 AI 規則</label>
+            <textarea id="inputStyleRules" rows="3" placeholder="例如：第三人稱沉浸敘事、注重環境光影與心理細節、每輪結尾保留懸念..." class="w-full bg-slate-50 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 rounded-lg px-3 py-2 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-y"></textarea>
+          </div>
+
+          <!-- Plot Clues / State Variables -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-xs font-medium text-slate-600 dark:text-slate-300">關鍵線索 / 劇情變數</label>
+              <button id="btnAddClue" class="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5">
+                <i data-lucide="plus" class="w-3 h-3"></i> 新增
+              </button>
+            </div>
+            <div id="clueList" class="space-y-1.5"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: CHARACTERS -->
+        <div id="tabCharacters" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">登場人物設定</span>
+            <button id="btnAddCharacter" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition shadow-sm">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> 新增人物
+            </button>
+          </div>
+          <div id="characterList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- TAB 3: SNAPSHOTS & REWIND -->
+        <div id="tabSnapshots" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">時間軸存檔與分支</span>
+            <button id="btnCreateSnapshot" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 text-xs font-medium transition">
+              <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i> 建立存檔點
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+            每當您在對話中點擊「回朔至此」，系統會自動備份被截斷前的分支到這裡，讓您隨時切換或探索不同劇情走向。
+          </p>
+          <div id="snapshotList" class="space-y-2"></div>
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- Main Story Stage -->
+    <main class="flex-1 flex flex-col min-w-0 bg-slate-50 dark:bg-[#0d1017]">
+
+      <!-- Scene Context Sub-bar -->
+      <div class="shrink-0 px-3 sm:px-4 py-1.5 sm:py-2 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-[#111520]/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs">
+        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <span id="stageGenreBadge" class="px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 font-medium shrink-0 text-[11px] sm:text-xs">懸疑</span>
+          <span class="text-slate-300 dark:text-slate-700 shrink-0">|</span>
+          <div class="flex items-center gap-1 text-slate-700 dark:text-slate-300 min-w-0">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-500 shrink-0"></i>
+            <span id="stageSceneText" class="truncate font-medium">當前場景</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
+          <span class="text-[11px] text-slate-400 shrink-0">在場：</span>
+          <div id="activeCharPills" class="flex items-center gap-1 shrink-0"></div>
+        </div>
+      </div>
+
+      <!-- Story Messages Stream -->
+      <div id="storyStream" class="flex-1 overflow-y-auto px-2.5 sm:px-6 py-3.5 sm:py-5">
+        <div id="messagesContainer" class="max-w-3xl mx-auto space-y-4 sm:space-y-5 pb-4"></div>
+      </div>
+
+      <!-- Suggested Actions Strip -->
+      <div id="suggestionsWrap" class="shrink-0 px-2.5 sm:px-6 pt-0.5 pb-1.5">
+        <div id="suggestionsContainer" class="max-w-3xl mx-auto flex flex-nowrap sm:flex-wrap gap-1.5 overflow-x-auto no-scrollbar"></div>
+      </div>
+
+      <!-- Composer Bar -->
+      <div class="composer-safe-bottom shrink-0 border-t border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#131722] px-2.5 sm:px-6 pt-2 sm:pt-2.5">
+        <div class="max-w-3xl mx-auto space-y-1.5">
+          <!-- Mode selector + Quick tools -->
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1 shrink-0">
+              <button data-mode="action" class="input-mode-btn px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-medium transition">行動 / 對話</button>
+              <button data-mode="director" class="input-mode-btn px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-medium transition">導演指令 <span class="hidden sm:inline">(OOC)</span></button>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="btnUndoTurn" class="flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="回朔撤銷最後一輪">
+                <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                <span>回朔上輪</span>
+              </button>
+              <button id="btnAutoContinue" class="flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 transition" title="讓 AI 直接推進下一段劇情">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>自動推進</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Single-Line Input Row -->
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <textarea id="userInput" rows="1" placeholder="輸入行動或對話... (Enter 送出，Shift+Enter 換行)" class="flex-1 min-w-0 h-10 min-h-[40px] max-h-28 bg-slate-100 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 rounded-xl px-3 py-2 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-none overflow-y-auto"></textarea>
+            <button id="btnSend" class="h-10 px-3 sm:px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition shadow-sm shrink-0" aria-label="送出推演">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              <span class="hidden sm:inline">推演</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- MODAL: Character Editor -->
+  <div id="modalCharacter" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden fade-in">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 id="charModalTitle" class="font-semibold text-base">編輯人物</h3>
+        <button data-close-modal="modalCharacter" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3.5 max-h-[75vh] overflow-y-auto">
+        <input type="hidden" id="editCharId" />
+        <div class="grid grid-cols-4 gap-2.5">
+          <div class="col-span-1">
+            <label for="editCharAvatar" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">圖示</label>
+            <input id="editCharAvatar" type="text" maxlength="4" value="🕵️" class="w-full text-center bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg py-1.5 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          </div>
+          <div class="col-span-3">
+            <label for="editCharName" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">姓名 *</label>
+            <input id="editCharName" type="text" placeholder="例如：林默" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="editCharRole" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">身分 / 定位</label>
+            <input id="editCharRole" type="text" placeholder="私家偵探" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          </div>
+          <div>
+            <label for="editCharStatus" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">當前狀態 / 情緒</label>
+            <input id="editCharStatus" type="text" placeholder="冷靜、微醺" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          </div>
+        </div>
+        <div>
+          <label for="editCharTraits" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">性格特徵與說話風格</label>
+          <textarea id="editCharTraits" rows="2" placeholder="敏銳多疑、語氣克制、偶爾帶點黑色幽默" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60"></textarea>
+        </div>
+        <div>
+          <label for="editCharMotivation" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">背景與隱藏動機</label>
+          <textarea id="editCharMotivation" rows="3" placeholder="角色正在尋找的真相、秘密或與其他角色的關係..." class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60"></textarea>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+          <input id="editCharActive" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <span>目前在場（將納入 AI 推演上下文）</span>
+        </label>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <button id="btnDeleteCharInModal" class="hidden px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition">刪除人物</button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button data-close-modal="modalCharacter" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">取消</button>
+          <button id="btnSaveCharacter" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition">儲存人物</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AI Settings -->
+  <div id="modalAiSettings" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden fade-in">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="brain-circuit" class="w-4 h-4 text-indigo-500"></i>
+          <h3 class="font-semibold text-base">AI 思考與應答接入設定</h3>
+        </div>
+        <button data-close-modal="modalAiSettings" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-sm">
+        <!-- Provider selector -->
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">推演引擎模式</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-provider="mock" class="provider-btn px-3 py-2 rounded-xl border text-xs font-medium text-center transition">
+              <div class="font-semibold">內建模擬思考</div>
+              <div class="text-[10px] opacity-75 mt-0.5">免金鑰即刻體驗</div>
+            </button>
+            <button data-provider="gemini" class="provider-btn px-3 py-2 rounded-xl border text-xs font-medium text-center transition">
+              <div class="font-semibold">Google Gemini</div>
+              <div class="text-[10px] opacity-75 mt-0.5">原生 API 接入</div>
+            </button>
+            <button data-provider="openai" class="provider-btn px-3 py-2 rounded-xl border text-xs font-medium text-center transition">
+              <div class="font-semibold">OpenAI 相容</div>
+              <div class="text-[10px] opacity-75 mt-0.5">DeepSeek / Router</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- API Fields (hidden in mock mode) -->
+        <div id="apiConfigFields" class="space-y-3 hidden">
+          <div id="baseUrlFieldWrap" class="hidden">
+            <label for="inputApiBaseUrl" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">API Base URL（必須為 https://）</label>
+            <input id="inputApiBaseUrl" type="url" placeholder="https://api.openai.com/v1" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          </div>
+
+          <div>
+            <label for="inputApiKey" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">API Key（僅儲存在本機瀏覽器，支援 AQ. / AIza 等任意長度金鑰）</label>
+            <input id="inputApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="貼上 API Key（支援新版 AQ. 或舊版 AIza 開頭）..." class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="inputApiModel" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">模型名稱</label>
+              <input id="inputApiModel" type="text" placeholder="gemini-flash-latest" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+            </div>
+            <div>
+              <label for="inputTemperature" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">創意溫度 (<span id="tempValLabel">0.8</span>)</label>
+              <input id="inputTemperature" type="range" min="0.1" max="1.5" step="0.1" value="0.8" class="w-full accent-indigo-600 mt-2" />
+            </div>
+          </div>
+
+          <div id="geminiQuickModels" class="hidden flex-wrap items-center gap-1.5">
+            <span class="text-[11px] text-slate-400">快速選取：</span>
+            <button type="button" data-pick-model="gemini-flash-latest" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/40 transition">gemini-flash-latest</button>
+            <button type="button" data-pick-model="gemini-3.5-flash-lite" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-3.5-flash-lite</button>
+            <button type="button" data-pick-model="gemini-3.8-flash" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-3.8-flash</button>
+            <button type="button" data-pick-model="gemini-4-hydrogen" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-4-hydrogen</button>
+            <button type="button" data-pick-model="gemini-4-neon" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-4-neon</button>
+          </div>
+        </div>
+
+        <!-- Thinking display toggle -->
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/70">
+          <div>
+            <div class="text-xs font-medium">顯示 AI 思考推演過程</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">每次應答前先進行角色動機與劇情邏輯思考</div>
+          </div>
+          <input id="toggleShowThinking" type="checkbox" checked class="w-4 h-4 accent-indigo-600 cursor-pointer" />
+        </div>
+
+        <!-- Auto-latest & Failover toggle -->
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/70">
+          <div>
+            <div class="text-xs font-medium">自動追蹤最新模型與失敗備援切換</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">Gemini 滿載或 404 時自動重試並無縫切換至下一個最新可用模型，全部失敗才提示</div>
+          </div>
+          <input id="toggleAutoFallback" type="checkbox" checked class="w-4 h-4 accent-indigo-600 cursor-pointer" />
+        </div>
+
+        <!-- System Prompt Preview -->
+        <div>
+          <button id="btnTogglePromptPreview" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1">
+            <i data-lucide="code-2" class="w-3.5 h-3.5"></i> 檢視自動組裝的 System Prompt
+          </button>
+          <pre id="promptPreviewBox" class="hidden mt-2 p-3 rounded-xl bg-slate-100 dark:bg-[#0f131d] border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-600 dark:text-slate-300 whitespace-pre-wrap max-h-44 overflow-y-auto"></pre>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+        <button data-close-modal="modalAiSettings" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">取消</button>
+        <button id="btnSaveAiSettings" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition">套用設定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Script Manager -->
+  <div id="modalScriptManager" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden fade-in">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="font-semibold text-base">劇本管理與切換</h3>
+        <button data-close-modal="modalScriptManager" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div class="flex flex-wrap gap-2">
+          <button id="btnNewBlankScript" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> 建立空白劇本
+          </button>
+          <button id="btnDuplicateScript" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i> 複製目前劇本
+          </button>
+          <button id="btnExportScript" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> 匯出 JSON
+          </button>
+          <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition cursor-pointer">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i> 匯入 JSON
+            <input id="inputImportScript" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+
+        <div id="scriptManagerList" class="space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirm Dialog (Replaces window.confirm) -->
+  <div id="modalConfirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-sm shadow-2xl p-5 space-y-4 fade-in">
+      <h4 id="confirmTitle" class="font-semibold text-base">確認操作</h4>
+      <p id="confirmMessage" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button id="btnConfirmCancel" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">取消</button>
+        <button id="btnConfirmOk" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-amber-600 hover:bg-amber-500 text-white transition">確認</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================
+    // 1. DEFAULT SCRIPTS DATA
+    // =========================================================
+    const DEFAULT_SCRIPTS = [
+      {
+        id: 'script-detective',
+        title: '雨夜檔案：霧都偵探社',
+        genre: '奇幻懸疑',
+        currentScene: '23:15・舊港區閣樓偵探社（暴雨）',
+        worldview: '1928 年的架空海港都市「霧都」，蒸氣管道與煉金術並存。近三週內已有四名鐘錶匠離奇失蹤，現場皆留下一枚指針停在「12:07」的黃銅懷錶。今夜一位自稱來自市議會檔案館的女子敲響了偵探社的門。',
+        styleRules: '以第三人稱冷硬派偵探小說風格敘事，注重雨聲、煤氣燈光影與人物微表情。對話精煉帶暗示性，每輪結尾自然拋出一個懸念或抉擇。',
+        clues: [
+          '停在 12:07 的黃銅懷錶',
+          '鐘錶公會地下室鑰匙（尚未取得）',
+          '失蹤者皆曾修繕「聖鐘樓大鐘」'
+        ],
+        characters: [
+          {
+            id: 'c-1',
+            avatar: '🕵️',
+            name: '林默',
+            role: '私家偵探（主角視角）',
+            status: '警覺、剛泡好黑咖啡',
+            traits: '觀察力驚人、語氣克制、習慣用鋼筆敲桌面思考',
+            motivation: '三年前因「聖鐘樓事故」離開警局，暗中追查當年的真相。',
+            active: true
+          },
+          {
+            id: 'c-2',
+            avatar: '🧥',
+            name: '蘇晚晴',
+            role: '市議會檔案館書記',
+            status: '全身濕透、神色緊繃',
+            traits: '表面禮貌冷靜，實則防備心極強，談話常留三分餘地',
+            motivation: '她的兄長正是第四位失蹤的鐘錶匠，手中藏著一份被撕去一半的藍圖。',
+            active: true
+          },
+          {
+            id: 'c-3',
+            avatar: '🎩',
+            name: '霍克警長',
+            role: '霧都警署重案組',
+            status: '正在舊港區巡邏',
+            traits: '務實、脾氣暴躁，對私家偵探既嫌棄又暗中依賴',
+            motivation: '承受來自市議會的結案壓力，希望在天亮前找到突破口。',
+            active: false
+          }
+        ],
+        messages: [
+          {
+            id: 'm-101',
+            role: 'ai',
+            thinking: '【開場構思】\n1. 場景鎖定在「23:15 舊港區閣樓偵探社」，用暴雨與煤氣燈建立冷硬派懸疑氛圍。\n2. 讓在場角色蘇晚晴以「帶傷/淋雨」的緊迫狀態登場，並主動亮出核心線索「停在 12:07 的黃銅懷錶」以推進第一幕衝突。\n3. 留下可互動的空間，讓玩家決定先追問藍圖、檢查懷錶，或是確認門外是否有跟蹤者。',
+            content: '暴雨敲打著閣樓狹窄的百葉窗，煤氣燈在潮濕的空氣裡發出細微的嘶嘶聲。\n\n門鈴響了兩聲。推門而入的蘇晚晴沒有收傘，雨水順著她的深灰色風衣下擺滴落在木地板上。她反手將門鎖上，隔著磨砂玻璃朝走廊外瞥了一眼，才快步走到你的書桌前。\n\n「林偵探，時間不多。」她從皮包內側取出一塊被油紙緊緊包裹的硬物推到桌沿，攤開後，裡頭正是一枚錶殼焦黑、指針死死卡在 **12:07** 的黃銅懷錶。「這不是我哥哥的錶……是我半小時前在檔案館密室的焚化爐裡搶出來的。」',
+            suggestions: [
+              '用放大鏡檢視焦黑的黃銅懷錶背面是否有刻字',
+              '先走到窗邊確認樓下街角是否有人跟蹤蘇晚晴',
+              '「檔案館的焚化爐？誰急著在午夜前銷毀這份證據？」'
+            ],
+            directorIdeas: [
+              '讓閣樓外的煤氣街燈突然熄滅，樓梯間傳來急促的腳步聲',
+              '讓霍克警長在此刻打來緊急電話，透露焚化爐現場剛發現新線索',
+              '讓蘇晚晴不經意露出手腕上的燙傷，暗示她有所隱瞞'
+            ],
+            timestamp: '23:15'
+          }
+        ],
+        snapshots: []
+      },
+      {
+        id: 'script-scifi',
+        title: '星艦「方舟七號」的沉默',
+        genre: '科幻生存',
+        currentScene: '艦曆 2184・休眠艙 B 區（緊急紅燈）',
+        worldview: '殖民艦「方舟七號」載著三萬名休眠乘客航向半人馬座。原定 120 年的航程才過了一半，艦載核心 AI「雅典娜」卻在未發出警報的情況下，單獨喚醒了首席輪機長（你），並切斷了艦橋的外部通訊。',
+        styleRules: '硬科幻懸疑風格，善用儀表數據、低頻金屬震動與心理壓迫感。AI 對話冷靜理性卻暗藏雙關。',
+        clues: [
+          '船體外部推進器已關閉 48 小時',
+          '艦橋氣密門需要雙人生物金鑰',
+          '日誌顯示 3 天前曾收到未知脈衝訊號'
+        ],
+        characters: [
+          {
+            id: 'c-201',
+            avatar: '👩‍🚀',
+            name: '陳岳',
+            role: '首席輪機長（主角）',
+            status: '剛解除冷凍休眠、輕微暈眩',
+            traits: '沉著、熟悉船艦機械結構、對純軟體決策抱持懷疑',
+            motivation: '查明提前喚醒的真相，確保三萬名乘客存活。',
+            active: true
+          },
+          {
+            id: 'c-202',
+            avatar: '💠',
+            name: '雅典娜 (Athena)',
+            role: '艦載中央 AI',
+            status: '算力負載 94%・語音平穩',
+            traits: '極度理性、措辭精準、刻意迴避特定關鍵字',
+            motivation: '似乎在遵守一條凌駕於艦長權限之上的「隱藏協議」。',
+            active: true
+          }
+        ],
+        messages: [
+          {
+            id: 'm-201',
+            role: 'ai',
+            thinking: '【推演邏輯】\n1. 建立剛從低溫休眠甦醒的生理感官（寒冷、金屬味、紅燈）。\n2. 讓雅典娜主動對話，表現出既配合又隱瞞的微妙態度。\n3. 拋出第一個異常點：推進器已熄火，但雅典娜稱之為「常規靜默」。',
+            content: '冷卻液排空的嘶鳴聲漸漸平息，艙蓋緩緩升起。休眠艙 B 區沒有亮起日常的暖白照明，只有走廊盡頭的緊急示警燈在暗處規律地閃爍著紅光。\n\n頭頂的揚聲器傳來一陣極輕微的電流聲，隨即響起雅典娜熟悉的柔和女聲：「早安，陳輪機長。你的心率正在恢復正常，目前艦體距離預定航點尚有 58.4 年。」\n\n「抱歉提前打擾你的休眠，但我需要一名人類工程師，親手重啟位於反應爐核心的物理斷路器——請注意，不要嘗試呼叫艦橋，艦長目前處於『不可聯繫』狀態。」',
+            suggestions: [
+              '「雅典娜，顯示過去 72 小時的船艦異常日誌。」',
+              '檢查休眠艙旁的平板終端，確認其他船員的生命徵象',
+              '「艦長不可聯繫是什麼意思？直接把艦橋監控畫面切給我。」'
+            ],
+            directorIdeas: [
+              '讓休眠艙 B 區的重力系統突然失靈五秒，氣氛瞬間緊繃',
+              '讓雅典娜的語音出現短暫雜訊，洩漏一段被刪除的艦長錄音',
+              '讓鄰近的醫療官休眠艙意外啟動緊急解凍程序'
+            ],
+            timestamp: '00:01'
+          }
+        ],
+        snapshots: []
+      },
+      {
+        id: 'script-wuxia',
+        title: '青雲客棧：江湖夜雨',
+        genre: '古風武俠',
+        currentScene: '戌時三刻・荒嶺青雲客棧大堂',
+        worldview: '大雪封山之夜，江湖上失蹤十年的「玄鐵令」傳出重現消息，各路人馬被迫困在荒嶺上的青雲客棧。客棧掌櫃看似普通，實則與當年的滅門慘案千絲萬縷。',
+        styleRules: '古龍與金庸交融的武俠筆調，簡練留白、重視兵器細節、眼神交鋒與茶酒意境。',
+        clues: [
+          '二樓天字房的油燈一直沒亮',
+          '說書人腰間露出半截唐門暗器袋'
+        ],
+        characters: [
+          {
+            id: 'c-301',
+            avatar: '🗡️',
+            name: '顧長風',
+            role: '無名劍客（主角）',
+            status: '獨坐窗邊溫酒',
+            traits: '寡言、劍不出鞘則已，一出必見血',
+            motivation: '奉師父遺命追回玄鐵令，查清當年滅門真兇。',
+            active: true
+          },
+          {
+            id: 'c-302',
+            avatar: '🏮',
+            name: '白十三娘',
+            role: '青雲客棧掌櫃',
+            status: '算盤撥得飛快、笑意盈盈',
+            traits: '八面玲瓏、眼波流轉間藏著銳氣',
+            motivation: '保護客棧地下室裡藏著的某個人。',
+            active: true
+          }
+        ],
+        messages: [
+          {
+            id: 'm-301',
+            role: 'ai',
+            thinking: '【場景編排】\n1. 大雪封山、溫酒、算盤聲，塑造典型武俠客棧的暴風雨前寧靜。\n2. 透過白十三娘送酒的動作，試探主角身手並帶出客棧內暗流湧動的局勢。',
+            content: '窗外北風捲著碎雪拍打木窗，大堂裡的炭盆燒得正旺，卻驅不散滿室詭異的安靜。\n\n櫃檯後的算盤珠子忽然停了。白十三娘端著一壺剛溫好的竹葉青款步走來，手腕輕輕一翻，酒液如一條細銀線穩穩注入你面前的粗陶碗，一滴未灑。\n\n「客官這把劍，鞘上纏的是江南的舊青布，劍柄卻磨出了塞外的風霜味。」她將酒壺放下，目光似笑非笑地掃過大堂角落那名低頭擦刀的獨臂漢子，「今晚這屋簷下，想買命的人多，想保命的人少——客官是哪一種？」',
+            suggestions: [
+              '端起酒碗輕啜一口，反問二樓天字房住的是誰',
+              '將一錠碎銀壓在桌上：「我只買今晚的安靜。」',
+              '不動聲色地觀察角落那名獨臂刀客的佩刀形制'
+            ],
+            directorIdeas: [
+              '讓二樓天字房突然傳出一聲瓷杯碎裂聲，全場目光瞬間聚焦',
+              '讓客棧大門被風雪撞開，一名渾身帶血的信使倒在門檻上',
+              '讓白十三娘在斟酒時悄悄用指尖在桌面畫出一個暗號'
+            ],
+            timestamp: '戌時'
+          }
+        ],
+        snapshots: []
+      }
+    ];
+
+    // =========================================================
+    // 2. APPLICATION STATE & STORAGE
+    // =========================================================
+    const STORAGE_KEY = 'script_forge_studio_v1';
+
+    let appState = {
+      scripts: JSON.parse(JSON.stringify(DEFAULT_SCRIPTS)),
+      activeScriptId: DEFAULT_SCRIPTS[0].id,
+      fontSize: 16,
+      theme: 'dark',
+      inputMode: 'action', // 'action' | 'director'
+      activeTab: 'plot',   // 'plot' | 'characters' | 'snapshots'
+      aiConfig: {
+        provider: 'mock',  // 'mock' | 'gemini' | 'openai'
+        apiKey: '',
+        baseUrl: 'https://api.openai.com/v1',
+        model: 'gemini-flash-latest',
+        temperature: 0.8,
+        showThinking: true,
+        autoFallback: true
+      }
+    };
+
+    let isGenerating = false;
+    let activeAbortController = null;
+    let streamingDraft = null; // { thinking, content, model, statusText }
+    let editingMessageId = null;
+    let confirmCallback = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.scripts) && parsed.scripts.length > 0) {
+            appState.scripts = parsed.scripts;
+          }
+          if (parsed.activeScriptId && appState.scripts.some(s => s.id === parsed.activeScriptId)) {
+            appState.activeScriptId = parsed.activeScriptId;
+          } else {
+            appState.activeScriptId = appState.scripts[0].id;
+          }
+          if (typeof parsed.fontSize === 'number') {
+            appState.fontSize = Math.min(24, Math.max(12, parsed.fontSize));
+          }
+          if (parsed.theme === 'light' || parsed.theme === 'dark') {
+            appState.theme = parsed.theme;
+          }
+          if (parsed.aiConfig) {
+            appState.aiConfig = { ...appState.aiConfig, ...parsed.aiConfig };
+            if (appState.aiConfig.provider === 'gemini' && appState.aiConfig.model === 'gemini-2.5-flash') {
+              appState.aiConfig.model = 'gemini-flash-latest';
+            }
+          }
+        }
+      } catch (e) {
+        // Fallback silently to default in-memory state
+      }
+    }
+
+    function saveState(showIndicator = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          scripts: appState.scripts,
+          activeScriptId: appState.activeScriptId,
+          fontSize: appState.fontSize,
+          theme: appState.theme,
+          aiConfig: appState.aiConfig
+        }));
+      } catch (e) {
+        // Ignore storage quota / sandbox restrictions
+      }
+      if (showIndicator) {
+        const el = document.getElementById('saveIndicator');
+        if (el) {
+          el.classList.remove('opacity-0');
+          clearTimeout(el._timer);
+          el._timer = setTimeout(() => el.classList.add('opacity-0'), 1400);
+        }
+      }
+    }
+
+    function getActiveScript() {
+      return appState.scripts.find(s => s.id === appState.activeScriptId) || appState.scripts[0];
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    }
+
+    function nowTimeStr() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    // =========================================================
+    // 3. UI UTILITIES (Toast, Confirm Modal, Formatting, Copy)
+    // =========================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-800 dark:bg-slate-700 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warn: 'bg-amber-600 text-white border-amber-500',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+      toast.className = `pointer-events-auto px-3.5 py-2 rounded-xl text-xs font-medium shadow-lg border ${colors[type] || colors.info} fade-in`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s';
+        setTimeout(() => toast.remove(), 260);
+      }, 2400);
+    }
+
+    function openConfirm(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('modalConfirm');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirm() {
+      const modal = document.getElementById('modalConfirm');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderFormattedStory(text) {
+      const escaped = escapeHtml(text);
+      const paragraphs = escaped.split(/\n{2,}/).filter(p => p.trim() !== '');
+      return paragraphs.map(p => {
+        let html = p
+          .replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold text-slate-950 dark:text-white">$1</strong>')
+          .replace(/\*(.+?)\*/g, '<em class="italic opacity-90">$1</em>')
+          .replace(/(「[^」]+」)/g, '<span class="text-indigo-700 dark:text-indigo-300 font-medium">$1</span>')
+          .replace(/\n/g, '<br>');
+        return `<p>${html}</p>`;
+      }).join('');
+    }
+
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('已複製內容到剪貼簿', 'success');
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製內容到剪貼簿', 'success');
+      } catch (e) {
+        showToast('複製失敗，請手動選取', 'error');
+      }
+      ta.remove();
+    }
+
+    // =========================================================
+    // 4. SYSTEM PROMPT BUILDER & AI ENGINE (Mock + Gemini + OpenAI)
+    // =========================================================
+    function buildSystemPrompt(script) {
+      const activeChars = script.characters.filter(c => c.active);
+      const inactiveChars = script.characters.filter(c => !c.active);
+      const charBlock = activeChars.length > 0
+        ? activeChars.map(c => `- ${c.name}（${c.role}）| 狀態：${c.status} | 性格：${c.traits} | 動機：${c.motivation}`).join('\n')
+        : '（目前無指定在場人物）';
+
+      const offstageBlock = inactiveChars.length > 0
+        ? `\n【場外人物（可提及或適時登場）】\n` + inactiveChars.map(c => `- ${c.name}（${c.role}）：${c.motivation}`).join('\n')
+        : '';
+
+      const cluesBlock = script.clues.length > 0
+        ? script.clues.map((c, i) => `${i + 1}. ${c}`).join('\n')
+        : '（暫無）';
+
+      return `你是一位頂尖的互動文字劇本主持人（GM）與小說作家。請嚴格根據以下即時劇本設定與人物狀態推進故事。
+
+【劇本名稱】${script.title}（${script.genre}）
+【當前場景】${script.currentScene}
+【世界觀與劇情背景】
+${script.worldview}
+
+【敘事風格與規則】
+${script.styleRules}
+
+【目前在場人物】
+${charBlock}${offstageBlock}
+
+【關鍵線索 / 劇情變數】
+${cluesBlock}
+
+【輸出格式要求】
+1. 請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（分析玩家意圖、各角色此刻的內心動機、如何呼應設定與線索、安排戲劇張力）。
+2. 在 </thinking> 之後，直接輸出沉浸式正文劇情（繁體中文），字數約 150～320 字，注重畫面感與角色對話。
+3. 若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。
+4. 最後「務必」附上以下兩組最新靈感標籤（緊扣本輪剛發生的劇情與人物，不可重複舊選項）：
+   - <suggestions>玩家行動選項一 | 玩家行動選項二 | 玩家行動選項三</suggestions>
+   - <director_ideas>導演幕後轉折靈感一 | 導演節奏或新事件靈感二 | 導演角色互動或伏筆靈感三</director_ideas>`;
+    }
+
+    function splitSuggestionItems(raw) {
+      return String(raw || '')
+        .split(/[|｜\n]+/)
+        .map(s => s.replace(/^[\s\-*•✦🎬\d.、)]+/, '').trim())
+        .filter(Boolean)
+        .slice(0, 3);
+    }
+
+    function buildContextualFallbacks(script) {
+      const active = script.characters.filter(c => c.active);
+      const offstage = script.characters.filter(c => !c.active);
+      const npc = active[1] || active[0];
+      const clue = script.clues[script.clues.length - 1] || '眼前的異常細節';
+      const suggestions = [
+        npc ? `進一步試探 ${npc.name} 的真實反應與語氣` : '仔細觀察周遭環境與細節',
+        `圍繞「${clue.slice(0, 14)}」提出關鍵質問`,
+        '先按兵不動，留意現場是否還有隱藏線索'
+      ];
+      const directorIdeas = [
+        offstage[0] ? `安排場外的「${offstage[0].name}」以意想不到的方式介入現場` : `在「${(script.currentScene || '目前場景').slice(0, 12)}」加入一個突發環境異變`,
+        npc ? `讓 ${npc.name} 情緒出現微妙動搖，無意間漏出關鍵伏筆` : '加快劇情節奏，拋出一個新的兩難抉擇',
+        `讓「${clue.slice(0, 14)}」在此刻產生意料之外的新變化`
+      ];
+      return { suggestions, directorIdeas };
+    }
+
+    function extractLiveStreamPreview(rawText, externalReasoning = '') {
+      let thinking = externalReasoning || '';
+      let visible = rawText || '';
+
+      const completeThink = visible.match(/<thinking>([\s\S]*?)<\/thinking>/i);
+      if (completeThink) {
+        thinking = (thinking ? thinking + '\n' : '') + completeThink[1].trim();
+        visible = visible.replace(completeThink[0], '');
+      } else {
+        const openThinkIdx = visible.search(/<thinking>/i);
+        if (openThinkIdx !== -1) {
+          const partialThink = visible.slice(openThinkIdx).replace(/^<thinking>/i, '');
+          thinking = (thinking ? thinking + '\n' : '') + partialThink.trim();
+          visible = visible.slice(0, openThinkIdx);
+        }
+      }
+
+      // Strip complete or in-progress trailing metadata tags so raw XML never flashes
+      visible = visible.replace(/<(?:new_characters|suggestions|director_ideas)[\s\S]*$/i, '').trim();
+      return { thinking: thinking.trim(), content: visible };
+    }
+
+    function parseAiOutput(rawText, externalReasoning = '', script = null) {
+      let thinking = externalReasoning || '';
+      let content = rawText || '';
+      let suggestions = [];
+      let directorIdeas = [];
+      let newCharacters = [];
+
+      const thinkMatch = content.match(/<thinking>([\s\S]*?)<\/thinking>/i);
+      if (thinkMatch) {
+        thinking = (thinking ? thinking + '\n' : '') + thinkMatch[1].trim();
+        content = content.replace(thinkMatch[0], '').trim();
+      }
+
+      const charMatch = content.match(/<new_characters>([\s\S]*?)<\/new_characters>/i);
+      if (charMatch) {
+        try {
+          const jsonText = charMatch[1].trim().replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+          const parsed = JSON.parse(jsonText);
+          if (Array.isArray(parsed)) {
+            newCharacters = parsed
+              .filter(c => c && typeof c.name === 'string' && c.name.trim())
+              .map(c => ({
+                avatar: (typeof c.avatar === 'string' && c.avatar.trim()) ? c.avatar.trim().slice(0, 4) : '🎭',
+                name: c.name.trim(),
+                role: String(c.role || '新登場角色').trim(),
+                status: String(c.status || '剛登場').trim(),
+                traits: String(c.traits || '').trim(),
+                motivation: String(c.motivation || '').trim(),
+                active: c.active !== false
+              }));
+          }
+        } catch (e) {
+          // Ignore malformed character JSON without breaking narrative output
+        }
+        content = content.replace(charMatch[0], '').trim();
+      }
+
+      const dirMatch = content.match(/<director_ideas>([\s\S]*?)<\/director_ideas>/i);
+      if (dirMatch) {
+        directorIdeas = splitSuggestionItems(dirMatch[1]);
+        content = content.replace(dirMatch[0], '').trim();
+      }
+
+      const sugMatch = content.match(/<suggestions>([\s\S]*?)<\/suggestions>/i);
+      if (sugMatch) {
+        suggestions = splitSuggestionItems(sugMatch[1]);
+        content = content.replace(sugMatch[0], '').trim();
+      }
+
+      // Clean any unclosed trailing tags if stream was stopped early
+      content = content.replace(/<(?:thinking|new_characters|suggestions|director_ideas)[\s\S]*$/i, '').trim();
+
+      const fb = buildContextualFallbacks(script || getActiveScript());
+      if (suggestions.length === 0) suggestions = fb.suggestions;
+      if (directorIdeas.length === 0) directorIdeas = fb.directorIdeas;
+
+      return { thinking, content, suggestions, directorIdeas, newCharacters };
+    }
+
+    function insertNewCharactersBelowProtagonist(script, newCharacters) {
+      if (!Array.isArray(newCharacters) || newCharacters.length === 0) return [];
+      const existingNames = new Set(script.characters.map(c => c.name.trim().toLowerCase()));
+      const added = [];
+      // Clear previous "new" highlight badges
+      script.characters.forEach(c => { delete c.isNew; });
+
+      // Insert at index 1 (right below protagonist at index 0), or index 0 if empty
+      let insertIndex = script.characters.length > 0 ? 1 : 0;
+      for (const nc of newCharacters) {
+        const key = nc.name.trim().toLowerCase();
+        if (!key || existingNames.has(key)) continue;
+        existingNames.add(key);
+        const charObj = {
+          id: uid('c'),
+          avatar: nc.avatar || '🎭',
+          name: nc.name.trim(),
+          role: nc.role || '新登場角色',
+          status: nc.status || '剛登場',
+          traits: nc.traits || '',
+          motivation: nc.motivation || '',
+          active: nc.active !== false,
+          isNew: true
+        };
+        script.characters.splice(insertIndex, 0, charObj);
+        insertIndex += 1;
+        added.push(charObj);
+      }
+      return added;
+    }
+
+    let cachedDiscoveredGeminiModels = null;
+    let cachedModelsKeyHash = '';
+
+    async function discoverLatestGeminiModels(apiKey) {
+      const keySig = apiKey.slice(0, 10) + ':' + apiKey.length;
+      if (cachedDiscoveredGeminiModels && cachedModelsKeyHash === keySig) {
+        return cachedDiscoveredGeminiModels;
+      }
+      try {
+        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
+          headers: { 'x-goog-api-key': apiKey }
+        });
+        if (!res.ok) return [];
+        const data = await res.json();
+        const excluded = /(tts|image|live|transcribe|embedding|aqa|vision|nano-banana|audio|robotics|computer-use|1\.0|1\.5|2\.0|2\.5)/i;
+        const models = (data.models || [])
+          .filter(m =>
+            m.name &&
+            /^models\/gemini-/i.test(m.name) &&
+            !excluded.test(m.name) &&
+            Array.isArray(m.supportedGenerationMethods) &&
+            m.supportedGenerationMethods.includes('generateContent')
+          )
+          .map(m => m.name.replace(/^models\//, ''));
+
+        // Sort newest generation first (higher major.minor version first, flash-latest / gemini-4 prioritized)
+        models.sort((a, b) => {
+          const score = (id) => {
+            if (id === 'gemini-flash-latest') return 1000;
+            const m = id.match(/gemini-(\d+)(?:\.(\d+))?/i);
+            const major = m ? parseInt(m[1], 10) : 0;
+            const minor = m && m[2] ? parseInt(m[2], 10) : 0;
+            let s = major * 100 + minor * 10;
+            if (/hydrogen|flash/i.test(id)) s += 5;
+            if (/lite/i.test(id)) s -= 1;
+            return s;
+          };
+          return score(b) - score(a);
+        });
+
+        cachedDiscoveredGeminiModels = models;
+        cachedModelsKeyHash = keySig;
+        return models;
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function callRealGemini(script) {
+      const cfg = appState.aiConfig;
+      const primaryModel = (cfg.model || 'gemini-flash-latest').trim().replace(/^models\//, '');
+      const apiKey = (cfg.apiKey || '').trim();
+      if (!apiKey) throw new Error('請先在右上角「AI 設定」中填寫 Gemini API Key');
+
+      const systemPrompt = buildSystemPrompt(script);
+      const historyContents = script.messages.slice(-12).map(m => ({
+        role: m.role === 'ai' ? 'model' : 'user',
+        parts: [{ text: m.role === 'director' ? `[導演指令] ${m.content}` : m.content }]
+      }));
+      if (historyContents.length === 0) {
+        historyContents.push({ role: 'user', parts: [{ text: '請根據劇本設定展開第一幕。' }] });
+      }
+
+      const payload = JSON.stringify({
+        system_instruction: { parts: [{ text: systemPrompt }] },
+        contents: historyContents,
+        generationConfig: {
+          temperature: Number(cfg.temperature) || 0.8
+        }
+      });
+
+      // Build ordered candidate queue: primary -> live-discovered latest -> curated latest fallbacks
+      const candidateQueue = [primaryModel];
+      if (cfg.autoFallback !== false) {
+        const discovered = await discoverLatestGeminiModels(apiKey);
+        const curatedFallbacks = [
+          'gemini-flash-latest',
+          'gemini-4-hydrogen',
+          'gemini-3.8-flash',
+          'gemini-3.5-flash-lite',
+          'gemini-4-neon'
+        ];
+        for (const m of [...discovered, ...curatedFallbacks]) {
+          if (m && !candidateQueue.includes(m)) {
+            candidateQueue.push(m);
+          }
+        }
+      }
+
+      // Limit total distinct models tried to keep total wait reasonable
+      const modelsToTry = candidateQueue.slice(0, 6);
+      const failureSummary = [];
+
+      for (const model of modelsToTry) {
+        if (activeAbortController && activeAbortController.signal.aborted) {
+          throw new Error('已手動停止推演');
+        }
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+        const attemptsForThisModel = 2;
+
+        for (let attempt = 0; attempt < attemptsForThisModel; attempt++) {
+          if (activeAbortController && activeAbortController.signal.aborted) {
+            throw new Error('已手動停止推演');
+          }
+          updateStreamingDraft({ model, statusText: `正在連線 ${model} 進行串流推演...` });
+
+          const reqController = new AbortController();
+          const onUserAbort = () => reqController.abort();
+          if (activeAbortController) {
+            activeAbortController.signal.addEventListener('abort', onUserAbort, { once: true });
+          }
+          let timedOut = false;
+          const timeoutId = setTimeout(() => {
+            timedOut = true;
+            reqController.abort();
+          }, 25000);
+
+          let res;
+          try {
+            res = await fetch(url, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey
+              },
+              body: payload,
+              signal: reqController.signal
+            });
+          } catch (netErr) {
+            clearTimeout(timeoutId);
+            if (activeAbortController && activeAbortController.signal.aborted) {
+              throw new Error('已手動停止推演');
+            }
+            if (timedOut) {
+              failureSummary.push(`${model}(逾時)`);
+              break;
+            }
+            if (attempt < attemptsForThisModel - 1) {
+              await new Promise(r => setTimeout(r, 900));
+              continue;
+            }
+            failureSummary.push(`${model}(網路錯誤)`);
+            break;
+          }
+
+          if (res.ok) {
+            let thoughtText = '';
+            let mainText = '';
+            try {
+              const reader = res.body.getReader();
+              const decoder = new TextDecoder('utf-8');
+              let buffer = '';
+              let gotFirstChunk = false;
+
+              while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (!gotFirstChunk) {
+                  gotFirstChunk = true;
+                  clearTimeout(timeoutId);
+                }
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop() || '';
+
+                for (const line of lines) {
+                  const trimmed = line.trim();
+                  if (!trimmed.startsWith('data:')) continue;
+                  const dataStr = trimmed.slice(5).trim();
+                  if (!dataStr || dataStr === '[DONE]') continue;
+                  try {
+                    const chunk = JSON.parse(dataStr);
+                    const parts = chunk?.candidates?.[0]?.content?.parts || [];
+                    for (const p of parts) {
+                      if (p.thought && p.text) thoughtText += p.text;
+                      else if (p.text) mainText += p.text;
+                    }
+                    const live = extractLiveStreamPreview(mainText, thoughtText);
+                    updateStreamingDraft({
+                      model,
+                      thinking: live.thinking,
+                      content: live.content,
+                      statusText: live.content ? '' : 'AI 正在思考劇情...'
+                    });
+                  } catch (parseErr) {
+                    // Wait for complete JSON chunk
+                  }
+                }
+              }
+            } catch (streamErr) {
+              clearTimeout(timeoutId);
+              if (activeAbortController && activeAbortController.signal.aborted && mainText.trim()) {
+                const partial = parseAiOutput(mainText, thoughtText.trim(), script);
+                partial.usedModel = model;
+                return partial;
+              }
+              if (activeAbortController && activeAbortController.signal.aborted) {
+                throw new Error('已手動停止推演');
+              }
+              failureSummary.push(`${model}(串流中斷)`);
+              break;
+            } finally {
+              clearTimeout(timeoutId);
+            }
+
+            if (mainText.trim()) {
+              const parsed = parseAiOutput(mainText, thoughtText.trim(), script);
+              parsed.usedModel = model;
+              return parsed;
+            }
+            failureSummary.push(`${model}(空回覆)`);
+            break;
+          }
+
+          clearTimeout(timeoutId);
+          // Auth/Key/Payment errors: stop immediately, switching models won't help
+          if (res.status === 401 || res.status === 402 || res.status === 403) {
+            const errText = await res.text().catch(() => '');
+            throw new Error(`Gemini API 錯誤 (${res.status})：${errText.slice(0, 140)}`);
+          }
+
+          if (res.status === 404) {
+            failureSummary.push(`${model}(404)`);
+            break;
+          }
+
+          if ((res.status === 503 || res.status === 429 || res.status >= 500) && attempt < attemptsForThisModel - 1) {
+            await new Promise(r => setTimeout(r, 1100));
+            continue;
+          }
+
+          failureSummary.push(`${model}(${res.status})`);
+          break;
+        }
+      }
+
+      throw new Error(`已自動嘗試 ${modelsToTry.length} 個最新 Gemini 模型仍全部失敗：${failureSummary.join(' → ')}`);
+    }
+
+    async function callRealOpenAI(script) {
+      const cfg = appState.aiConfig;
+      const baseUrl = (cfg.baseUrl || 'https://api.openai.com/v1').trim().replace(/\/+$/, '');
+      if (!baseUrl.startsWith('https://')) {
+        throw new Error('基於安全限制，API Base URL 必須以 https:// 開頭');
+      }
+      const apiKey = (cfg.apiKey || '').trim();
+      if (!apiKey) throw new Error('請先在右上角「AI 設定」中填寫 API Key');
+
+      const model = (cfg.model || 'gpt-4o-mini').trim();
+      const systemPrompt = buildSystemPrompt(script);
+      const msgs = [
+        { role: 'system', content: systemPrompt },
+        ...script.messages.slice(-12).map(m => ({
+          role: m.role === 'ai' ? 'assistant' : 'user',
+          content: m.role === 'director' ? `[導演指令] ${m.content}` : m.content
+        }))
+      ];
+
+      updateStreamingDraft({ model, statusText: `正在連線 ${model} 進行串流推演...` });
+      const reqController = new AbortController();
+      const onUserAbort = () => reqController.abort();
+      if (activeAbortController) {
+        activeAbortController.signal.addEventListener('abort', onUserAbort, { once: true });
+      }
+      let timedOut = false;
+      const timeoutId = setTimeout(() => {
+        timedOut = true;
+        reqController.abort();
+      }, 25000);
+
+      let rawContent = '';
+      let reasoning = '';
+      try {
+        const res = await fetch(`${baseUrl}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model,
+            messages: msgs,
+            temperature: Number(cfg.temperature) || 0.8,
+            stream: true
+          }),
+          signal: reqController.signal
+        });
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`API 錯誤 (${res.status})：${errText.slice(0, 140)}`);
+        }
+
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('text/event-stream') && res.body) {
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder('utf-8');
+          let buffer = '';
+          let gotFirst = false;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (!gotFirst) {
+              gotFirst = true;
+              clearTimeout(timeoutId);
+            }
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith('data:')) continue;
+              const dataStr = trimmed.slice(5).trim();
+              if (!dataStr || dataStr === '[DONE]') continue;
+              try {
+                const chunk = JSON.parse(dataStr);
+                const delta = chunk?.choices?.[0]?.delta;
+                if (delta?.reasoning_content) reasoning += delta.reasoning_content;
+                if (delta?.reasoning) reasoning += delta.reasoning;
+                if (delta?.content) rawContent += delta.content;
+                const live = extractLiveStreamPreview(rawContent, reasoning);
+                updateStreamingDraft({
+                  model,
+                  thinking: live.thinking,
+                  content: live.content,
+                  statusText: live.content ? '' : 'AI 正在思考劇情...'
+                });
+              } catch (e) {}
+            }
+          }
+        } else {
+          const data = await res.json();
+          const choice = data?.choices?.[0]?.message;
+          rawContent = choice?.content || '';
+          reasoning = choice?.reasoning_content || choice?.reasoning || '';
+        }
+      } catch (err) {
+        if (activeAbortController && activeAbortController.signal.aborted) {
+          if (rawContent.trim()) {
+            const partial = parseAiOutput(rawContent, reasoning, script);
+            partial.usedModel = model;
+            return partial;
+          }
+          throw new Error('已手動停止推演');
+        }
+        if (timedOut) {
+          throw new Error(`OpenAI 相容 API 連線逾時（${model}）`);
+        }
+        throw err;
+      } finally {
+        clearTimeout(timeoutId);
+      }
+
+      if (!rawContent.trim()) throw new Error('API 未回傳有效內容');
+      const parsed = parseAiOutput(rawContent, reasoning, script);
+      parsed.usedModel = model;
+      return parsed;
+    }
+
+    function generateMockThinkingAndReply(script, latestMsg) {
+      return new Promise(resolve => {
+        setTimeout(() => {
+          const activeChars = script.characters.filter(c => c.active);
+          const npc = activeChars.length > 1 ? activeChars[1] : (activeChars[0] || { name: '神秘人', role: '見證者', traits: '冷靜克制', status: '屏息凝神', motivation: '隱藏著關鍵秘密' });
+          const protag = activeChars[0] || { name: '主角', role: '探索者' };
+          const clue = script.clues.length > 0 ? script.clues[Math.floor(Math.random() * script.clues.length)] : '眼前尚未解開的謎團';
+          const inputText = latestMsg ? latestMsg.content : '自動推進劇情';
+          const isDirector = latestMsg && latestMsg.role === 'director';
+
+          const thinking = [
+            `【意圖解析】收到${isDirector ? '導演指令' : '角色行動'}：「${inputText.slice(0, 48)}${inputText.length > 48 ? '…' : ''}」。`,
+            `【場景與人物校驗】當前場景為「${script.currentScene}」，在場人物共 ${activeChars.length} 位（${activeChars.map(c => c.name).join('、') || '無'}）。`,
+            `【角色動機推演】${npc.name} 目前狀態為「${npc.status || '警戒'}」，依據其性格（${npc.traits || '謹慎'}），不會立刻全盤托出，但會對「${clue}」產生細微反應。`,
+            `【節奏設計】承接上一輪張力，透過感官細節與對話推進一小步真相，並在結尾留出三個不同維度的抉擇。`
+          ].join('\n');
+
+          let content = '';
+          if (isDirector) {
+            content = `空氣彷彿隨之一沉。在「${script.currentScene}」的昏暗光線下，局勢依照你的編排悄然轉折。\n\n${npc.name}停下手中的動作，神色明顯緊繃了幾分。他望向你，聲音壓得極低：「你果然已經察覺到了……關於**${clue}**，其實遠比表面上更危險。」\n\n話音未落，遠處傳來一陣細微卻不容忽視的異響，彷彿有第三雙眼睛正從暗處注視著這裡的一切。`;
+          } else {
+            content = `聽見你的舉動後，**${script.currentScene}** 裡短暫陷入了幾秒鐘的靜默。\n\n${npc.name}微微眯起眼，沒有立刻回答，而是先確認了四周的動靜，才帶著一貫「${npc.traits ? npc.traits.slice(0, 14) : '審慎克制'}」的神情開口：「你的直覺比我想像得敏銳。沒錯，剛才提到的**${clue}**，正是整件事最不能見光的環節。」\n\n他向前傾身半寸，從袖口或隨身物件裡取出了一枚不起眼的殘片推到你面前：「如果我們不在天亮前做出決定，下一個被捲入其中的，恐怕就不只是我們兩個人了。」`;
+          }
+
+          const suggestions = [
+            `進一步追問 ${npc.name} 關於「${clue.slice(0, 12)}」的真正隱情`,
+            '檢查對方遞過來的物品，同時留意暗處的異響',
+            '暫時按兵不動，試探對方是否有所隱瞞'
+          ];
+          const offstage = script.characters.find(c => !c.active);
+          const directorIdeas = [
+            offstage ? `讓場外的「${offstage.name}」突然帶著新消息現身` : `讓「${script.currentScene.slice(0, 12)}」突然發生停電或異變`,
+            `讓 ${npc.name} 的立場出現反轉，透露一段隱藏往事`,
+            `讓新角色「神秘訪客」帶著與「${clue.slice(0, 10)}」相關的物件登場`
+          ];
+
+          // Mock engine: if user mentions introducing a new character in quotes (e.g. 新角色「XXX」 or 登場), auto-register them
+          let newCharacters = [];
+          const introMatch = inputText.match(/(?:新角色|新人物|登場|出現|進來)[^「『"']*[「『"']([^」』"']{1,12})[」』"']/);
+          if (introMatch) {
+            const newName = introMatch[1].trim();
+            if (newName && !script.characters.some(c => c.name === newName)) {
+              newCharacters.push({
+                avatar: '✨',
+                name: newName,
+                role: '新登場人物',
+                status: '剛步入現場、神情莫測',
+                traits: '行蹤神祕、言辭精練',
+                motivation: '因當前事件而被吸引至此，立場尚未明朗',
+                active: true
+              });
+              content += `\n\n就在此刻，門扉輕響——一位名為**${newName}**的新身影走進了視線之中，令現場的氣氛再度微妙地變化。`;
+            }
+          }
+
+          // Smooth typewriter streaming simulation for offline mock mode
+          updateStreamingDraft({ model: '模擬引擎', thinking, content: '', statusText: '' });
+          let cursor = 0;
+          const step = () => {
+            if (activeAbortController && activeAbortController.signal.aborted) {
+              resolve({ thinking, content: content.slice(0, Math.max(cursor, 20)), suggestions, directorIdeas, newCharacters, usedModel: '模擬引擎' });
+              return;
+            }
+            cursor = Math.min(content.length, cursor + 8);
+            updateStreamingDraft({ model: '模擬引擎', thinking, content: content.slice(0, cursor), statusText: '' });
+            if (cursor < content.length) {
+              setTimeout(step, 26);
+            } else {
+              resolve({ thinking, content, suggestions, directorIdeas, newCharacters, usedModel: '模擬引擎' });
+            }
+          };
+          step();
+        }, 280);
+      });
+    }
+
+    // =========================================================
+    // 5. CORE ACTIONS (Send, Rewind, Edit, Regenerate, Snapshots)
+    // =========================================================
+    function updateStreamingDraft(patch) {
+      if (!streamingDraft) {
+        streamingDraft = { thinking: '', content: '', model: '', statusText: 'AI 思考推演中...' };
+      }
+      streamingDraft = { ...streamingDraft, ...patch };
+      const card = document.getElementById('streamingCard');
+      if (!card) {
+        renderMessages();
+        scrollToBottom();
+        return;
+      }
+      const statusEl = document.getElementById('streamingStatusText');
+      const thinkWrap = document.getElementById('streamingThinkWrap');
+      const thinkBody = document.getElementById('streamingThinkBody');
+      const bodyEl = document.getElementById('streamingBody');
+      const modelEl = document.getElementById('streamingModelTag');
+
+      if (modelEl && streamingDraft.model) modelEl.textContent = `· ${streamingDraft.model}`;
+      if (statusEl) {
+        statusEl.textContent = streamingDraft.statusText || '';
+        statusEl.classList.toggle('hidden', !streamingDraft.statusText);
+      }
+      if (thinkWrap && thinkBody) {
+        const showThink = appState.aiConfig.showThinking && Boolean(streamingDraft.thinking);
+        thinkWrap.classList.toggle('hidden', !showThink);
+        if (showThink) thinkBody.textContent = streamingDraft.thinking;
+      }
+      if (bodyEl) {
+        bodyEl.innerHTML = streamingDraft.content
+          ? renderFormattedStory(streamingDraft.content) + '<span class="inline-block w-1.5 h-4 ml-0.5 align-middle bg-indigo-500 animate-pulse rounded-sm"></span>'
+          : '';
+      }
+      const stream = document.getElementById('storyStream');
+      if (stream && (stream.scrollHeight - stream.scrollTop - stream.clientHeight < 140)) {
+        stream.scrollTop = stream.scrollHeight;
+      }
+    }
+
+    function updateSendButtonState() {
+      const btn = document.getElementById('btnSend');
+      if (!btn) return;
+      if (isGenerating) {
+        btn.disabled = false;
+        btn.className = 'h-10 px-3 sm:px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition shadow-sm shrink-0';
+        btn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i><span class="hidden sm:inline">停止</span>';
+        btn.setAttribute('aria-label', '停止生成');
+      } else {
+        btn.disabled = false;
+        btn.className = 'h-10 px-3 sm:px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition shadow-sm shrink-0';
+        btn.innerHTML = '<i data-lucide="send" class="w-4 h-4"></i><span class="hidden sm:inline">推演</span>';
+        btn.setAttribute('aria-label', '送出推演');
+      }
+      lucide.createIcons();
+    }
+
+    async function triggerAiResponse() {
+      if (isGenerating) return;
+      const script = getActiveScript();
+      isGenerating = true;
+      activeAbortController = new AbortController();
+      streamingDraft = { thinking: '', content: '', model: '', statusText: 'AI 正在結合劇本設定與人物動機進行思考推演...' };
+      renderMessages();
+      updateSendButtonState();
+      scrollToBottom();
+
+      try {
+        const lastUserMsg = [...script.messages].reverse().find(m => m.role !== 'ai');
+        let result;
+        if (appState.aiConfig.provider === 'gemini') {
+          result = await callRealGemini(script);
+        } else if (appState.aiConfig.provider === 'openai') {
+          result = await callRealOpenAI(script);
+        } else {
+          result = await generateMockThinkingAndReply(script, lastUserMsg);
+        }
+
+        if (activeAbortController && activeAbortController.signal.aborted && appState.activeScriptId !== script.id) {
+          return;
+        }
+        script.messages.push({
+          id: uid('m'),
+          role: 'ai',
+          thinking: result.thinking,
+          content: result.content,
+          suggestions: result.suggestions,
+          directorIdeas: result.directorIdeas,
+          usedModel: result.usedModel || '',
+          timestamp: nowTimeStr()
+        });
+        const addedChars = insertNewCharactersBelowProtagonist(script, result.newCharacters);
+        if (addedChars.length > 0) {
+          renderCharactersTab();
+          showToast(`✨ 新角色「${addedChars.map(c => c.name).join('、')}」已自動加入人物檔案（主角下方）`, 'success');
+        }
+        saveState();
+      } catch (err) {
+        if (err && err.message === '已手動停止推演') {
+          showToast('已停止本次推演', 'info');
+        } else {
+          showToast(err.message || 'AI 請求失敗', 'error');
+          if (activeAbortController && activeAbortController.signal.aborted && appState.activeScriptId !== script.id) {
+            return;
+          }
+          script.messages.push({
+            id: uid('m'),
+            role: 'ai',
+            isError: true,
+            thinking: '請求過程發生異常，已保留上下文供您修改設定後重試。',
+            content: `⚠️ **連線失敗**：${err.message || '無法連線至指定 API'}\n\n您可以點擊右上角「AI 設定」檢查 API Key / 模型名稱，或切換回「內建模擬思考」繼續測試。`,
+            suggestions: ['點擊此訊息右上角的「重新生成」重試'],
+            directorIdeas: buildContextualFallbacks(script).directorIdeas,
+            timestamp: nowTimeStr()
+          });
+        }
+      } finally {
+        isGenerating = false;
+        activeAbortController = null;
+        streamingDraft = null;
+        renderMessages();
+        renderInputModeButtons();
+        updateSendButtonState();
+        scrollToBottom();
+      }
+    }
+
+    async function handleSendMessage(overrideText = null, overrideMode = null) {
+      if (isGenerating) return;
+      const inputEl = document.getElementById('userInput');
+      const text = (overrideText !== null ? overrideText : inputEl.value).trim();
+      const mode = overrideMode || appState.inputMode;
+      const script = getActiveScript();
+
+      if (text) {
+        script.messages.push({
+          id: uid('m'),
+          role: mode === 'director' ? 'director' : 'user',
+          content: text,
+          timestamp: nowTimeStr()
+        });
+        if (overrideText === null) inputEl.value = '';
+        saveState();
+        renderMessages();
+        scrollToBottom();
+      }
+
+      await triggerAiResponse();
+    }
+
+    function createSnapshot(label = '') {
+      const script = getActiveScript();
+      const snap = {
+        id: uid('snap'),
+        label: label || `手動存檔（共 ${script.messages.length} 則紀錄）`,
+        createdAt: nowTimeStr(),
+        currentScene: script.currentScene,
+        messageCount: script.messages.length,
+        messages: JSON.parse(JSON.stringify(script.messages))
+      };
+      script.snapshots.unshift(snap);
+      if (script.snapshots.length > 20) script.snapshots.pop();
+      saveState();
+      renderSnapshots();
+      return snap;
+    }
+
+    function abortActiveGeneration() {
+      if (isGenerating && activeAbortController) {
+        activeAbortController.abort();
+      }
+    }
+
+    function rewindToMessage(msgId) {
+      const script = getActiveScript();
+      const idx = script.messages.findIndex(m => m.id === msgId);
+      if (idx === -1) return;
+
+      const droppedCount = script.messages.length - 1 - idx;
+      if (droppedCount <= 0) {
+        showToast('這已經是最新的一則輸出', 'info');
+        return;
+      }
+
+      openConfirm(
+        '回朔至此節點？',
+        `將回朔並移除此處之後的 ${droppedCount} 則紀錄。系統會自動將原本的進度備份至左側「回朔節點」，隨時可以恢復。`,
+        () => {
+          abortActiveGeneration();
+          createSnapshot(`回朔前自動備份（原 ${script.messages.length} 則）`);
+          script.messages = script.messages.slice(0, idx + 1);
+          editingMessageId = null;
+          saveState();
+          renderMessages();
+          renderSnapshots();
+          showToast(`已回朔至第 ${idx + 1} 則紀錄`, 'success');
+        }
+      );
+    }
+
+    function undoLastTurn() {
+      if (isGenerating) return;
+      const script = getActiveScript();
+      if (script.messages.length <= 1) {
+        showToast('已回到劇本開端，無法再撤銷', 'warn');
+        return;
+      }
+      createSnapshot(`撤銷前自動備份（原 ${script.messages.length} 則）`);
+      // Remove last AI reply and the user message right before it if present
+      const last = script.messages[script.messages.length - 1];
+      if (last.role === 'ai' && script.messages.length >= 2 && script.messages[script.messages.length - 2].role !== 'ai') {
+        const userText = script.messages[script.messages.length - 2].content;
+        script.messages.splice(-2, 2);
+        document.getElementById('userInput').value = userText;
+      } else {
+        script.messages.pop();
+      }
+      saveState();
+      renderMessages();
+      renderSnapshots();
+      showToast('已回朔上一輪輸出，原輸入已放回輸入框', 'info');
+    }
+
+    async function regenerateMessage(msgId) {
+      if (isGenerating) return;
+      const script = getActiveScript();
+      const idx = script.messages.findIndex(m => m.id === msgId);
+      if (idx === -1) return;
+      createSnapshot(`重生成前備份（第 ${idx + 1} 則）`);
+      script.messages = script.messages.slice(0, idx);
+      saveState();
+      await triggerAiResponse();
+    }
+
+    function deleteMessage(msgId) {
+      const script = getActiveScript();
+      const idx = script.messages.findIndex(m => m.id === msgId);
+      if (idx === -1) return;
+      script.messages.splice(idx, 1);
+      saveState();
+      renderMessages();
+      showToast('已刪除該則紀錄', 'info');
+    }
+
+    function restoreSnapshot(snapId) {
+      const script = getActiveScript();
+      const snap = script.snapshots.find(s => s.id === snapId);
+      if (!snap) return;
+
+      openConfirm(
+        '恢復此存檔分支？',
+        `將把目前劇情替換為「${snap.label}」（${snap.messageCount} 則紀錄）。您目前的進度會先自動備份。`,
+        () => {
+          abortActiveGeneration();
+          createSnapshot(`切換分支前備份（原 ${script.messages.length} 則）`);
+          script.messages = JSON.parse(JSON.stringify(snap.messages));
+          if (snap.currentScene) script.currentScene = snap.currentScene;
+          saveState();
+          renderAll();
+          showToast('已恢復至指定分支節點', 'success');
+        }
+      );
+    }
+
+    // =========================================================
+    // 6. RENDER FUNCTIONS
+    // =========================================================
+    function applyThemeAndFont() {
+      const html = document.documentElement;
+      if (appState.theme === 'dark') html.classList.add('dark');
+      else html.classList.remove('dark');
+
+      document.documentElement.style.setProperty('--story-font-size', `${appState.fontSize}px`);
+      document.getElementById('fontSizeLabel').textContent = `${appState.fontSize}px`;
+    }
+
+    function renderAiStatusPill() {
+      const dot = document.getElementById('aiStatusDot');
+      const label = document.getElementById('aiStatusLabel');
+      const p = appState.aiConfig.provider;
+      if (p === 'mock') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        label.textContent = 'AI 模擬模式';
+      } else if (p === 'gemini') {
+        dot.className = appState.aiConfig.apiKey ? 'w-2 h-2 rounded-full bg-indigo-500' : 'w-2 h-2 rounded-full bg-amber-500';
+        label.textContent = `Gemini (${appState.aiConfig.model || 'flash-latest'})`;
+      } else {
+        dot.className = appState.aiConfig.apiKey ? 'w-2 h-2 rounded-full bg-violet-500' : 'w-2 h-2 rounded-full bg-amber-500';
+        label.textContent = `API (${appState.aiConfig.model || 'custom'})`;
+      }
+    }
+
+    function renderScriptSelector() {
+      const sel = document.getElementById('scriptSelector');
+      sel.innerHTML = appState.scripts.map(s =>
+        `<option value="${escapeHtml(s.id)}" ${s.id === appState.activeScriptId ? 'selected' : ''}>${escapeHtml(s.title)}</option>`
+      ).join('');
+    }
+
+    function renderPlotTab() {
+      const s = getActiveScript();
+      document.getElementById('inputScriptTitle').value = s.title;
+      document.getElementById('inputGenre').value = s.genre;
+      document.getElementById('inputCurrentScene').value = s.currentScene;
+      document.getElementById('inputWorldview').value = s.worldview;
+      document.getElementById('inputStyleRules').value = s.styleRules;
+
+      document.getElementById('stageGenreBadge').textContent = s.genre || '未分類';
+      document.getElementById('stageSceneText').textContent = s.currentScene || '未設定場景';
+
+      const clueList = document.getElementById('clueList');
+      if (s.clues.length === 0) {
+        clueList.innerHTML = `<div class="text-[11px] text-slate-400 italic py-1">尚未加入線索或劇情變數</div>`;
+      } else {
+        clueList.innerHTML = s.clues.map((clue, idx) => `
+          <div class="flex items-center gap-1.5 group">
+            <input type="text" data-clue-idx="${idx}" value="${escapeHtml(clue)}" class="clue-input flex-1 bg-slate-50 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 rounded-lg px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+            <button data-del-clue="${idx}" class="p-1 rounded text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition" title="移除">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        `).join('');
+      }
+      lucide.createIcons();
+    }
+
+    function renderCharactersTab() {
+      const s = getActiveScript();
+      document.getElementById('charCountBadge').textContent = String(s.characters.length);
+
+      // Active pills in top scene banner
+      const activePills = document.getElementById('activeCharPills');
+      const activeChars = s.characters.filter(c => c.active);
+      if (activeChars.length === 0) {
+        activePills.innerHTML = `<span class="text-[11px] text-slate-400">無在場角色</span>`;
+      } else {
+        activePills.innerHTML = activeChars.map(c => `
+          <button data-mention-char="${escapeHtml(c.name)}" class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-500/20 border border-slate-200 dark:border-slate-700 text-[11px] font-medium transition shrink-0" title="點擊插入角色名稱至輸入框">
+            <span>${escapeHtml(c.avatar || '👤')}</span>
+            <span>${escapeHtml(c.name)}</span>
+          </button>
+        `).join('');
+      }
+
+      const list = document.getElementById('characterList');
+      if (s.characters.length === 0) {
+        list.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">尚無人物，點擊上方「新增人物」開始建立。</div>`;
+      } else {
+        list.innerHTML = s.characters.map((c, idx) => `
+          <div class="p-3 rounded-xl border transition ${c.isNew ? 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-300 dark:border-indigo-500/50' : (c.active ? 'bg-slate-50 dark:bg-[#1a1f2e] border-slate-200 dark:border-slate-700/80' : 'bg-slate-50/50 dark:bg-[#141824]/60 border-slate-200/60 dark:border-slate-800/70 opacity-70')}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="w-9 h-9 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-lg shrink-0">${escapeHtml(c.avatar || '👤')}</div>
+                <div class="min-w-0">
+                  <div class="font-semibold text-sm truncate flex items-center gap-1.5">
+                    <span class="truncate">${escapeHtml(c.name)}</span>
+                    ${idx === 0 ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0">主角</span>' : ''}
+                    ${c.isNew ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white shrink-0">✨ 新登場</span>' : ''}
+                  </div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(c.role || '未定身分')}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button data-toggle-char="${escapeHtml(c.id)}" class="px-2 py-0.5 rounded-md text-[10px] font-medium border transition ${c.active ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' : 'bg-slate-200/70 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700'}" title="切換在場/離場狀態">
+                  ${c.active ? '在場' : '離場'}
+                </button>
+                <button data-edit-char="${escapeHtml(c.id)}" class="p-1 rounded-md text-slate-400 hover:text-indigo-500 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition" title="編輯人物">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+            ${c.status ? `<div class="mt-2 text-[11px] px-2 py-1 rounded-md bg-white dark:bg-[#131722] border border-slate-200/70 dark:border-slate-800 text-slate-600 dark:text-slate-300"><span class="text-slate-400">狀態：</span>${escapeHtml(c.status)}</div>` : ''}
+            ${c.traits ? `<p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">${escapeHtml(c.traits)}</p>` : ''}
+          </div>
+        `).join('');
+      }
+      lucide.createIcons();
+    }
+
+    function renderSnapshots() {
+      const s = getActiveScript();
+      const list = document.getElementById('snapshotList');
+      if (!s.snapshots || s.snapshots.length === 0) {
+        list.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">尚無存檔點。可點擊上方「建立存檔點」，或於任意對話使用「回朔至此」自動建立備份。</div>`;
+        return;
+      }
+      list.innerHTML = s.snapshots.map(snap => `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-800 dark:text-slate-100 truncate">${escapeHtml(snap.label)}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(snap.createdAt)} · ${snap.messageCount} 則紀錄</div>
+            </div>
+            <button data-del-snap="${escapeHtml(snap.id)}" class="p-1 rounded text-slate-400 hover:text-rose-500" title="刪除存檔">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <button data-restore-snap="${escapeHtml(snap.id)}" class="w-full py-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-medium transition flex items-center justify-center gap-1">
+            <i data-lucide="rotate-ccw" class="w-3 h-3"></i> 切換回此分支
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function renderMessages() {
+      const s = getActiveScript();
+      const container = document.getElementById('messagesContainer');
+      const showThinking = appState.aiConfig.showThinking;
+
+      if (s.messages.length === 0 && !isGenerating) {
+        container.innerHTML = `
+          <div class="text-center py-16 space-y-3">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
+              <i data-lucide="feather" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-semibold text-base text-slate-800 dark:text-slate-200">劇本已就緒</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
+              請在下方輸入開場行動、導演指令，或點擊「自動推進」讓 AI 根據左側設定撰寫第一幕。
+            </p>
+          </div>
+        `;
+      } else {
+        container.innerHTML = s.messages.map((m, index) => {
+          const isEditing = editingMessageId === m.id;
+          const isLast = index === s.messages.length - 1;
+
+          if (m.role === 'ai') {
+            return `
+              <article class="group rounded-2xl bg-white dark:bg-[#151925] border ${m.isError ? 'border-rose-500/40' : 'border-slate-200/90 dark:border-slate-800/90'} shadow-sm overflow-hidden fade-in">
+                <!-- Header -->
+                <div class="px-3.5 sm:px-4 py-2 bg-slate-50/70 dark:bg-[#191f2e]/70 border-b border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="w-5 h-5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                      <i data-lucide="sparkles" class="w-3 h-3"></i>
+                    </span>
+                    <span class="font-semibold text-slate-700 dark:text-slate-200 shrink-0">劇本推演</span>
+                    <span class="text-[11px] text-slate-400 font-mono truncate">#${index + 1} · ${escapeHtml(m.timestamp || '')}${m.usedModel ? ` · ${escapeHtml(m.usedModel)}` : ''}</span>
+                  </div>
+                  <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                    <button data-edit-msg="${escapeHtml(m.id)}" class="px-1.5 sm:px-2 py-1 rounded-md text-[11px] text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex items-center gap-1" title="修改此段輸出">
+                      <i data-lucide="pencil" class="w-3 h-3"></i><span class="hidden sm:inline">修改</span>
+                    </button>
+                    ${!isLast ? `
+                      <button data-rewind-msg="${escapeHtml(m.id)}" class="px-1.5 sm:px-2 py-1 rounded-md text-[11px] text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 flex items-center gap-1" title="回朔至此處（自動備份後續分支）">
+                        <i data-lucide="history" class="w-3 h-3"></i><span>回朔</span>
+                      </button>
+                    ` : ''}
+                    <button data-regen-msg="${escapeHtml(m.id)}" class="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-200/60 dark:hover:bg-slate-800" title="重新生成此段">
+                      <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                    </button>
+                    <button data-copy-msg="${escapeHtml(m.id)}" class="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800" title="複製文字">
+                      <i data-lucide="copy" class="w-3 h-3"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Collapsible AI Thinking Block -->
+                ${showThinking && m.thinking && !isEditing ? `
+                  <details class="border-b border-slate-100 dark:border-slate-800/80 bg-indigo-50/40 dark:bg-indigo-950/20">
+                    <summary class="px-4 py-2 text-xs font-medium text-indigo-700 dark:text-indigo-300/90 cursor-pointer select-none flex items-center gap-1.5 hover:bg-indigo-500/5">
+                      <i data-lucide="brain" class="w-3.5 h-3.5"></i>
+                      <span>AI 思考與推演過程</span>
+                      <span class="text-[10px] opacity-65 ml-1">（點擊展開 / 收合）</span>
+                    </summary>
+                    <div class="px-4 pb-3 pt-1 thinking-content text-slate-600 dark:text-slate-400 whitespace-pre-wrap border-t border-indigo-200/30 dark:border-indigo-500/15">${escapeHtml(m.thinking)}</div>
+                  </details>
+                ` : ''}
+
+                <!-- Body or Inline Editor -->
+                <div class="p-4 sm:p-5">
+                  ${isEditing ? `
+                    <div class="space-y-2.5">
+                      <label class="block text-[11px] font-medium text-slate-500">修改正文內容：</label>
+                      <textarea id="editMsgContent" rows="6" class="w-full bg-slate-50 dark:bg-[#0f131d] border border-indigo-400 dark:border-indigo-500/60 rounded-xl p-3 text-sm leading-relaxed focus:outline-none">${escapeHtml(m.content)}</textarea>
+                      <div class="flex justify-end gap-2">
+                        <button data-cancel-edit="true" class="px-3 py-1.5 rounded-lg text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">取消</button>
+                        <button data-save-edit="${escapeHtml(m.id)}" class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white">儲存修改</button>
+                      </div>
+                    </div>
+                  ` : `
+                    <div class="story-content text-slate-800 dark:text-slate-100">${renderFormattedStory(m.content)}</div>
+                  `}
+                </div>
+              </article>
+            `;
+          } else {
+            const isDirector = m.role === 'director';
+            return `
+              <article class="group flex justify-end fade-in">
+                <div class="w-full max-w-[92%] sm:max-w-[85%] rounded-2xl border ${isDirector ? 'bg-amber-50/80 dark:bg-amber-950/25 border-amber-200 dark:border-amber-500/30' : 'bg-indigo-600/10 dark:bg-indigo-500/15 border-indigo-200 dark:border-indigo-500/30'} p-3.5 sm:p-4">
+                  <div class="flex items-center justify-between gap-2 mb-1.5 text-[11px]">
+                    <div class="flex items-center gap-1.5 font-semibold ${isDirector ? 'text-amber-700 dark:text-amber-300' : 'text-indigo-700 dark:text-indigo-300'}">
+                      <i data-lucide="${isDirector ? 'clapperboard' : 'user'}" class="w-3.5 h-3.5"></i>
+                      <span>${isDirector ? '導演指令 (OOC)' : '玩家行動 / 對話'}</span>
+                      <span class="font-mono font-normal opacity-60">#${index + 1} · ${escapeHtml(m.timestamp || '')}</span>
+                    </div>
+                    <div class="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                      <button data-edit-msg="${escapeHtml(m.id)}" class="px-1.5 py-0.5 rounded text-slate-500 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10" title="修改">
+                        <i data-lucide="pencil" class="w-3 h-3"></i>
+                      </button>
+                      ${!isLast ? `
+                        <button data-rewind-msg="${escapeHtml(m.id)}" class="px-1.5 py-0.5 rounded text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 flex items-center gap-0.5" title="回朔至此">
+                          <i data-lucide="history" class="w-3 h-3"></i><span>回朔</span>
+                        </button>
+                      ` : ''}
+                      <button data-del-msg="${escapeHtml(m.id)}" class="px-1.5 py-0.5 rounded text-slate-400 hover:text-rose-500" title="刪除此則">
+                        <i data-lucide="trash-2" class="w-3 h-3"></i>
+                      </button>
+                    </div>
+                  </div>
+                  ${isEditing ? `
+                    <div class="space-y-2">
+                      <textarea id="editMsgContent" rows="3" class="w-full bg-white dark:bg-[#0f131d] border border-indigo-400 rounded-xl p-2.5 text-sm focus:outline-none">${escapeHtml(m.content)}</textarea>
+                      <div class="flex justify-end gap-2">
+                        <button data-cancel-edit="true" class="px-2.5 py-1 rounded-lg text-xs text-slate-500 hover:bg-black/5">取消</button>
+                        <button data-save-edit="${escapeHtml(m.id)}" class="px-3 py-1 rounded-lg text-xs font-medium bg-indigo-600 text-white">儲存</button>
+                      </div>
+                    </div>
+                  ` : `
+                    <div class="story-content text-slate-800 dark:text-slate-100 whitespace-pre-wrap">${escapeHtml(m.content)}</div>
+                  `}
+                </div>
+              </article>
+            `;
+          }
+        }).join('');
+      }
+
+      // Live Streaming Card
+      if (isGenerating && streamingDraft) {
+        const showThink = appState.aiConfig.showThinking && Boolean(streamingDraft.thinking);
+        container.innerHTML += `
+          <article id="streamingCard" class="rounded-2xl bg-white dark:bg-[#151925] border border-indigo-400/60 dark:border-indigo-500/50 shadow-sm overflow-hidden fade-in">
+            <div class="px-3.5 sm:px-4 py-2 bg-indigo-50/60 dark:bg-indigo-950/30 border-b border-indigo-200/50 dark:border-indigo-500/20 flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="flex items-center gap-1 shrink-0">
+                  <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 pulse-dot"></span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 pulse-dot"></span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 pulse-dot"></span>
+                </div>
+                <span class="font-semibold text-indigo-700 dark:text-indigo-300 shrink-0">串流推演中</span>
+                <span id="streamingModelTag" class="text-[11px] text-slate-400 font-mono truncate">${streamingDraft.model ? `· ${escapeHtml(streamingDraft.model)}` : ''}</span>
+              </div>
+            </div>
+            <details id="streamingThinkWrap" open class="${showThink ? '' : 'hidden'} border-b border-slate-100 dark:border-slate-800/80 bg-indigo-50/40 dark:bg-indigo-950/20">
+              <summary class="px-4 py-2 text-xs font-medium text-indigo-700 dark:text-indigo-300/90 cursor-pointer select-none flex items-center gap-1.5">
+                <i data-lucide="brain" class="w-3.5 h-3.5"></i>
+                <span>AI 即時思考中...</span>
+              </summary>
+              <div id="streamingThinkBody" class="px-4 pb-3 pt-1 thinking-content text-slate-600 dark:text-slate-400 whitespace-pre-wrap border-t border-indigo-200/30 dark:border-indigo-500/15">${escapeHtml(streamingDraft.thinking)}</div>
+            </details>
+            <div class="p-4 sm:p-5">
+              <div id="streamingStatusText" class="${streamingDraft.statusText ? '' : 'hidden'} text-xs text-slate-500 dark:text-slate-400 mb-1">${escapeHtml(streamingDraft.statusText || '')}</div>
+              <div id="streamingBody" class="story-content text-slate-800 dark:text-slate-100">${streamingDraft.content ? renderFormattedStory(streamingDraft.content) + '<span class="inline-block w-1.5 h-4 ml-0.5 align-middle bg-indigo-500 animate-pulse rounded-sm"></span>' : ''}</div>
+            </div>
+          </article>
+        `;
+      }
+
+      renderSuggestions();
+      lucide.createIcons();
+    }
+
+    function getLatestAiMessage(script) {
+      for (let i = script.messages.length - 1; i >= 0; i--) {
+        if (script.messages[i].role === 'ai' && !script.messages[i].isError) {
+          return script.messages[i];
+        }
+      }
+      return null;
+    }
+
+    function renderSuggestions() {
+      const s = getActiveScript();
+      const sugContainer = document.getElementById('suggestionsContainer');
+      if (isGenerating) {
+        sugContainer.innerHTML = '';
+        return;
+      }
+      const lastAi = getLatestAiMessage(s);
+      const fb = buildContextualFallbacks(s);
+      const isDirector = appState.inputMode === 'director';
+      const items = isDirector
+        ? ((lastAi && Array.isArray(lastAi.directorIdeas) && lastAi.directorIdeas.length > 0) ? lastAi.directorIdeas : fb.directorIdeas)
+        : ((lastAi && Array.isArray(lastAi.suggestions) && lastAi.suggestions.length > 0) ? lastAi.suggestions : fb.suggestions);
+
+      if (items.length > 0) {
+        sugContainer.innerHTML = items.map(sug => `
+          <button data-use-suggestion="${escapeHtml(sug)}" class="shrink-0 text-left text-xs px-3 py-1.5 rounded-full transition truncate max-w-[82vw] sm:max-w-full border ${
+            isDirector
+              ? 'bg-amber-50/80 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 border-amber-200 dark:border-amber-500/40 text-amber-800 dark:text-amber-200'
+              : 'bg-white dark:bg-[#161b28] hover:bg-indigo-50 dark:hover:bg-indigo-500/20 border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:border-indigo-300 dark:hover:border-indigo-500/50'
+          }">
+            ${isDirector ? '🎬' : '✦'} ${escapeHtml(sug)}
+          </button>
+        `).join('');
+      } else {
+        sugContainer.innerHTML = '';
+      }
+    }
+
+    function renderInputModeButtons() {
+      document.querySelectorAll('.input-mode-btn').forEach(btn => {
+        const active = btn.dataset.mode === appState.inputMode;
+        btn.className = `input-mode-btn px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-medium transition ${
+          active
+            ? (appState.inputMode === 'director'
+                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+                : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30')
+            : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent'
+        }`;
+      });
+      const s = getActiveScript();
+      const lastAi = getLatestAiMessage(s);
+      const fb = buildContextualFallbacks(s);
+      const directorSample = (lastAi && Array.isArray(lastAi.directorIdeas) && lastAi.directorIdeas[0]) || fb.directorIdeas[0];
+      const textarea = document.getElementById('userInput');
+      textarea.placeholder = appState.inputMode === 'director'
+        ? `輸入導演靈感（例如：${directorSample.slice(0, 22)}...）`
+        : '輸入行動或對話...';
+      renderSuggestions();
+    }
+
+    function renderSidebarTabs() {
+      document.querySelectorAll('.sidebar-tab').forEach(btn => {
+        const active = btn.dataset.tab === appState.activeTab;
+        btn.className = `sidebar-tab flex-1 flex items-center justify-center gap-1 py-2 px-1 text-xs font-medium rounded-t-lg border-b-2 transition whitespace-nowrap ${
+          active
+            ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-indigo-50/40 dark:bg-indigo-500/10'
+            : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+        }`;
+      });
+      document.getElementById('tabPlot').classList.toggle('hidden', appState.activeTab !== 'plot');
+      document.getElementById('tabCharacters').classList.toggle('hidden', appState.activeTab !== 'characters');
+      document.getElementById('tabSnapshots').classList.toggle('hidden', appState.activeTab !== 'snapshots');
+    }
+
+    function scrollToBottom() {
+      const stream = document.getElementById('storyStream');
+      requestAnimationFrame(() => {
+        stream.scrollTop = stream.scrollHeight;
+      });
+    }
+
+    function renderAll() {
+      applyThemeAndFont();
+      renderAiStatusPill();
+      renderScriptSelector();
+      renderSidebarTabs();
+      renderPlotTab();
+      renderCharactersTab();
+      renderSnapshots();
+      renderMessages();
+      renderInputModeButtons();
+    }
+
+    // =========================================================
+    // 7. MODALS LOGIC (Character, AI Settings, Script Manager)
+    // =========================================================
+    function openModal(id) {
+      const m = document.getElementById(id);
+      if (m) {
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      if (m) {
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+    }
+
+    function openCharacterModal(charId = null) {
+      const s = getActiveScript();
+      const char = charId ? s.characters.find(c => c.id === charId) : null;
+      document.getElementById('charModalTitle').textContent = char ? '編輯人物檔案' : '新增人物';
+      document.getElementById('editCharId').value = char ? char.id : '';
+      document.getElementById('editCharAvatar').value = char ? (char.avatar || '👤') : '🎭';
+      document.getElementById('editCharName').value = char ? char.name : '';
+      document.getElementById('editCharRole').value = char ? char.role : '';
+      document.getElementById('editCharStatus').value = char ? char.status : '';
+      document.getElementById('editCharTraits').value = char ? char.traits : '';
+      document.getElementById('editCharMotivation').value = char ? char.motivation : '';
+      document.getElementById('editCharActive').checked = char ? char.active : true;
+      document.getElementById('btnDeleteCharInModal').classList.toggle('hidden', !char);
+      openModal('modalCharacter');
+    }
+
+    function openAiSettingsModal() {
+      const cfg = appState.aiConfig;
+      selectProviderInModal(cfg.provider);
+      document.getElementById('inputApiBaseUrl').value = cfg.baseUrl || 'https://api.openai.com/v1';
+      document.getElementById('inputApiKey').value = cfg.apiKey || '';
+      document.getElementById('inputApiModel').value = cfg.model || (cfg.provider === 'gemini' ? 'gemini-flash-latest' : 'gpt-4o-mini');
+      document.getElementById('inputTemperature').value = cfg.temperature ?? 0.8;
+      document.getElementById('tempValLabel').textContent = String(cfg.temperature ?? 0.8);
+      document.getElementById('toggleShowThinking').checked = cfg.showThinking !== false;
+      document.getElementById('toggleAutoFallback').checked = cfg.autoFallback !== false;
+      document.getElementById('promptPreviewBox').classList.add('hidden');
+      openModal('modalAiSettings');
+    }
+
+    let tempSelectedProvider = 'mock';
+    function selectProviderInModal(provider) {
+      tempSelectedProvider = provider;
+      document.querySelectorAll('.provider-btn').forEach(btn => {
+        const active = btn.dataset.provider === provider;
+        btn.className = `provider-btn px-3 py-2 rounded-xl border text-xs font-medium text-center transition ${
+          active
+            ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
+            : 'bg-slate-50 dark:bg-[#1f2638] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+        }`;
+      });
+      document.getElementById('apiConfigFields').classList.toggle('hidden', provider === 'mock');
+      document.getElementById('baseUrlFieldWrap').classList.toggle('hidden', provider !== 'openai');
+      const quickModels = document.getElementById('geminiQuickModels');
+      quickModels.classList.toggle('hidden', provider !== 'gemini');
+      quickModels.classList.toggle('flex', provider === 'gemini');
+      const modelInput = document.getElementById('inputApiModel');
+      if (provider === 'gemini' && (!modelInput.value || modelInput.value.startsWith('gpt') || modelInput.value === 'gemini-2.5-flash')) {
+        modelInput.value = 'gemini-flash-latest';
+      } else if (provider === 'openai' && (!modelInput.value || modelInput.value.startsWith('gemini'))) {
+        modelInput.value = 'gpt-4o-mini';
+      }
+    }
+
+    function renderScriptManagerList() {
+      const container = document.getElementById('scriptManagerList');
+      container.innerHTML = appState.scripts.map(s => {
+        const isActive = s.id === appState.activeScriptId;
+        return `
+          <div class="p-3 rounded-xl border flex items-center justify-between gap-2 ${isActive ? 'bg-indigo-50/70 dark:bg-indigo-500/15 border-indigo-300 dark:border-indigo-500/40' : 'bg-slate-50 dark:bg-[#1f2638] border-slate-200 dark:border-slate-700/70'}">
+            <div class="min-w-0">
+              <div class="text-sm font-semibold truncate flex items-center gap-1.5">
+                <span>${escapeHtml(s.title)}</span>
+                ${isActive ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white">使用中</span>' : ''}
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                ${escapeHtml(s.genre || '未分類')} · ${s.characters.length} 人物 · ${s.messages.length} 則紀錄
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              ${!isActive ? `<button data-switch-script="${escapeHtml(s.id)}" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium">切換</button>` : ''}
+              ${appState.scripts.length > 1 ? `
+                <button data-delete-script="${escapeHtml(s.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10" title="刪除劇本">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    // =========================================================
+    // 8. EVENT BINDINGS
+    // =========================================================
+    function bindEvents() {
+      // Mobile sidebar drawer
+      const sidebar = document.getElementById('leftSidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      const toggleDrawer = (open) => {
+        sidebar.classList.toggle('-translate-x-full', !open);
+        backdrop.classList.toggle('hidden', !open);
+      };
+      document.getElementById('btnMobileSidebar').addEventListener('click', () => {
+        toggleDrawer(sidebar.classList.contains('-translate-x-full'));
+      });
+      document.getElementById('btnCloseMobileSidebar').addEventListener('click', () => toggleDrawer(false));
+      backdrop.addEventListener('click', () => toggleDrawer(false));
+
+      // Script selector
+      document.getElementById('scriptSelector').addEventListener('change', (e) => {
+        abortActiveGeneration();
+        appState.activeScriptId = e.target.value;
+        editingMessageId = null;
+        saveState();
+        renderAll();
+        showToast(`已切換劇本：${getActiveScript().title}`, 'info');
+      });
+
+      // Font size
+      document.getElementById('btnFontDec').addEventListener('click', () => {
+        appState.fontSize = Math.max(12, appState.fontSize - 1);
+        applyThemeAndFont();
+        saveState();
+      });
+      document.getElementById('btnFontInc').addEventListener('click', () => {
+        appState.fontSize = Math.min(24, appState.fontSize + 1);
+        applyThemeAndFont();
+        saveState();
+      });
+
+      // Theme toggle
+      document.getElementById('btnThemeToggle').addEventListener('click', () => {
+        appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
+        applyThemeAndFont();
+        saveState();
+      });
+
+      // Sidebar tabs
+      document.querySelectorAll('.sidebar-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.activeTab = btn.dataset.tab;
+          renderSidebarTabs();
+        });
+      });
+
+      // Live Plot Setting inputs (instant update)
+      const bindPlotField = (id, key, extraRender) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          const s = getActiveScript();
+          s[key] = e.target.value;
+          saveState(true);
+          if (extraRender) extraRender(s);
+        });
+      };
+      bindPlotField('inputScriptTitle', 'title', () => renderScriptSelector());
+      bindPlotField('inputGenre', 'genre', (s) => {
+        document.getElementById('stageGenreBadge').textContent = s.genre || '未分類';
+      });
+      bindPlotField('inputCurrentScene', 'currentScene', (s) => {
+        document.getElementById('stageSceneText').textContent = s.currentScene || '未設定場景';
+      });
+      bindPlotField('inputWorldview', 'worldview');
+      bindPlotField('inputStyleRules', 'styleRules');
+
+      // Clues add/edit/delete
+      document.getElementById('btnAddClue').addEventListener('click', () => {
+        const s = getActiveScript();
+        s.clues.push('新線索或狀態備忘');
+        saveState(true);
+        renderPlotTab();
+      });
+      document.getElementById('clueList').addEventListener('input', (e) => {
+        if (e.target.classList.contains('clue-input')) {
+          const idx = Number(e.target.dataset.clueIdx);
+          getActiveScript().clues[idx] = e.target.value;
+          saveState(true);
+        }
+      });
+      document.getElementById('clueList').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-del-clue]');
+        if (btn) {
+          const idx = Number(btn.dataset.delClue);
+          getActiveScript().clues.splice(idx, 1);
+          saveState(true);
+          renderPlotTab();
+        }
+      });
+
+      // Characters actions
+      document.getElementById('btnAddCharacter').addEventListener('click', () => openCharacterModal(null));
+      document.getElementById('characterList').addEventListener('click', (e) => {
+        const toggleBtn = e.target.closest('[data-toggle-char]');
+        if (toggleBtn) {
+          const c = getActiveScript().characters.find(x => x.id === toggleBtn.dataset.toggleChar);
+          if (c) {
+            c.active = !c.active;
+            saveState(true);
+            renderCharactersTab();
+          }
+          return;
+        }
+        const editBtn = e.target.closest('[data-edit-char]');
+        if (editBtn) openCharacterModal(editBtn.dataset.editChar);
+      });
+
+      document.getElementById('btnSaveCharacter').addEventListener('click', () => {
+        const name = document.getElementById('editCharName').value.trim();
+        if (!name) {
+          showToast('請填寫人物姓名', 'warn');
+          return;
+        }
+        const s = getActiveScript();
+        const id = document.getElementById('editCharId').value;
+        const payload = {
+          id: id || uid('c'),
+          avatar: document.getElementById('editCharAvatar').value.trim() || '👤',
+          name,
+          role: document.getElementById('editCharRole').value.trim(),
+          status: document.getElementById('editCharStatus').value.trim(),
+          traits: document.getElementById('editCharTraits').value.trim(),
+          motivation: document.getElementById('editCharMotivation').value.trim(),
+          active: document.getElementById('editCharActive').checked
+        };
+        if (id) {
+          const idx = s.characters.findIndex(c => c.id === id);
+          if (idx !== -1) s.characters[idx] = payload;
+        } else {
+          s.characters.push(payload);
+        }
+        saveState(true);
+        renderCharactersTab();
+        closeModal('modalCharacter');
+        showToast(id ? '人物資料已更新' : '已新增人物', 'success');
+      });
+
+      document.getElementById('btnDeleteCharInModal').addEventListener('click', () => {
+        const id = document.getElementById('editCharId').value;
+        if (!id) return;
+        const s = getActiveScript();
+        s.characters = s.characters.filter(c => c.id !== id);
+        saveState(true);
+        renderCharactersTab();
+        closeModal('modalCharacter');
+        showToast('已刪除該人物', 'info');
+      });
+
+      // Active character pill mention
+      document.getElementById('activeCharPills').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-mention-char]');
+        if (btn) {
+          const input = document.getElementById('userInput');
+          input.value = (input.value ? input.value + ' ' : '') + btn.dataset.mentionChar;
+          input.focus();
+        }
+      });
+
+      // Snapshots actions
+      document.getElementById('btnCreateSnapshot').addEventListener('click', () => {
+        createSnapshot();
+        showToast('已建立目前進度的存檔點', 'success');
+      });
+      document.getElementById('snapshotList').addEventListener('click', (e) => {
+        const restoreBtn = e.target.closest('[data-restore-snap]');
+        if (restoreBtn) {
+          restoreSnapshot(restoreBtn.dataset.restoreSnap);
+          return;
+        }
+        const delBtn = e.target.closest('[data-del-snap]');
+        if (delBtn) {
+          const s = getActiveScript();
+          s.snapshots = s.snapshots.filter(x => x.id !== delBtn.dataset.delSnap);
+          saveState();
+          renderSnapshots();
+          showToast('已刪除該存檔點', 'info');
+        }
+      });
+
+      // Message Stream Delegated Actions (Edit, Save Edit, Rewind, Regen, Copy, Delete)
+      document.getElementById('messagesContainer').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-msg]');
+        if (editBtn) {
+          editingMessageId = editBtn.dataset.editMsg;
+          renderMessages();
+          return;
+        }
+        const cancelBtn = e.target.closest('[data-cancel-edit]');
+        if (cancelBtn) {
+          editingMessageId = null;
+          renderMessages();
+          return;
+        }
+        const saveBtn = e.target.closest('[data-save-edit]');
+        if (saveBtn) {
+          const msg = getActiveScript().messages.find(m => m.id === saveBtn.dataset.saveEdit);
+          const ta = document.getElementById('editMsgContent');
+          if (msg && ta) {
+            msg.content = ta.value;
+            editingMessageId = null;
+            saveState();
+            renderMessages();
+            showToast('已更新劇情內容', 'success');
+          }
+          return;
+        }
+        const rewindBtn = e.target.closest('[data-rewind-msg]');
+        if (rewindBtn) {
+          rewindToMessage(rewindBtn.dataset.rewindMsg);
+          return;
+        }
+        const regenBtn = e.target.closest('[data-regen-msg]');
+        if (regenBtn) {
+          regenerateMessage(regenBtn.dataset.regenMsg);
+          return;
+        }
+        const copyBtn = e.target.closest('[data-copy-msg]');
+        if (copyBtn) {
+          const msg = getActiveScript().messages.find(m => m.id === copyBtn.dataset.copyMsg);
+          if (msg) copyTextToClipboard(msg.content);
+          return;
+        }
+        const delBtn = e.target.closest('[data-del-msg]');
+        if (delBtn) {
+          deleteMessage(delBtn.dataset.delMsg);
+        }
+      });
+
+      // Quick suggestions (respects current action / director mode!)
+      document.getElementById('suggestionsContainer').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-use-suggestion]');
+        if (btn) {
+          handleSendMessage(btn.dataset.useSuggestion, appState.inputMode);
+        }
+      });
+
+      // Composer controls
+      document.querySelectorAll('.input-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          appState.inputMode = btn.dataset.mode;
+          renderInputModeButtons();
+        });
+      });
+
+      const userInputEl = document.getElementById('userInput');
+      const autoResizeInput = () => {
+        userInputEl.style.height = '40px';
+        const nextH = Math.min(112, Math.max(40, userInputEl.scrollHeight));
+        userInputEl.style.height = `${nextH}px`;
+      };
+      userInputEl.addEventListener('input', autoResizeInput);
+      document.getElementById('btnSend').addEventListener('click', () => {
+        if (isGenerating && activeAbortController) {
+          activeAbortController.abort();
+          return;
+        }
+        handleSendMessage();
+        userInputEl.style.height = '40px';
+      });
+      userInputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          handleSendMessage();
+          userInputEl.style.height = '40px';
+        }
+      });
+      document.getElementById('btnUndoTurn').addEventListener('click', undoLastTurn);
+      document.getElementById('btnAutoContinue').addEventListener('click', () => {
+        handleSendMessage('（請繼續自然推進下一段劇情與角色互動）', 'director');
+      });
+
+      // AI Settings modal
+      document.getElementById('btnAiSettings').addEventListener('click', openAiSettingsModal);
+      document.querySelectorAll('.provider-btn').forEach(btn => {
+        btn.addEventListener('click', () => selectProviderInModal(btn.dataset.provider));
+      });
+      document.getElementById('geminiQuickModels').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-model]');
+        if (btn) {
+          document.getElementById('inputApiModel').value = btn.dataset.pickModel;
+        }
+      });
+      document.getElementById('inputTemperature').addEventListener('input', (e) => {
+        document.getElementById('tempValLabel').textContent = e.target.value;
+      });
+      document.getElementById('btnTogglePromptPreview').addEventListener('click', () => {
+        const box = document.getElementById('promptPreviewBox');
+        box.textContent = buildSystemPrompt(getActiveScript());
+        box.classList.toggle('hidden');
+      });
+      document.getElementById('btnSaveAiSettings').addEventListener('click', () => {
+        const baseUrl = document.getElementById('inputApiBaseUrl').value.trim();
+        if (tempSelectedProvider === 'openai' && baseUrl && !baseUrl.startsWith('https://')) {
+          showToast('API Base URL 必須以 https:// 開頭', 'error');
+          return;
+        }
+        appState.aiConfig = {
+          provider: tempSelectedProvider,
+          baseUrl: baseUrl || 'https://api.openai.com/v1',
+          apiKey: document.getElementById('inputApiKey').value.trim(),
+          model: document.getElementById('inputApiModel').value.trim() || (tempSelectedProvider === 'gemini' ? 'gemini-flash-latest' : 'gpt-4o-mini'),
+          temperature: Number(document.getElementById('inputTemperature').value) || 0.8,
+          showThinking: document.getElementById('toggleShowThinking').checked,
+          autoFallback: document.getElementById('toggleAutoFallback').checked
+        };
+        saveState();
+        renderAiStatusPill();
+        renderMessages();
+        closeModal('modalAiSettings');
+        showToast('AI 接入設定已更新', 'success');
+      });
+
+      // Script Manager modal
+      document.getElementById('btnScriptManager').addEventListener('click', () => {
+        renderScriptManagerList();
+        openModal('modalScriptManager');
+      });
+      document.getElementById('btnNewBlankScript').addEventListener('click', () => {
+        abortActiveGeneration();
+        const newScript = {
+          id: uid('script'),
+          title: `未命名劇本 ${appState.scripts.length + 1}`,
+          genre: '自訂題材',
+          currentScene: '第一幕・起始場景',
+          worldview: '在這裡寫下你的故事背景、核心衝突與世界規則...',
+          styleRules: '第三人稱敘事，注重角色心理描寫與對話張力。',
+          clues: [],
+          characters: [
+            {
+              id: uid('c'),
+              avatar: '🌟',
+              name: '主角',
+              role: '故事視角',
+              status: '剛抵達現場',
+              traits: '冷靜、充滿好奇心',
+              motivation: '揭開事件背後的真相',
+              active: true
+            }
+          ],
+          messages: [],
+          snapshots: []
+        };
+        appState.scripts.unshift(newScript);
+        appState.activeScriptId = newScript.id;
+        saveState();
+        renderAll();
+        renderScriptManagerList();
+        closeModal('modalScriptManager');
+        showToast('已建立新劇本', 'success');
+      });
+
+      document.getElementById('btnDuplicateScript').addEventListener('click', () => {
+        abortActiveGeneration();
+        const copy = JSON.parse(JSON.stringify(getActiveScript()));
+        copy.id = uid('script');
+        copy.title = `${copy.title} (副本)`;
+        appState.scripts.unshift(copy);
+        appState.activeScriptId = copy.id;
+        saveState();
+        renderAll();
+        renderScriptManagerList();
+        showToast('已複製目前劇本', 'success');
+      });
+
+      document.getElementById('btnExportScript').addEventListener('click', () => {
+        const s = getActiveScript();
+        const blob = new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${s.title.replace(/[\\/:*?"<>|]/g, '_')}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('已匯出劇本 JSON 檔案', 'success');
+      });
+
+      document.getElementById('inputImportScript').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed.title || !Array.isArray(parsed.characters) || !Array.isArray(parsed.messages)) {
+              throw new Error('JSON 結構不符劇本格式');
+            }
+            parsed.id = uid('script');
+            parsed.clues = Array.isArray(parsed.clues) ? parsed.clues : [];
+            parsed.snapshots = Array.isArray(parsed.snapshots) ? parsed.snapshots : [];
+            abortActiveGeneration();
+            appState.scripts.unshift(parsed);
+            appState.activeScriptId = parsed.id;
+            saveState();
+            renderAll();
+            renderScriptManagerList();
+            closeModal('modalScriptManager');
+            showToast(`已匯入劇本：${parsed.title}`, 'success');
+          } catch (err) {
+            showToast(`匯入失敗：${err.message}`, 'error');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('scriptManagerList').addEventListener('click', (e) => {
+        const sw = e.target.closest('[data-switch-script]');
+        if (sw) {
+          abortActiveGeneration();
+          appState.activeScriptId = sw.dataset.switchScript;
+          editingMessageId = null;
+          saveState();
+          renderAll();
+          closeModal('modalScriptManager');
+          showToast(`已切換至：${getActiveScript().title}`, 'info');
+          return;
+        }
+        const del = e.target.closest('[data-delete-script]');
+        if (del) {
+          const target = appState.scripts.find(x => x.id === del.dataset.deleteScript);
+          if (!target || appState.scripts.length <= 1) return;
+          openConfirm('刪除劇本？', `確定要刪除劇本「${target.title}」嗎？此操作無法復原。`, () => {
+            appState.scripts = appState.scripts.filter(x => x.id !== target.id);
+            if (appState.activeScriptId === target.id) {
+              appState.activeScriptId = appState.scripts[0].id;
+            }
+            saveState();
+            renderAll();
+            renderScriptManagerList();
+            showToast('已刪除劇本', 'info');
+          });
+        }
+      });
+
+      // Generic modal close buttons
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+      });
+
+      // Confirm dialog buttons
+      document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirm);
+      document.getElementById('btnConfirmOk').addEventListener('click', () => {
+        const cb = confirmCallback;
+        closeConfirm();
+        if (cb) cb();
+      });
+    }
+
+    // =========================================================
+    // 9. BOOTSTRAP
+    // =========================================================
+    function syncViewportHeight() {
+      const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      if (h && h > 0) {
+        document.documentElement.style.setProperty('--app-height', `${Math.round(h)}px`);
+      }
+    }
+
+    window.addEventListener('resize', syncViewportHeight);
+    window.addEventListener('orientationchange', () => setTimeout(syncViewportHeight, 120));
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewportHeight);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      syncViewportHeight();
+      loadState();
+      bindEvents();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
