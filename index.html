@@ -4,24 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>劇本推演工坊 — 互動式文字劇本模擬面板</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17" referrerpolicy="no-referrer"></script>
+  <link rel="stylesheet" href="./tailwind.min.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" integrity="sha384-ieG+IKD0d/ZPXyCBTMVAbqsQdns8QGJR/e26WMw7M4fkaI/rHcS/YIoi+ah9WGge" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Inter"', '"Noto Sans TC"', '"PingFang TC"', '"Microsoft JhengHei"', 'system-ui', 'sans-serif'],
-            serif: ['"Noto Serif TC"', 'Georgia', 'serif'],
-            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
-          }
-        }
-      }
-    };
-  </script>
   <style>
     :root {
       --story-font-size: 16px;
@@ -631,7 +617,7 @@
           </div>
 
           <div>
-            <label for="inputApiKey" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">API Key（預設僅保留於目前分頁，支援 Gemini / OpenAI <code class="font-mono text-[10px]">sk-</code> / Claude <code class="font-mono text-[10px]">sk-ant-</code> / xAI <code class="font-mono text-[10px]">xai-</code>）</label>
+            <label id="labelApiKeyTitle" for="inputApiKey" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">API Key（各引擎獨立儲存，預設僅保留於目前分頁）</label>
             <div class="flex items-center gap-1.5">
               <input id="inputApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="貼上對應引擎 API Key（AIza / AQ. / sk- / sk-ant- / xai-）..." class="flex-1 min-w-0 bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
               <button id="btnClearApiKey" type="button" class="px-2.5 py-2 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 transition shrink-0" title="立即從記憶體與本機儲存移除 API Key">清除</button>
@@ -701,7 +687,7 @@
         </div>
 
         <!-- Thinking Level, Memory Window & Reply Length -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div id="aiTuningGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div id="thinkingLevelFieldWrap">
             <label for="inputThinkingLevel" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">思考強度 (Gemini)</label>
             <select id="inputThinkingLevel" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
@@ -740,7 +726,7 @@
         </div>
 
         <!-- Auto-latest & Failover toggle -->
-        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/70">
+        <div id="autoFallbackFieldWrap" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/70">
           <div>
             <div class="text-xs font-medium">自動追蹤最新模型與失敗備援切換</div>
             <div class="text-[11px] text-slate-500 dark:text-slate-400">Gemini 滿載或 404 時自動重試並無縫切換至下一個最新可用模型，全部失敗才提示</div>
@@ -3597,33 +3583,106 @@ ${cluesBlock}
         linkUrl: 'https://aistudio.google.com/'
       },
       openai: {
-        title: 'GPT / 相容站點・選型攻略',
+        title: 'OpenAI GPT・選型攻略',
         items: [
           {
             tone: 'emerald',
-            heading: '1. OpenAI 性價比主力：gpt-4.1-mini',
+            heading: '1. 性價比主力：gpt-4.1-mini',
             model: 'gpt-4.1-mini',
             url: 'https://api.openai.com/v1',
-            desc: '繁中語感自然、長對話與 <thinking> / <suggestions> 標籤服從度極穩，日常扮演 CP 值高。'
+            desc: '繁中語感自然、長對話與 <thinking> / <suggestions> 標籤服從度極穩，日常扮演 CP 值最高。'
+          },
+          {
+            tone: 'indigo',
+            heading: '2. 旗艦細膩敘事：gpt-4.1',
+            model: 'gpt-4.1',
+            url: 'https://api.openai.com/v1',
+            desc: '複雜群像戲、多線伏筆推進與角色個性一致性最強，適合重視文筆深度與邏輯的長劇本。'
+          },
+          {
+            tone: 'slate',
+            heading: '3. 輕快經典備選：gpt-4o-mini',
+            model: 'gpt-4o-mini',
+            url: 'https://api.openai.com/v1',
+            desc: '延遲低、單價更省，適合快速測試劇本分支或短回合高頻互動。'
+          }
+        ],
+        tip: '點上方「套用」會切換至 OpenAI 官方端點，下方也可選 DeepSeek / OpenRouter / Groq 一鍵預設。',
+        linkText: '前往 OpenAI Platform →',
+        linkUrl: 'https://platform.openai.com/'
+      },
+      deepseek: {
+        title: 'DeepSeek・選型攻略',
+        items: [
+          {
+            tone: 'sky',
+            heading: '1. 主力敘事：deepseek-chat',
+            model: 'deepseek-chat',
+            url: 'https://api.deepseek.com/v1',
+            desc: '中文小說文筆極佳、價格極低，擅長古風武俠、都市情感與懸疑氛圍渲染。'
+          },
+          {
+            tone: 'indigo',
+            heading: '2. 深度推理：deepseek-reasoner',
+            model: 'deepseek-reasoner',
+            url: 'https://api.deepseek.com/v1',
+            desc: '支援思考鏈 reasoning_content，適合高難度本格推理與嚴謹伏筆佈局（首字稍慢）。'
+          }
+        ],
+        tip: '使用 DeepSeek 請貼上 DeepSeek Platform 申請的專屬 API Key。',
+        linkText: '前往 DeepSeek Platform →',
+        linkUrl: 'https://platform.deepseek.com/'
+      },
+      openrouter: {
+        title: 'OpenRouter・選型攻略',
+        items: [
+          {
+            tone: 'violet',
+            heading: '1. 扮演王牌：anthropic/claude-sonnet-4',
+            model: 'anthropic/claude-sonnet-4',
+            url: 'https://openrouter.ai/api/v1',
+            desc: '透過 OpenRouter 統一帳單呼叫 Claude Sonnet，角色心理張力與文筆表現極佳。'
+          },
+          {
+            tone: 'emerald',
+            heading: '2. 免費高 CP：deepseek/deepseek-chat-v3-0324:free',
+            model: 'deepseek/deepseek-chat-v3-0324:free',
+            url: 'https://openrouter.ai/api/v1',
+            desc: 'OpenRouter 提供每日免費額度（帶 :free 後綴），適合零成本體驗 DeepSeek。'
           },
           {
             tone: 'sky',
-            heading: '2. 中文小說文筆：DeepSeek (deepseek-chat)',
-            model: 'deepseek-chat',
-            url: 'https://api.deepseek.com/v1',
-            desc: '價格極低，中文小說描寫、古風武俠與懸疑氛圍表現出色，點套用會自動帶入 DeepSeek 端點。'
-          },
-          {
-            tone: 'amber',
-            heading: '3. 免費極速體驗：Groq (llama-3.3-70b-versatile)',
-            model: 'llama-3.3-70b-versatile',
-            url: 'https://api.groq.com/openai/v1',
-            desc: 'Groq 提供免費額度且生成速度飛快，適合快速試玩（也支援 OpenRouter 等相容站點）。'
+            heading: '3. 高速均衡：openai/gpt-4.1-mini',
+            model: 'openai/gpt-4.1-mini',
+            url: 'https://openrouter.ai/api/v1',
+            desc: '格式穩定、不太挑系統提示詞，適合多角色劇本日常推進。'
           }
         ],
-        tip: '點上方「套用」會自動填入對應模型與 Base URL，請記得貼上該站點自己的 API Key。',
-        linkText: '前往 OpenAI Platform →',
-        linkUrl: 'https://platform.openai.com/'
+        tip: '只需一把 OpenRouter Key 就能自由填寫站上任意 model slug（含 :free 免費模型）。',
+        linkText: '前往 OpenRouter 模型列表 →',
+        linkUrl: 'https://openrouter.ai/models'
+      },
+      groq: {
+        title: 'Groq・免費極速選型攻略',
+        items: [
+          {
+            tone: 'amber',
+            heading: '1. 免費主力：llama-3.3-70b-versatile',
+            model: 'llama-3.3-70b-versatile',
+            url: 'https://api.groq.com/openai/v1',
+            desc: 'Groq 提供免費額度且生成速度飛快（幾乎秒回），繁中對白與劇本指令表現穩健。'
+          },
+          {
+            tone: 'slate',
+            heading: '2. 極速輕量：llama-3.1-8b-instant',
+            model: 'llama-3.1-8b-instant',
+            url: 'https://api.groq.com/openai/v1',
+            desc: '極致低延遲與高免費配額，適合極短回合或純動作推進。'
+          }
+        ],
+        tip: 'Groq 免費額度適合高頻試玩，請貼上 gsk_ 開頭的 Groq API Key。',
+        linkText: '前往 Groq Console →',
+        linkUrl: 'https://console.groq.com/'
       },
       claude: {
         title: 'Anthropic Claude・選型攻略',
@@ -3717,8 +3776,19 @@ ${cluesBlock}
       }
     };
 
+    function resolveGuideKey(provider) {
+      if (provider === 'openai') {
+        const url = (document.getElementById('inputApiBaseUrl')?.value || '').toLowerCase();
+        if (url.includes('deepseek.com')) return 'deepseek';
+        if (url.includes('openrouter.ai')) return 'openrouter';
+        if (url.includes('groq.com')) return 'groq';
+        return 'openai';
+      }
+      return MODEL_GUIDES[provider] ? provider : 'gemini';
+    }
+
     function renderModelGuideContent(provider) {
-      const guide = MODEL_GUIDES[provider] || MODEL_GUIDES.gemini;
+      const guide = MODEL_GUIDES[resolveGuideKey(provider)] || MODEL_GUIDES.gemini;
       const titleEl = document.getElementById('modelGuideTitle');
       const bodyEl = document.getElementById('modelGuideBody');
       const footerEl = document.getElementById('modelGuideFooter');
@@ -3808,6 +3878,14 @@ ${cluesBlock}
       xai: 'grok-3-mini'
     };
 
+    function keyLabelForProvider(provider) {
+      if (provider === 'gemini') return 'Gemini API Key（支援 AIza / AQ.，各引擎金鑰獨立儲存）';
+      if (provider === 'claude') return 'Anthropic Claude API Key（sk-ant-...，各引擎金鑰獨立儲存）';
+      if (provider === 'xai') return 'xAI Grok API Key（xai-...，各引擎金鑰獨立儲存）';
+      if (provider === 'openai') return 'OpenAI / 相容站點 API Key（如 sk-...，各引擎金鑰獨立儲存）';
+      return 'API Key（預設僅保留於目前分頁，各引擎金鑰獨立儲存）';
+    }
+
     function keyPlaceholderForProvider(provider) {
       if (provider === 'gemini') return '貼上 Gemini API Key（AIza... 或 AQ....）';
       if (provider === 'claude') return '貼上 Anthropic API Key（sk-ant-...）';
@@ -3888,6 +3966,15 @@ ${cluesBlock}
 
       const thinkWrap = document.getElementById('thinkingLevelFieldWrap');
       if (thinkWrap) thinkWrap.classList.toggle('hidden', provider !== 'gemini');
+      const fallbackWrap = document.getElementById('autoFallbackFieldWrap');
+      if (fallbackWrap) fallbackWrap.classList.toggle('hidden', provider !== 'gemini');
+      const tuningGrid = document.getElementById('aiTuningGrid');
+      if (tuningGrid) {
+        tuningGrid.classList.toggle('sm:grid-cols-3', provider === 'gemini');
+        tuningGrid.classList.toggle('sm:grid-cols-2', provider !== 'gemini');
+      }
+      const keyLabelEl = document.getElementById('labelApiKeyTitle');
+      if (keyLabelEl) keyLabelEl.textContent = keyLabelForProvider(provider);
 
       keyInput.placeholder = keyPlaceholderForProvider(provider);
       keyInput.value = provider === 'mock' ? '' : (tempApiKeys[provider] || '');
@@ -4435,7 +4522,22 @@ ${cluesBlock}
         if (btn) {
           document.getElementById('inputApiBaseUrl').value = btn.dataset.presetUrl;
           document.getElementById('inputApiModel').value = btn.dataset.presetModel;
+          if (tempSelectedProvider !== 'mock') {
+            tempModelsByProvider[tempSelectedProvider] = btn.dataset.presetModel;
+          }
+          const guidePop = document.getElementById('modelGuidePopover');
+          if (guidePop && !guidePop.classList.contains('hidden')) {
+            renderModelGuideContent(tempSelectedProvider);
+            positionModelGuidePopover();
+          }
           showToast(`已套用預設：${btn.dataset.presetName || btn.textContent.trim()}`, 'info');
+        }
+      });
+      document.getElementById('inputApiBaseUrl').addEventListener('input', () => {
+        const guidePop = document.getElementById('modelGuidePopover');
+        if (guidePop && !guidePop.classList.contains('hidden')) {
+          renderModelGuideContent(tempSelectedProvider);
+          positionModelGuidePopover();
         }
       });
 
