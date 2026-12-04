@@ -49,3 +49,47 @@
 - **各引擎與站點金鑰獨立隔離與不落地預設**：Gemini、Claude、xAI 以及 OpenAI 相容模式下各 `Base URL`（如 `api.openai.com`、`api.deepseek.com`、`api.groq.com`、`openrouter.ai`）的 API Key 皆分開獨立儲存，切換引擎或站點網址時不會誤送別家金鑰；預設僅暫存於目前分頁的 `sessionStorage`（關閉分頁即自動清除），並提供一鍵「清除」目前引擎／站點金鑰；若在個人裝置需要長期記住，可手動勾選儲存至本機 `localStorage`。
 - **靜態 CSS 與嚴格傳輸防護**：已將 Tailwind Play CDN 改為預編譯本地 [tailwind.min.css](./tailwind.min.css)，移除未經 SRI 驗證的第三方執行期樣式腳本；頁面設有 `Content-Security-Policy`、`no-referrer` 與 Lucide CDN `sha384` SRI 完整性驗證；相容端點強制使用 `https://`，所有劇情文本與 JSON 匯入（上限 5 MB）皆經過轉義與欄位消毒。
 - 所有劇本進度、外觀設定皆儲存在瀏覽器本機（`script_forge_studio_v1`），不會上傳至任何第三方後端（僅在設定真實 AI 模式時直接向你指定的模型 API 發送請求）。
+
+---
+
+## 專案目錄結構（原生 ES Modules，免建置）
+
+```text
+script-simulator/
+├── index.html                  # 主介面結構（載入 tailwind.min.css、css/app.css 與 js/app.js）
+├── tailwind.min.css            # 預編譯本地 Tailwind 樣式表
+├── package.json                # 啟用 Node ESM 測試腳本（無第三方依賴）
+├── css/
+│   └── app.css                 # 主題色票、閱讀排版、手機可視高度與動畫樣式
+├── js/
+│   ├── app.js                  # 主控制器：畫面渲染、主題設定、選型指南與事件綁定
+│   ├── state.js                # 預設劇本、全局狀態、執行期旗標與純工具函式
+│   ├── storage.js              # localStorage / sessionStorage 隔離儲存與 JSON 消毒
+│   ├── story-engine.js         # 串流協調器、多引擎分派與長劇本自動摘要
+│   ├── character-manager.js    # 角色 CRUD 與新角色自動插入主角下方
+│   ├── timeline.js             # 分支快照、任意節點回朔與單步撤銷
+│   ├── prompt-builder.js       # 系統提示詞組裝與 AI 串流／標籤解析器
+│   ├── export.js               # Markdown 小說匯出與剪貼簿工具
+│   └── providers/
+│       ├── gemini.js           # Google Gemini 原生 SSE 串流與自動備援
+│       ├── openai.js           # OpenAI / DeepSeek / OpenRouter / Groq 相容串流
+│       ├── claude.js           # Anthropic Claude 原生 Messages SSE 串流
+│       ├── xai.js              # xAI Grok 串流介面
+│       └── mock.js             # 內建離線模擬思考引擎
+└── tests/
+    ├── parser.test.js          # 提示詞、串流預覽、XML 標籤與 Claude 序列測試
+    ├── storage.test.js         # 金鑰隔離儲存與匯入劇本消毒測試
+    └── timeline.test.js        # 時間軸分支回朔、撤銷與新角色插入測試
+```
+
+### 本機開發與執行單元測試
+
+> 注意：因採用瀏覽器原生 ES Modules（`<script type="module">`），本機開啟請使用任意靜態伺服器（GitHub Pages 直接支援免設定）：
+
+```bash
+# 啟動本機靜態預覽
+python3 -m http.server 8080
+
+# 執行內建單元測試（需 Node.js 18+，免安裝任何套件）
+node --test tests/*.test.js
+```

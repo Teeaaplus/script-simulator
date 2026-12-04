@@ -1,0 +1,311 @@
+// Google Gemini native SSE streaming provider with dynamic discovery & failover
+import { appState, runtime, getValidStoryMessages } from '../state.js';
+import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
+
+let cachedDiscoveredGeminiModels = null;
+let cachedModelsKeyHash = '';
+
+export async function discoverLatestGeminiModels(apiKey) {
+  const keySig = apiKey.slice(0, 10) + ':' + apiKey.length;
+  if (cachedDiscoveredGeminiModels && cachedModelsKeyHash === keySig) {
+    return cachedDiscoveredGeminiModels;
+  }
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
+      headers: { 'x-goog-api-key': apiKey }
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const excluded = /(tts|image|live|transcribe|embedding|aqa|vision|nano-banana|audio|robotics|computer-use|1\.0|1\.5|2\.0|2\.5)/i;
+    const models = (data.models || [])
+      .filter(m =>
+        m.name &&
+        /^models\/gemini-/i.test(m.name) &&
+        !excluded.test(m.name) &&
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent')
+      )
+      .map(m => m.name.replace(/^models\//, ''));
+
+    // Sort newest generation first (higher major.minor version first, flash-latest / gemini-4 prioritized)
+    models.sort((a, b) => {
+      const score = (id) => {
+        if (id === 'gemini-flash-latest') return 1000;
+        const m = id.match(/gemini-(\d+)(?:\.(\d+))?/i);
+        const major = m ? parseInt(m[1], 10) : 0;
+        const minor = m && m[2] ? parseInt(m[2], 10) : 0;
+        let s = major * 100 + minor * 10;
+        if (/hydrogen|flash/i.test(id)) s += 5;
+        if (/lite/i.test(id)) s -= 1;
+        return s;
+      };
+      return score(b) - score(a);
+    });
+
+    cachedDiscoveredGeminiModels = models;
+    cachedModelsKeyHash = keySig;
+    return models;
+  } catch (e) {
+    return [];
+  }
+}
+
+export async function callRealGemini(script, { updateStreamingDraft }) {
+  const cfg = appState.aiConfig;
+  const primaryModel = (cfg.model || 'gemini-3.5-flash-lite').trim().replace(/^models\//, '');
+  const apiKey = (cfg.apiKeys?.gemini || (cfg.provider === 'gemini' ? cfg.apiKey : '') || '').trim();
+  if (!apiKey) throw new Error('請先在右上角「AI 設定」中填寫 Gemini API Key');
+
+  const systemPrompt = buildSystemPrompt(script);
+  const winSize = Math.min(60, Math.max(6, Number(cfg.memoryWindow) || 20));
+  const validMsgs = getValidStoryMessages(script);
+  const historyContents = validMsgs.slice(-winSize).map(m => ({
+    role: m.role === 'ai' ? 'model' : 'user',
+    parts: [{ text: m.role === 'director' ? `[導演指令] ${m.content}` : m.content }]
+  }));
+  if (historyContents.length === 0) {
+    historyContents.push({ role: 'user', parts: [{ text: '請根據劇本設定展開第一幕。' }] });
+  }
+
+  const buildGeminiPayload = (model, useThinkingConfig) => {
+    const generationConfig = {
+      temperature: Number(cfg.temperature) || 0.8
+    };
+    if (useThinkingConfig && cfg.thinkingLevel && cfg.thinkingLevel !== 'auto' && /^gemini-(?:[3-9]|flash-latest)/i.test(model)) {
+      generationConfig.thinkingConfig = { thinkingLevel: cfg.thinkingLevel };
+    }
+    return JSON.stringify({
+      system_instruction: { parts: [{ text: systemPrompt }] },
+      contents: historyContents,
+      generationConfig
+    });
+  };
+
+  // Build ordered candidate queue: primary -> live-discovered latest -> curated latest fallbacks
+  const candidateQueue = [primaryModel];
+  if (cfg.autoFallback !== false) {
+    const discovered = await discoverLatestGeminiModels(apiKey);
+    const curatedFallbacks = [
+      'gemini-3.5-flash-lite',
+      'gemini-3.6-flash',
+      'gemini-flash-latest',
+      'gemini-3.8-flash',
+      'gemini-4-hydrogen',
+      'gemini-4-neon'
+    ];
+    for (const m of [...discovered, ...curatedFallbacks]) {
+      if (m && !candidateQueue.includes(m)) {
+        candidateQueue.push(m);
+      }
+    }
+  }
+
+  // Limit total distinct models tried to keep total wait reasonable
+  const modelsToTry = candidateQueue.slice(0, 6);
+  const failureSummary = [];
+
+  for (const model of modelsToTry) {
+    if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted) {
+      throw new Error('已手動停止推演');
+    }
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+    const attemptsForThisModel = cfg.autoFallback === false ? 3 : 2;
+    let useThinkingConfig = true;
+
+    for (let attempt = 0; attempt < attemptsForThisModel; attempt++) {
+      if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted) {
+        throw new Error('已手動停止推演');
+      }
+      updateStreamingDraft({ model, statusText: `正在連線 ${model} 進行串流推演...` });
+
+      const reqController = new AbortController();
+      let userAborted = false;
+      const onUserAbort = () => {
+        userAborted = true;
+        reqController.abort();
+      };
+      if (runtime.activeAbortController) {
+        runtime.activeAbortController.signal.addEventListener('abort', onUserAbort, { once: true });
+      }
+      let timedOut = false;
+      let timeoutId = null;
+      const resetChunkTimeout = () => {
+        if (timeoutId) clearTimeout(timeoutId);
+        timeoutId = setTimeout(() => {
+          timedOut = true;
+          reqController.abort();
+        }, 25000);
+      };
+      resetChunkTimeout();
+
+      let res;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: buildGeminiPayload(model, useThinkingConfig),
+          signal: reqController.signal
+        });
+      } catch (netErr) {
+        if (timeoutId) clearTimeout(timeoutId);
+        if (userAborted) {
+          throw new Error('已手動停止推演');
+        }
+        if (timedOut) {
+          failureSummary.push(`${model}(逾時)`);
+          break;
+        }
+        if (attempt < attemptsForThisModel - 1) {
+          await new Promise(r => setTimeout(r, 900));
+          continue;
+        }
+        failureSummary.push(`${model}(網路錯誤)`);
+        break;
+      }
+
+      if (res.ok) {
+        let thoughtText = '';
+        let mainText = '';
+        let sawFinish = false;
+        let fatalStreamReason = '';
+        const processLine = (rawLine) => {
+          const trimmed = rawLine.trim();
+          if (!trimmed.startsWith('data:')) return;
+          const dataStr = trimmed.slice(5).trim();
+          if (!dataStr || dataStr === '[DONE]') return;
+          let chunk;
+          try {
+            chunk = JSON.parse(dataStr);
+          } catch (parseErr) {
+            return;
+          }
+          if (chunk?.error) {
+            fatalStreamReason = `${model}(${chunk.error.message ? String(chunk.error.message).slice(0, 40) : '串流錯誤'})`;
+            return;
+          }
+          const cand = chunk?.candidates?.[0];
+          const parts = cand?.content?.parts || [];
+          for (const p of parts) {
+            if (p.thought && p.text) thoughtText += p.text;
+            else if (p.text) mainText += p.text;
+          }
+          if (cand?.finishReason) {
+            if (/^(SAFETY|RECITATION|PROHIBITED_CONTENT|BLOCKLIST|SPII)$/i.test(cand.finishReason)) {
+              fatalStreamReason = `${model}(${cand.finishReason})`;
+            } else {
+              sawFinish = true;
+            }
+          }
+          const live = extractLiveStreamPreview(mainText, thoughtText);
+          updateStreamingDraft({
+            model,
+            thinking: live.thinking,
+            content: live.content,
+            statusText: live.content ? '' : 'AI 正在思考劇情...'
+          });
+        };
+
+        try {
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder('utf-8');
+          let buffer = '';
+
+          while (true) {
+            resetChunkTimeout();
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+              processLine(line);
+              if (fatalStreamReason) break;
+            }
+            if (fatalStreamReason) break;
+          }
+          buffer += decoder.decode();
+          if (!fatalStreamReason && buffer.trim()) {
+            for (const line of buffer.split('\n')) {
+              processLine(line);
+              if (fatalStreamReason) break;
+            }
+          }
+        } catch (streamErr) {
+          if (timeoutId) clearTimeout(timeoutId);
+          if (userAborted && appState.activeScriptId === script.id && mainText.trim()) {
+            const partial = parseAiOutput(mainText, thoughtText.trim(), script);
+            partial.usedModel = model;
+            return partial;
+          }
+          if (userAborted) {
+            throw new Error('已手動停止推演');
+          }
+          failureSummary.push(timedOut ? `${model}(串流逾時)` : `${model}(串流中斷)`);
+          break;
+        } finally {
+          if (timeoutId) clearTimeout(timeoutId);
+        }
+
+        if (fatalStreamReason) {
+          failureSummary.push(fatalStreamReason);
+          break;
+        }
+        if (!sawFinish) {
+          failureSummary.push(`${model}(串流未完整結束)`);
+          break;
+        }
+        if (mainText.trim()) {
+          const parsed = parseAiOutput(mainText, thoughtText.trim(), script);
+          parsed.usedModel = model;
+          return parsed;
+        }
+        failureSummary.push(`${model}(空回覆)`);
+        break;
+      }
+
+      if (timeoutId) clearTimeout(timeoutId);
+      // Auth/Key/Payment errors: stop immediately, switching models won't help
+      if (res.status === 401 || res.status === 402 || res.status === 403) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`Gemini API 錯誤 (${res.status})：${errText.slice(0, 140)}`);
+      }
+
+      // Retry once without thinkingConfig if a model rejects thinkingConfig with 400
+      if (res.status === 400 && useThinkingConfig) {
+        useThinkingConfig = false;
+        attempt--;
+        continue;
+      }
+
+      if (res.status === 404) {
+        failureSummary.push(`${model}(404)`);
+        break;
+      }
+
+      if ((res.status === 503 || res.status === 429 || res.status >= 500) && attempt < attemptsForThisModel - 1) {
+        const delayMs = 1200 * Math.pow(2, attempt);
+        updateStreamingDraft({ model, statusText: `${model} 忙碌中 (${res.status})，${(delayMs / 1000).toFixed(1)} 秒後重試...` });
+        await new Promise(r => setTimeout(r, delayMs));
+        continue;
+      }
+
+      failureSummary.push(`${model}(${res.status})`);
+      break;
+    }
+  }
+
+  if (cfg.autoFallback === false) {
+    throw new Error(`模型 ${primaryModel} 呼叫失敗：${failureSummary.join(' → ')}（目前未開啟「自動降級」，建議開啟或切換至 gemini-3.5-flash-lite）`);
+  }
+  throw new Error(`已自動嘗試 ${modelsToTry.length} 個最新 Gemini 模型仍全部失敗：${failureSummary.join(' → ')}`);
+}
+
+
+
+export function resetGeminiModelCache() {
+  cachedDiscoveredGeminiModels = null;
+  cachedModelsKeyHash = '';
+}

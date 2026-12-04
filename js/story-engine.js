@@ -1,0 +1,336 @@
+// Story engine: streaming orchestrator, AI provider dispatch, and auto-summarizer
+import {
+  appState,
+  runtime,
+  getActiveScript,
+  getValidStoryMessages,
+  normalizeBaseUrlKey,
+  defaultModelForBaseUrl,
+  uid,
+  nowTimeStr,
+  renderFormattedStory
+} from './state.js';
+import { saveState } from './storage.js';
+import { buildContextualFallbacks } from './prompt-builder.js';
+import { insertNewCharactersBelowProtagonist } from './character-manager.js';
+import { createSnapshot } from './timeline.js';
+import { callRealGemini } from './providers/gemini.js';
+import { callRealOpenAI } from './providers/openai.js';
+import { callRealClaude } from './providers/claude.js';
+import { callRealXai } from './providers/xai.js';
+import { generateMockThinkingAndReply } from './providers/mock.js';
+
+const engineHooks = {
+  showToast: () => {},
+  renderMessages: () => {},
+  renderCharactersTab: () => {},
+  renderInputModeButtons: () => {},
+  scrollToBottom: () => {}
+};
+
+export function setEngineHooks(hooks = {}) {
+  Object.assign(engineHooks, hooks);
+}
+
+export async function handleAutoSummarize() {
+  const script = getActiveScript();
+  const validMsgs = getValidStoryMessages(script);
+  if (!script || validMsgs.length < 2) {
+    engineHooks.showToast('有效對話紀錄至少需要 2 則才能整理摘要', 'warn');
+    return;
+  }
+  const btn = document.getElementById('btnAutoSummarize');
+  const prevHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span>整理摘要中...</span>';
+  }
+
+  try {
+    const cfg = appState.aiConfig;
+    const recentTranscript = validMsgs.slice(-40).map((m, i) => {
+      const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
+      const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+      return `${i + 1}. [${roleLabel}] ${clean}`;
+    }).join('\n');
+
+    let summaryText = '';
+    if (cfg.provider === 'mock') {
+      const bullets = validMsgs.slice(-8).map(m => {
+        const roleLabel = m.role === 'ai' ? '劇情' : (m.role === 'director' ? '導演' : '行動');
+        const firstLine = String(m.content || '').split(/\n+/)[0].replace(/\s+/g, ' ').trim().slice(0, 56);
+        return `• [${roleLabel}] ${firstLine}${String(m.content || '').length > 56 ? '…' : ''}`;
+      });
+      summaryText = bullets.join('\n');
+    } else {
+      const prompt = `請將以下互動劇本的既有前情提要與對話紀錄，整理成精簡的繁體中文「前情提要」（150～280 字，條列重點：已發生關鍵事件、重要人物動向、未解伏筆）。不要輸出任何 XML 標籤或客套語。\n\n【劇本】${script.title}\n【既有摘要】${script.storySummary || '（無）'}\n【近期紀錄】\n${recentTranscript}`;
+
+      if (cfg.provider === 'gemini') {
+        const apiKey = (cfg.apiKeys?.gemini || cfg.apiKey || '').trim();
+        if (!apiKey) throw new Error('請先在「AI 設定」填寫 Gemini API Key');
+        const model = (cfg.model || 'gemini-3.5-flash-lite').trim().replace(/^models\//, '');
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.4 }
+          })
+        });
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`Gemini 摘要失敗 (${res.status})：${errText.slice(0, 120)}`);
+        }
+        const data = await res.json();
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        summaryText = parts.filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
+      } else if (cfg.provider === 'claude') {
+        const apiKey = (cfg.apiKeys?.claude || cfg.apiKey || '').trim();
+        if (!apiKey) throw new Error('請先在「AI 設定」填寫 Claude API Key');
+        const model = (cfg.model || 'claude-sonnet-5-5').trim();
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true'
+          },
+          body: JSON.stringify({
+            model,
+            max_tokens: 1024,
+            messages: [{ role: 'user', content: prompt }],
+            stream: false
+          })
+        });
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`Claude 摘要失敗 (${res.status})：${errText.slice(0, 120)}`);
+        }
+        const data = await res.json();
+        const blocks = Array.isArray(data?.content) ? data.content : [];
+        summaryText = blocks.filter(b => b?.type === 'text' && b.text).map(b => b.text).join('').trim();
+      } else {
+        const baseUrl = (cfg.provider === 'xai' ? 'https://api.x.ai/v1' : (cfg.baseUrl || 'https://api.openai.com/v1')).trim().replace(/\/+$/, '');
+        if (!baseUrl.startsWith('https://')) throw new Error('基於安全限制，API Base URL 必須以 https:// 開頭');
+        const apiKey = (
+          cfg.provider === 'xai'
+            ? (cfg.apiKeys?.xai || cfg.apiKey)
+            : (cfg.apiKeysByBaseUrl?.[normalizeBaseUrlKey(baseUrl)] || cfg.apiKey)
+        ).trim();
+        if (!apiKey) throw new Error('請先在「AI 設定」填寫對應的 API Key');
+        const model = (cfg.model || (cfg.provider === 'xai' ? 'grok-4.3' : defaultModelForBaseUrl(baseUrl))).trim();
+        const res = await fetch(`${baseUrl}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model,
+            messages: [{ role: 'user', content: prompt }],
+            temperature: 0.4,
+            stream: false
+          })
+        });
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`API 摘要失敗 (${res.status})：${errText.slice(0, 120)}`);
+        }
+        const data = await res.json();
+        summaryText = (data?.choices?.[0]?.message?.content || '').trim();
+      }
+    }
+
+    if (!summaryText) throw new Error('未能取得有效摘要內容');
+    script.storySummary = summaryText.slice(0, 8000);
+    saveState(true);
+    renderPlotTab();
+    engineHooks.showToast('已更新「前情提要」摘要', 'success');
+  } catch (err) {
+    engineHooks.showToast(err.message || '摘要失敗', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml;
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+  }
+}
+
+
+export function updateStreamingDraft(patch) {
+  if (!runtime.streamingDraft) {
+    runtime.streamingDraft = { thinking: '', content: '', model: '', statusText: 'AI 思考推演中...' };
+  }
+  runtime.streamingDraft = { ...streamingDraft, ...patch };
+  const card = document.getElementById('streamingCard');
+  if (!card) {
+    engineHooks.renderMessages();
+    engineHooks.scrollToBottom();
+    return;
+  }
+  const statusEl = document.getElementById('streamingStatusText');
+  const thinkWrap = document.getElementById('streamingThinkWrap');
+  const thinkBody = document.getElementById('streamingThinkBody');
+  const bodyEl = document.getElementById('streamingBody');
+  const modelEl = document.getElementById('streamingModelTag');
+
+  if (modelEl && runtime.streamingDraft.model) modelEl.textContent = `· ${runtime.streamingDraft.model}`;
+  if (statusEl) {
+    statusEl.textContent = runtime.streamingDraft.statusText || '';
+    statusEl.classList.toggle('hidden', !runtime.streamingDraft.statusText);
+  }
+  if (thinkWrap && thinkBody) {
+    const showThink = appState.aiConfig.showThinking && Boolean(runtime.streamingDraft.thinking);
+    thinkWrap.classList.toggle('hidden', !showThink);
+    if (showThink) thinkBody.textContent = runtime.streamingDraft.thinking;
+  }
+  if (bodyEl) {
+    bodyEl.innerHTML = runtime.streamingDraft.content
+      ? renderFormattedStory(runtime.streamingDraft.content) + '<span class="inline-block w-1.5 h-4 ml-0.5 align-middle bg-indigo-500 animate-pulse rounded-sm"></span>'
+      : '';
+  }
+  const stream = document.getElementById('storyStream');
+  if (stream && (stream.scrollHeight - stream.scrollTop - stream.clientHeight < 140)) {
+    stream.scrollTop = stream.scrollHeight;
+  }
+}
+
+export function updateSendButtonState() {
+  const btn = document.getElementById('btnSend');
+  if (!btn) return;
+  if (runtime.isGenerating) {
+    btn.disabled = false;
+    btn.className = 'h-10 px-3 sm:px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition shadow-sm shrink-0';
+    btn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i><span class="hidden sm:inline">停止</span>';
+    btn.setAttribute('aria-label', '停止生成');
+  } else {
+    btn.disabled = false;
+    btn.className = 'btn-accent h-10 px-3 sm:px-4 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition shadow-sm shrink-0';
+    btn.innerHTML = '<i data-lucide="send" class="w-4 h-4"></i><span class="hidden sm:inline">推演</span>';
+    btn.setAttribute('aria-label', '送出推演');
+  }
+  lucide.createIcons();
+}
+
+export async function triggerAiResponse() {
+  if (runtime.isGenerating) return;
+  const script = getActiveScript();
+  runtime.isGenerating = true;
+  runtime.activeAbortController = new AbortController();
+  runtime.streamingDraft = { thinking: '', content: '', model: '', statusText: 'AI 正在結合劇本設定與人物動機進行思考推演...' };
+  engineHooks.renderMessages();
+  updateSendButtonState();
+  engineHooks.scrollToBottom();
+
+  try {
+    const lastUserMsg = [...getValidStoryMessages(script)].reverse().find(m => m.role !== 'ai');
+    let result;
+    if (appState.aiConfig.provider === 'gemini') {
+      result = await callRealGemini(script, { updateStreamingDraft });
+    } else if (appState.aiConfig.provider === 'claude') {
+      result = await callRealClaude(script, { updateStreamingDraft });
+    } else if (appState.aiConfig.provider === 'xai') {
+      result = await callRealXai(script, { updateStreamingDraft });
+    } else if (appState.aiConfig.provider === 'openai') {
+      result = await callRealOpenAI(script, {}, { updateStreamingDraft });
+    } else {
+      result = await generateMockThinkingAndReply(script, lastUserMsg, { updateStreamingDraft });
+    }
+
+    if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted && appState.activeScriptId !== script.id) {
+      return;
+    }
+    script.messages.push({
+      id: uid('m'),
+      role: 'ai',
+      thinking: result.thinking,
+      content: result.content,
+      suggestions: result.suggestions,
+      directorIdeas: result.directorIdeas,
+      usedModel: result.usedModel || '',
+      timestamp: nowTimeStr()
+    });
+    const addedChars = insertNewCharactersBelowProtagonist(script, result.newCharacters);
+    if (addedChars.length > 0) {
+      engineHooks.renderCharactersTab();
+      engineHooks.showToast(`✨ 新角色「${addedChars.map(c => c.name).join('、')}」已自動加入人物檔案（主角下方）`, 'success');
+    }
+    saveState();
+  } catch (err) {
+    if (err && err.message === '已手動停止推演') {
+      engineHooks.showToast('已停止本次推演', 'info');
+    } else {
+      engineHooks.showToast(err.message || 'AI 請求失敗', 'error');
+      if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted && appState.activeScriptId !== script.id) {
+        return;
+      }
+      script.messages.push({
+        id: uid('m'),
+        role: 'ai',
+        isError: true,
+        thinking: '請求過程發生異常，已保留上下文供您修改設定後重試。',
+        content: `⚠️ **連線失敗**：${err.message || '無法連線至指定 API'}\n\n您可以點擊右上角「AI 設定」檢查 API Key / 模型名稱，或切換回「內建模擬思考」繼續測試。`,
+        suggestions: ['點擊此訊息右上角的「重新生成」重試'],
+        directorIdeas: buildContextualFallbacks(script).directorIdeas,
+        timestamp: nowTimeStr()
+      });
+    }
+  } finally {
+    runtime.isGenerating = false;
+    runtime.activeAbortController = null;
+    runtime.streamingDraft = null;
+    engineHooks.renderMessages();
+    engineHooks.renderInputModeButtons();
+    updateSendButtonState();
+    engineHooks.scrollToBottom();
+  }
+}
+
+export async function handleSendMessage(overrideText = null, overrideMode = null) {
+  if (runtime.isGenerating) return;
+  const inputEl = document.getElementById('userInput');
+  const text = (overrideText !== null ? overrideText : inputEl.value).trim();
+  const mode = overrideMode || appState.inputMode;
+  const script = getActiveScript();
+
+  if (text) {
+    script.messages.push({
+      id: uid('m'),
+      role: mode === 'director' ? 'director' : 'user',
+      content: text,
+      timestamp: nowTimeStr()
+    });
+    if (overrideText === null) inputEl.value = '';
+    saveState();
+    engineHooks.renderMessages();
+    engineHooks.scrollToBottom();
+  }
+
+  await triggerAiResponse();
+}
+
+export function abortActiveGeneration() {
+  if (runtime.isGenerating && runtime.activeAbortController) {
+    runtime.activeAbortController.abort();
+  }
+}
+
+
+export async function regenerateMessage(msgId) {
+  if (runtime.isGenerating) return;
+  const script = getActiveScript();
+  const idx = script.messages.findIndex(m => m.id === msgId);
+  if (idx === -1) return;
+  if (!script.messages[idx]?.isError) {
+    createSnapshot(`重生成前備份（第 ${idx + 1} 則）`);
+  }
+  script.messages = script.messages.slice(0, idx);
+  saveState();
+  await triggerAiResponse();
+}
+
