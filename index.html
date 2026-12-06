@@ -3,73 +3,67 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="color-scheme" content="light dark" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>劇本推演工坊 — 互動式文字劇本模擬面板</title>
   <link id="appFavicon" rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./tailwind.min.css" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" integrity="sha384-ieG+IKD0d/ZPXyCBTMVAbqsQdns8QGJR/e26WMw7M4fkaI/rHcS/YIoi+ah9WGge" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <link rel="stylesheet" href="./css/app.css" />
 </head>
-<body class="ui-canvas w-full overflow-hidden flex flex-col">
+<body class="ui-canvas w-full overflow-hidden flex flex-col selection:bg-indigo-500/30">
 
-  <!-- 1. Top Utility Bar (48px) -->
-  <header class="topbar ui-surface shrink-0 border-b px-2.5 sm:px-3.5 flex items-center justify-between gap-2 z-30">
-    <!-- Left: Sidebar toggle + Divider + Script Switcher -->
-    <div class="flex items-center gap-2 min-w-0 flex-1">
-      <button id="btnMobileSidebar" class="icon-btn lg:hidden shrink-0" title="開啟設定與人物面板" aria-label="開啟設定與人物面板">
-        <i data-lucide="panel-left" class="w-4 h-4"></i>
+  <!-- Top Header -->
+  <header class="ui-surface h-12 sm:h-14 shrink-0 border-b backdrop-blur px-2 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30">
+    <!-- Left: Mobile/Desktop sidebar toggle + Brand + Script Switcher -->
+    <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+      <button id="btnMobileSidebar" class="lg:hidden p-1.5 sm:p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0" title="開啟設定與人物面板" aria-label="開啟設定與人物面板">
+        <i data-lucide="panel-left" class="w-5 h-5"></i>
       </button>
-      <button id="btnDesktopSidebar" class="icon-btn hidden lg:inline-flex shrink-0" title="收合 / 展開側邊欄 (Ctrl+B)" aria-label="收合或展開側邊欄">
+      <button id="btnDesktopSidebar" class="hidden lg:inline-flex p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-500/15 transition shrink-0" title="收合 / 展開側邊欄 (Ctrl+B)" aria-label="收合或展開側邊欄">
         <i id="desktopSidebarIcon" data-lucide="panel-left-close" class="w-4 h-4"></i>
       </button>
 
-      <div class="brand-divider hidden sm:block"></div>
-
-      <div class="hidden md:flex items-center gap-2 pr-0.5 shrink-0">
-        <div class="btn-accent w-6 h-6 rounded flex items-center justify-center">
-          <i data-lucide="feather" class="w-3.5 h-3.5"></i>
+      <div class="hidden md:flex items-center gap-2 pr-1 shrink-0">
+        <div class="btn-accent w-8 h-8 rounded-lg flex items-center justify-center shadow-sm">
+          <i data-lucide="feather" class="w-4 h-4"></i>
         </div>
-        <span class="font-semibold tracking-tight text-xs hidden xl:inline opacity-80">劇本推演工坊</span>
+        <span class="font-semibold tracking-tight text-sm hidden xl:inline">劇本推演工坊</span>
       </div>
 
       <!-- Script Switcher -->
-      <div class="relative flex items-center gap-1 min-w-0 flex-1 max-w-[280px]">
-        <select id="scriptSelector" aria-label="切換劇本" class="ui-input story-title-select w-full min-w-0 truncate border text-xs sm:text-sm px-2.5 py-1 focus:outline-none cursor-pointer">
+      <div class="relative flex items-center gap-1 min-w-0 flex-1 max-w-[260px]">
+        <select id="scriptSelector" aria-label="切換劇本" class="ui-input w-full min-w-0 truncate border text-xs sm:text-sm font-medium rounded-lg px-2 sm:px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 cursor-pointer">
         </select>
-        <button id="btnScriptManager" class="icon-btn shrink-0" title="管理 / 新增 / 匯入匯出劇本" aria-label="管理劇本">
+        <button id="btnScriptManager" class="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-500/15 transition shrink-0" title="管理 / 新增 / 匯入匯出劇本" aria-label="管理劇本">
           <i data-lucide="folder-cog" class="w-4 h-4"></i>
         </button>
       </div>
     </div>
 
     <!-- Right: Font Size + UI Customize + Theme + AI Connection -->
-    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+    <div class="flex items-center gap-1 sm:gap-2 shrink-0">
       <!-- Font size adjuster -->
-      <div class="ui-input flex items-center border rounded p-0.5 h-[30px]" title="調整劇本文字大小">
-        <button id="btnFontDec" class="px-1.5 py-0.5 text-[11px] font-mono font-medium rounded hover:bg-slate-500/15 transition" aria-label="縮小字體">A-</button>
-        <span id="fontSizeLabel" class="hidden sm:inline px-1.5 text-[11px] font-mono opacity-75 min-w-[36px] text-center select-none">16px</span>
-        <button id="btnFontInc" class="px-1.5 py-0.5 text-[11px] font-mono font-medium rounded hover:bg-slate-500/15 transition" aria-label="放大字體">A+</button>
+      <div class="ui-input flex items-center border rounded-lg p-0.5" title="調整劇本文字大小">
+        <button id="btnFontDec" class="px-1.5 sm:px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md hover:bg-slate-500/15 transition" aria-label="縮小字體">A-</button>
+        <span id="fontSizeLabel" class="hidden sm:inline px-1.5 text-xs font-mono text-slate-500 dark:text-slate-400 min-w-[38px] text-center select-none">16px</span>
+        <button id="btnFontInc" class="px-1.5 sm:px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md hover:bg-slate-500/15 transition" aria-label="放大字體">A+</button>
       </div>
 
       <!-- UI Customize Button -->
-      <button id="btnUiSettings" class="topbar-action-btn flex items-center gap-1.5 px-2 sm:px-2.5 font-medium" title="外觀配色與版面收放設定" aria-label="外觀與版面設定">
+      <button id="btnUiSettings" class="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium border ui-input hover:bg-slate-500/15 transition" title="外觀配色與版面收放設定" aria-label="外觀與版面設定">
         <i data-lucide="palette" class="w-3.5 h-3.5"></i>
-        <span class="hidden md:inline whitespace-nowrap">主題與版面</span>
+        <span class="hidden md:inline whitespace-nowrap">外觀版面</span>
       </button>
 
       <!-- Theme toggle -->
-      <button id="btnThemeToggle" class="icon-btn" title="快速切換亮暗主題" aria-label="快速切換亮暗主題">
+      <button id="btnThemeToggle" class="p-1.5 sm:p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-500/15 transition" title="快速切換亮暗主題" aria-label="快速切換亮暗主題">
         <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
         <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
       </button>
 
-      <!-- AI Config Status Chip -->
-      <button id="btnAiSettings" class="pill-accent status-chip-btn flex items-center gap-1.5 px-2 sm:px-2.5 font-medium border transition hover:opacity-90" title="AI 思考與應答接入設定">
+      <!-- AI Config Button -->
+      <button id="btnAiSettings" class="pill-accent flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium border transition shadow-sm hover:opacity-90" title="AI 思考與應答接入設定">
         <span id="aiStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
         <span id="aiStatusLabel" class="hidden sm:inline whitespace-nowrap">AI 模擬模式</span>
         <i data-lucide="cpu" class="w-3.5 h-3.5 sm:hidden"></i>
@@ -81,49 +75,49 @@
   <div id="mainWorkspace" class="flex-1 flex min-h-0 relative overflow-hidden">
 
     <!-- Mobile Backdrop -->
-    <div id="sidebarBackdrop" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 hidden lg:hidden"></div>
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden lg:hidden"></div>
 
-    <!-- 2. Resizable 3-Tab Studio Sidebar (Plot / Characters / Timeline Snapshots) -->
-    <aside id="leftSidebar" class="ui-surface fixed lg:static inset-y-0 left-0 z-50 lg:z-auto w-[300px] sm:w-[340px] max-w-[88vw] border-r flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-2xl lg:shadow-none">
+    <!-- Studio Sidebar (Plot / Characters / History Snapshots) -->
+    <aside id="leftSidebar" class="ui-surface fixed lg:static inset-y-0 left-0 z-50 lg:z-auto w-[310px] sm:w-[340px] max-w-[88vw] border-r flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-2xl lg:shadow-none">
       <!-- Desktop Drag Resizer -->
-      <div id="sidebarResizer" class="sidebar-resizer hidden lg:flex right-0" title="拖曳調整側邊欄寬度"></div>
+      <div id="sidebarResizer" class="sidebar-resizer hidden lg:block right-0" title="拖曳調整側邊欄寬度"></div>
       <!-- Mobile Drawer Header -->
-      <div class="lg:hidden flex items-center justify-between px-3.5 py-2.5 border-b shrink-0" style="border-color: var(--ui-border)">
+      <div class="lg:hidden flex items-center justify-between px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 shrink-0">
         <div class="flex items-center gap-2">
-          <div class="btn-accent w-6 h-6 rounded flex items-center justify-center">
+          <div class="w-6 h-6 rounded-md bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white">
             <i data-lucide="feather" class="w-3.5 h-3.5"></i>
           </div>
-          <span class="font-semibold text-sm">劇本設定與人物</span>
+          <span class="font-semibold text-sm text-slate-800 dark:text-slate-100">劇本設定與人物</span>
         </div>
-        <button id="btnCloseMobileSidebar" class="icon-btn" aria-label="關閉側邊欄">
+        <button id="btnCloseMobileSidebar" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="關閉側邊欄">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
       <!-- Sidebar Tabs -->
-      <div class="sidebar-tabs-bar shrink-0">
-        <button data-tab="plot" class="sidebar-tab flex items-center justify-center gap-1.5 px-1 transition whitespace-nowrap">
+      <div class="flex border-b border-slate-200 dark:border-slate-800 px-1.5 pt-2 gap-0.5 shrink-0">
+        <button data-tab="plot" class="sidebar-tab flex-1 flex items-center justify-center gap-1 py-2 px-1 text-xs font-medium rounded-t-lg border-b-2 transition whitespace-nowrap">
           <i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i>
           <span>劇情設定</span>
         </button>
-        <button data-tab="characters" class="sidebar-tab flex items-center justify-center gap-1.5 px-1 transition whitespace-nowrap">
+        <button data-tab="characters" class="sidebar-tab flex-1 flex items-center justify-center gap-1 py-2 px-1 text-xs font-medium rounded-t-lg border-b-2 transition whitespace-nowrap">
           <i data-lucide="users" class="w-3.5 h-3.5 shrink-0"></i>
-          <span>人物</span>
-          <span id="charCountBadge" class="text-[10px] font-mono px-1.5 py-0.5 rounded ui-input border">0</span>
+          <span>人物檔案</span>
+          <span id="charCountBadge" class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0</span>
         </button>
-        <button data-tab="snapshots" class="sidebar-tab flex items-center justify-center gap-1.5 px-1 transition whitespace-nowrap">
-          <i data-lucide="git-branch" class="w-3.5 h-3.5 shrink-0"></i>
-          <span>時間線</span>
+        <button data-tab="snapshots" class="sidebar-tab flex-1 flex items-center justify-center gap-1 py-2 px-1 text-xs font-medium rounded-t-lg border-b-2 transition whitespace-nowrap">
+          <i data-lucide="history" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>回朔節點</span>
         </button>
       </div>
 
       <!-- Tab Content Area -->
       <div class="flex-1 overflow-y-auto p-3.5 space-y-4">
 
-        <!-- TAB 1: PLOT SETTINGS & MEMORY -->
+        <!-- TAB 1: PLOT SETTINGS -->
         <div id="tabPlot" class="space-y-3">
           <div class="flex items-center justify-between">
-            <span class="section-label-mono">劇情設定與記憶</span>
-            <span id="saveIndicator" class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1 opacity-0 transition-opacity">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">即時劇情設定（可獨立摺疊）</span>
+            <span id="saveIndicator" class="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 opacity-0 transition-opacity">
               <i data-lucide="check" class="w-3 h-3"></i> 已儲存
             </span>
           </div>
@@ -200,8 +194,8 @@
         <!-- TAB 2: CHARACTERS -->
         <div id="tabCharacters" class="hidden space-y-3">
           <div class="flex items-center justify-between">
-            <span class="section-label-mono">登場人物 · 主角置頂</span>
-            <button id="btnAddCharacter" class="btn-accent flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">登場人物設定</span>
+            <button id="btnAddCharacter" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition shadow-sm">
               <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> 新增人物
             </button>
           </div>
@@ -211,12 +205,12 @@
         <!-- TAB 3: SNAPSHOTS & REWIND -->
         <div id="tabSnapshots" class="hidden space-y-3">
           <div class="flex items-center justify-between">
-            <span class="section-label-mono">敘事節點與分支</span>
-            <button id="btnCreateSnapshot" class="pill-accent flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium transition hover:opacity-90">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">時間軸存檔與分支</span>
+            <button id="btnCreateSnapshot" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 text-xs font-medium transition">
               <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i> 建立存檔點
             </button>
           </div>
-          <p class="text-[11px] leading-relaxed" style="color: var(--ui-text-muted)">
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
             每當您在對話中點擊「回朔至此」，系統會自動備份被截斷前的分支到這裡，讓您隨時切換或探索不同劇情走向。
           </p>
           <div id="snapshotList" class="space-y-2"></div>
@@ -225,24 +219,24 @@
       </div>
     </aside>
 
-    <!-- 3. Main Reading Canvas -->
+    <!-- Main Story Stage -->
     <main class="ui-canvas flex-1 flex flex-col min-w-0">
 
       <!-- Scene Context Sub-bar -->
-      <div id="sceneContextBar" class="ui-surface shrink-0 px-3 sm:px-5 py-1.5 sm:py-2 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs">
-        <div class="flex items-center gap-2 min-w-0">
-          <span id="stageGenreBadge" class="pill-accent px-2 py-0.5 border font-medium shrink-0 text-[11px]">懸疑</span>
-          <span class="opacity-40 shrink-0">·</span>
-          <div class="flex items-center gap-1.5 min-w-0">
-            <i data-lucide="map-pin" class="w-3.5 h-3.5 shrink-0" style="color: var(--ui-accent)"></i>
+      <div id="sceneContextBar" class="ui-surface shrink-0 px-3 sm:px-4 py-1.5 sm:py-2 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs">
+        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <span id="stageGenreBadge" class="pill-accent px-2 py-0.5 rounded-md border font-medium shrink-0 text-[11px] sm:text-xs">懸疑</span>
+          <span class="text-slate-400/60 shrink-0">|</span>
+          <div class="flex items-center gap-1 min-w-0">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-500 shrink-0"></i>
             <span id="stageSceneText" class="truncate font-medium">當前場景</span>
           </div>
         </div>
 
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
-          <span class="text-[11px] font-mono shrink-0" style="color: var(--ui-text-muted)">在場</span>
+          <span class="text-[11px] text-slate-400 shrink-0">在場：</span>
           <div id="activeCharPills" class="flex items-center gap-1 shrink-0"></div>
-          <button id="btnCollapseSceneBar" class="icon-btn shrink-0" style="width:24px;height:24px;" title="收合場景列" aria-label="收合場景列">
+          <button id="btnCollapseSceneBar" class="p-1 rounded-md text-slate-400 hover:bg-slate-500/15 transition shrink-0" title="收合場景列" aria-label="收合場景列">
             <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
           </button>
         </div>
@@ -250,63 +244,63 @@
 
       <!-- Collapsed Scene Bar Restore Pill -->
       <div id="sceneRestoreBar" class="hidden shrink-0 px-3 py-1 flex justify-end border-b ui-surface">
-        <button id="btnRestoreSceneBar" class="flex items-center gap-1 text-[11px] font-mono transition" style="color: var(--ui-text-muted)">
+        <button id="btnRestoreSceneBar" class="flex items-center gap-1 text-[11px] text-slate-400 hover:text-indigo-400 transition">
           <i data-lucide="chevron-down" class="w-3 h-3"></i> 展開場景列
         </button>
       </div>
 
-      <!-- Story Messages Stream (Centered Editorial Reading Column) -->
-      <div id="storyStream" class="flex-1 overflow-y-auto px-3 sm:px-8 py-5 sm:py-7">
-        <div id="messagesContainer" class="reading-width-box space-y-5 sm:space-y-6 pb-6"></div>
+      <!-- Story Messages Stream -->
+      <div id="storyStream" class="flex-1 overflow-y-auto px-2.5 sm:px-6 py-3.5 sm:py-5">
+        <div id="messagesContainer" class="reading-width-box space-y-4 sm:space-y-5 pb-4"></div>
       </div>
 
-      <!-- 4. Bottom 3 Horizontal Choice Cards -->
-      <div id="suggestionsWrap" class="composer-dock-suggestions shrink-0 px-3 sm:px-8 pt-3 pb-1.5">
-        <div id="suggestionsContainer" class="reading-width-box"></div>
+      <!-- Suggested Actions Strip -->
+      <div id="suggestionsWrap" class="shrink-0 px-2.5 sm:px-6 pt-0.5 pb-1.5">
+        <div id="suggestionsContainer" class="reading-width-box flex flex-nowrap sm:flex-wrap gap-1.5 overflow-x-auto no-scrollbar"></div>
       </div>
 
-      <!-- Interactive Composer Dock -->
-      <div id="composerWrap" class="ui-surface composer-safe-bottom shrink-0 px-3 sm:px-8 pt-1.5">
-        <div class="reading-width-box space-y-2">
+      <!-- Composer Bar -->
+      <div id="composerWrap" class="ui-surface composer-safe-bottom shrink-0 border-t px-2.5 sm:px-6 pt-2 sm:pt-2.5">
+        <div class="reading-width-box space-y-1.5">
           <!-- Mode selector + Quick tools -->
           <div class="flex items-center justify-between gap-1.5">
             <div class="flex items-center gap-1 shrink-0">
-              <button data-mode="action" class="input-mode-btn px-2 py-0.5 sm:px-2.5 sm:py-1 rounded text-[11px] sm:text-xs font-medium transition">行動 / 對話</button>
-              <button data-mode="director" class="input-mode-btn px-2 py-0.5 sm:px-2.5 sm:py-1 rounded text-[11px] sm:text-xs font-medium transition">導演指令 <span class="hidden sm:inline">(OOC)</span></button>
+              <button data-mode="action" class="input-mode-btn px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-medium transition">行動 / 對話</button>
+              <button data-mode="director" class="input-mode-btn px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-medium transition">導演指令 <span class="hidden sm:inline">(OOC)</span></button>
             </div>
             <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
-              <button id="btnToggleSuggestions" class="p-1 sm:px-1.5 sm:py-1 rounded text-[11px] text-slate-400 hover:bg-slate-500/15 transition" title="顯示 / 隱藏建議選項卡" aria-label="切換建議選項卡">
+              <button id="btnToggleSuggestions" class="p-1 sm:px-1.5 sm:py-1 rounded-md text-[11px] text-slate-400 hover:bg-slate-500/15 transition" title="顯示 / 隱藏快速靈感列" aria-label="切換靈感列">
                 <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i>
               </button>
-              <button id="btnToggleComposer" class="p-1 sm:px-1.5 sm:py-1 rounded text-[11px] text-slate-400 hover:bg-slate-500/15 transition" title="收合輸入區（專注閱讀模式）" aria-label="收合輸入區">
+              <button id="btnToggleComposer" class="p-1 sm:px-1.5 sm:py-1 rounded-md text-[11px] text-slate-400 hover:bg-slate-500/15 transition" title="收合輸入區（專注閱讀模式）" aria-label="收合輸入區">
                 <i data-lucide="chevrons-down" class="w-3.5 h-3.5"></i>
               </button>
-              <button id="btnUndoTurn" class="flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 hover:text-amber-500 hover:bg-slate-500/15 transition" title="回朔撤銷最後一輪">
+              <button id="btnUndoTurn" class="flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 hover:text-amber-500 hover:bg-slate-500/15 transition" title="回朔撤銷最後一輪">
                 <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
                 <span class="hidden sm:inline">回朔上輪</span>
               </button>
-              <button id="btnAutoContinue" class="flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded text-[11px] sm:text-xs font-medium hover:bg-slate-500/15 transition" style="color: var(--ui-accent)" title="讓 AI 直接推進下一段劇情">
+              <button id="btnAutoContinue" class="flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs text-indigo-500 hover:bg-indigo-500/15 transition" title="讓 AI 直接推進下一段劇情">
                 <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                 <span>自動推進</span>
               </button>
             </div>
           </div>
 
-          <!-- Editorial Single-Line Composer Form -->
-          <div class="composer-form-shell flex items-center gap-2">
-            <textarea id="userInput" rows="1" placeholder="輸入自訂動作、對話或觀察細節，或點選上方建議選項…" class="ui-input flex-1 min-w-0 h-10 min-h-[40px] max-h-28 px-1 py-2 text-sm leading-6 resize-none overflow-y-auto"></textarea>
-            <button id="btnSend" class="btn-accent h-8 px-3 sm:px-4 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium flex items-center justify-center gap-1.5 transition shrink-0" aria-label="送出推演">
-              <i data-lucide="send" class="w-3.5 h-3.5"></i>
-              <span class="hidden sm:inline">推進劇情</span>
+          <!-- Single-Line Input Row -->
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <textarea id="userInput" rows="1" placeholder="輸入行動或對話... (Enter 送出，Shift+Enter 換行)" class="ui-input flex-1 min-w-0 h-10 min-h-[40px] max-h-28 border rounded-xl px-3 py-2 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-none overflow-y-auto"></textarea>
+            <button id="btnSend" class="btn-accent h-10 px-3 sm:px-4 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition shadow-sm shrink-0" aria-label="送出推演">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              <span class="hidden sm:inline">推演</span>
             </button>
           </div>
         </div>
       </div>
 
       <!-- Collapsed Composer Restore Bar (Focus Reading Mode) -->
-      <div id="collapsedComposerBar" class="hidden ui-surface composer-safe-bottom shrink-0 border-t px-4 py-2 flex items-center justify-between text-xs">
-        <span class="font-mono text-[11px]" style="color: var(--ui-text-muted)">專注閱讀模式 · 已收合輸入區</span>
-        <button id="btnRestoreComposer" class="pill-accent flex items-center gap-1 px-2.5 py-1 rounded border font-medium transition">
+      <div id="collapsedComposerBar" class="hidden ui-surface composer-safe-bottom shrink-0 border-t px-4 py-1.5 flex items-center justify-between text-xs">
+        <span class="text-slate-400">專注閱讀模式（已收合輸入區）</span>
+        <button id="btnRestoreComposer" class="pill-accent flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium transition">
           <i data-lucide="chevrons-up" class="w-3.5 h-3.5"></i> 展開輸入區
         </button>
       </div>
@@ -315,11 +309,11 @@
   </div>
 
   <!-- MODAL: Character Editor -->
-  <div id="modalCharacter" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-    <div class="ui-card border rounded-xl w-full max-w-md shadow-2xl overflow-hidden fade-in">
-      <div class="ui-card-head px-5 py-3.5 border-b flex items-center justify-between">
+  <div id="modalCharacter" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden fade-in">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <h3 id="charModalTitle" class="font-semibold text-base">編輯人物</h3>
-        <button data-close-modal="modalCharacter" class="icon-btn">
+        <button data-close-modal="modalCharacter" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -369,14 +363,14 @@
   </div>
 
   <!-- MODAL: AI Settings -->
-  <div id="modalAiSettings" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-    <div class="ui-card border rounded-xl w-full max-w-xl shadow-2xl overflow-hidden fade-in">
-      <div class="ui-card-head px-5 py-3.5 border-b flex items-center justify-between">
+  <div id="modalAiSettings" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden fade-in">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <i data-lucide="brain-circuit" class="w-4 h-4" style="color: var(--ui-accent)"></i>
+          <i data-lucide="brain-circuit" class="w-4 h-4 text-indigo-500"></i>
           <h3 class="font-semibold text-base">AI 思考與應答接入設定</h3>
         </div>
-        <button data-close-modal="modalAiSettings" class="icon-btn">
+        <button data-close-modal="modalAiSettings" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -569,11 +563,11 @@
   </div>
 
   <!-- MODAL: Script Manager -->
-  <div id="modalScriptManager" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-    <div class="ui-card border rounded-xl w-full max-w-xl shadow-2xl overflow-hidden fade-in">
-      <div class="ui-card-head px-5 py-3.5 border-b flex items-center justify-between">
+  <div id="modalScriptManager" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden fade-in">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <h3 class="font-semibold text-base">劇本管理與切換</h3>
-        <button data-close-modal="modalScriptManager" class="icon-btn">
+        <button data-close-modal="modalScriptManager" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -781,8 +775,8 @@
   </div>
 
   <!-- MODAL: Quick Clue Capture -->
-  <div id="modalQuickClue" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-    <div class="ui-card border rounded-xl w-full max-w-md shadow-2xl p-5 space-y-4 fade-in">
+  <div id="modalQuickClue" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl p-5 space-y-4 fade-in">
       <div class="flex items-center justify-between">
         <h4 class="font-semibold text-base flex items-center gap-1.5">
           <i data-lucide="bookmark-plus" class="w-4 h-4 text-emerald-500"></i>
@@ -804,8 +798,8 @@
   </div>
 
   <!-- MODAL: Confirm Dialog (Replaces window.confirm) -->
-  <div id="modalConfirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-    <div class="ui-card border rounded-xl w-full max-w-sm shadow-2xl p-5 space-y-4 fade-in">
+  <div id="modalConfirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-sm shadow-2xl p-5 space-y-4 fade-in">
       <h4 id="confirmTitle" class="font-semibold text-base">確認操作</h4>
       <p id="confirmMessage" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"></p>
       <div class="flex justify-end gap-2">

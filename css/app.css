@@ -1,140 +1,22 @@
 :root {
-  color-scheme: light;
-
-  /* Typography & Layout Defaults */
-  --font-serif: 'Noto Serif TC', Georgia, serif;
-  --font-sans: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-
   --story-font-size: 16px;
   --story-line-height: 1.85;
   --story-max-width: 768px;
-  --story-font-family: var(--font-sans);
+  --story-font-family: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --sidebar-width: 340px;
-  --topbar-height: 48px;
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-
-  /* 5-Theme Editorial Design Tokens (Default: Archival Paper) */
-  --bg-canvas: #F6F3EC;
-  --bg-surface: #FCFBF8;
-  --bg-elevated: #FDFCF9;
-  --bg-subtle: #EEEDE8;
-  --bg-hover: #EAE6DC;
-
-  --ink-primary: #1E1C1A;
-  --ink-secondary: #6E6962;
-  --ink-muted: #8A857E;
-  --ink-faint: #A6A29B;
-
-  --border-hairline: #E4DEC9;
-  --border-strong: #D4CCB8;
-
-  --accent: #B84A39;
-  --accent-soft: rgba(184, 74, 57, 0.09);
-  --accent-border: rgba(184, 74, 57, 0.28);
-
-  --branch-a-bg: #F0EBDF;
-  --branch-a-ink: #8A7454;
-  --branch-b-bg: #E4E9EF;
-  --branch-b-ink: #526880;
-  --status-green-bg: #EDF5ED;
-  --status-green-ink: #4A7D50;
-
-  /* Runtime Theme Bridge (overridden dynamically by js/app.js applyUiPrefs) */
-  --ui-canvas: var(--bg-canvas);
-  --ui-surface: var(--bg-surface);
-  --ui-card: var(--bg-elevated);
-  --ui-card-head: var(--bg-subtle);
-  --ui-input: var(--bg-subtle);
-  --ui-border: var(--border-hairline);
-  --ui-text: var(--ink-primary);
-  --ui-text-muted: var(--ink-secondary);
-  --ui-accent: var(--accent);
-  --ui-accent-soft: var(--accent-soft);
-  --ui-accent-border: var(--accent-border);
-  --ui-dialogue: var(--accent);
-
-  --scrollbar-thumb: rgba(138, 133, 126, 0.34);
-  --scrollbar-thumb-hover: rgba(138, 133, 126, 0.54);
-}
-
-/* 5 Theme Variable Presets */
-[data-theme="parchment"] {
-  color-scheme: light;
-  --bg-canvas: #F3ECE0;
-  --bg-surface: #FAF6EE;
-  --bg-elevated: #FBF8F2;
-  --bg-subtle: #EAE2D3;
-  --bg-hover: #E3D9C7;
-  --border-hairline: #DFD5C0;
-  --border-strong: #CEC2A8;
-  --accent: #A64232;
-  --accent-soft: rgba(166, 66, 50, 0.09);
-  --accent-border: rgba(166, 66, 50, 0.28);
-}
-
-[data-theme="stone"] {
-  color-scheme: light;
-  --bg-canvas: #EFEFEF;
-  --bg-surface: #F9F9F8;
-  --bg-elevated: #F5F5F4;
-  --bg-subtle: #E6E6E4;
-  --bg-hover: #DDDDDA;
-  --border-hairline: #DCDCD8;
-  --border-strong: #C8C8C2;
-  --accent: #3F5E72;
-  --accent-soft: rgba(63, 94, 114, 0.09);
-  --accent-border: rgba(63, 94, 114, 0.28);
-}
-
-[data-theme="moss"] {
-  color-scheme: light;
-  --bg-canvas: #EEF1EC;
-  --bg-surface: #F8FAF7;
-  --bg-elevated: #F4F7F2;
-  --bg-subtle: #E3E8E0;
-  --bg-hover: #D9E0D5;
-  --border-hairline: #D5DDD1;
-  --border-strong: #C0CCBA;
-  --accent: #476A53;
-  --accent-soft: rgba(71, 106, 83, 0.10);
-  --accent-border: rgba(71, 106, 83, 0.28);
-}
-
-[data-theme="ink"],
-html.dark {
-  color-scheme: dark;
-  --bg-canvas: #181715;
-  --bg-surface: #201E1B;
-  --bg-elevated: #24221F;
-  --bg-subtle: #2C2925;
-  --bg-hover: #33302B;
-  --ink-primary: #EFECE6;
-  --ink-secondary: #ABA59B;
-  --ink-muted: #847E75;
-  --ink-faint: #635E57;
-  --border-hairline: #312E29;
-  --border-strong: #444038;
-  --accent: #D1604E;
-  --accent-soft: rgba(209, 96, 78, 0.14);
-  --accent-border: rgba(209, 96, 78, 0.36);
-  --branch-a-bg: #2E2A23;
-  --branch-a-ink: #C9B493;
-  --branch-b-bg: #27303A;
-  --branch-b-ink: #9AB4CE;
-  --status-green-bg: rgba(74, 125, 80, 0.18);
-  --status-green-ink: #72B87A;
-  --scrollbar-thumb: rgba(171, 165, 155, 0.24);
-  --scrollbar-thumb-hover: rgba(171, 165, 155, 0.44);
-}
-
-html {
-  accent-color: var(--ui-accent);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  --ui-canvas: #0d1017;
+  --ui-surface: #131722;
+  --ui-card: #151925;
+  --ui-card-head: #191f2e;
+  --ui-input: #1a1f2e;
+  --ui-border: rgba(30, 41, 59, 0.92);
+  --ui-text: #f1f5f9;
+  --ui-text-muted: #94a3b8;
+  --ui-accent: #6366f1;
+  --ui-accent-soft: rgba(99, 102, 241, 0.16);
+  --ui-accent-border: rgba(99, 102, 241, 0.42);
+  --ui-dialogue: #a5b4fc;
 }
 
 html, body {
@@ -149,21 +31,13 @@ html, body {
 }
 
 body {
-  font-family: var(--font-sans);
+  font-family: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   position: fixed;
   inset: 0;
   background-color: var(--ui-canvas) !important;
   color: var(--ui-text) !important;
 }
 
-::selection {
-  background-color: var(--ui-accent-soft);
-  color: var(--ui-text);
-}
-
-/* =========================================================
-   Core Surface & Theme Utility Classes
-   ========================================================= */
 .ui-canvas {
   background-color: var(--ui-canvas) !important;
   color: var(--ui-text) !important;
@@ -178,7 +52,6 @@ body {
 .ui-card {
   background-color: var(--ui-card) !important;
   border-color: var(--ui-border) !important;
-  color: var(--ui-text);
 }
 
 .ui-card-head {
@@ -192,20 +65,12 @@ body {
   color: var(--ui-text) !important;
 }
 
-.ui-input::placeholder {
-  color: var(--ui-text-muted);
-  opacity: 0.72;
-}
-
 .btn-accent {
   background-color: var(--ui-accent) !important;
-  color: #FCFBF8 !important;
+  color: #ffffff !important;
 }
 .btn-accent:hover:not(:disabled) {
-  filter: brightness(0.93);
-}
-.btn-accent:active:not(:disabled) {
-  transform: translateY(0.5px);
+  filter: brightness(1.08);
 }
 
 .pill-accent {
@@ -219,89 +84,19 @@ body {
   font-weight: 500;
 }
 
-/* =========================================================
-   1. Top Utility Bar (48px Editorial Header)
-   ========================================================= */
-.topbar {
-  height: var(--topbar-height);
-  min-height: var(--topbar-height);
-  border-bottom: 1px solid var(--ui-border);
+.reading-width-box {
+  max-width: var(--story-max-width);
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+  transition: max-width 0.18s ease;
 }
 
-.icon-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ui-text-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
-}
-
-.icon-btn:hover {
-  background-color: var(--ui-input);
-  color: var(--ui-text);
-  border-color: var(--ui-border);
-}
-
-.brand-divider {
-  width: 1px;
-  height: 16px;
-  background-color: var(--ui-border);
-  flex-shrink: 0;
-}
-
-.story-title-select {
-  font-family: var(--font-serif);
-  font-weight: 600;
-  letter-spacing: 0.015em;
-  border-radius: var(--radius-sm) !important;
-  transition: border-color 150ms ease, background-color 150ms ease;
-}
-
-.story-title-select:focus {
-  border-color: var(--ui-accent) !important;
-  box-shadow: 0 0 0 2px var(--ui-accent-soft);
-}
-
-.topbar-action-btn {
-  height: 30px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--ui-border);
-  background-color: var(--ui-surface);
-  color: var(--ui-text-muted);
-  font-size: 12px;
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
-}
-
-.topbar-action-btn:hover {
-  background-color: var(--ui-input);
-  color: var(--ui-text);
-  border-color: var(--ui-accent-border);
-}
-
-.status-chip-btn {
-  height: 30px;
-  border-radius: var(--radius-sm) !important;
-  font-family: var(--font-mono);
-  font-size: 11px !important;
-  letter-spacing: 0.02em;
-}
-
-/* =========================================================
-   2. Left / Right Resizable Sidebar & 3 Editorial Tabs
-   ========================================================= */
 @media (min-width: 1024px) {
   #leftSidebar {
     width: var(--sidebar-width);
-    min-width: 260px;
-    max-width: 480px;
     flex-shrink: 0;
-    transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, transform 0.2s ease;
+    transition: width 0.2s ease, opacity 0.18s ease, transform 0.2s ease;
   }
   #leftSidebar.desktop-collapsed {
     width: 0 !important;
@@ -313,37 +108,6 @@ body {
   }
 }
 
-.sidebar-tabs-bar {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  background-color: var(--ui-card-head);
-  border-bottom: 1px solid var(--ui-border);
-  padding: 0 6px;
-}
-
-.sidebar-tab {
-  position: relative;
-  height: 40px;
-  border-radius: 0 !important;
-  background: transparent !important;
-  border-bottom: 2px solid transparent !important;
-  color: var(--ui-text-muted) !important;
-  font-size: 12.5px !important;
-  font-weight: 500;
-  transition: color 150ms ease, border-color 150ms ease;
-}
-
-.sidebar-tab:hover {
-  color: var(--ui-text) !important;
-}
-
-.sidebar-tab.border-indigo-500 {
-  color: var(--ui-text) !important;
-  border-bottom-color: var(--ui-accent) !important;
-  background: transparent !important;
-}
-
-/* Visible Drag-Resize Handle with Center Pill */
 .sidebar-resizer {
   position: absolute;
   top: 0;
@@ -351,327 +115,61 @@ body {
   width: 6px;
   cursor: col-resize;
   z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 150ms ease;
+  transition: background-color 0.15s;
 }
-
-.sidebar-resizer::after {
-  content: "";
-  width: 2px;
-  height: 36px;
-  border-radius: 2px;
-  background-color: var(--border-strong);
-  opacity: 0.55;
-  transition: opacity 150ms ease, background-color 150ms ease, height 150ms ease;
-}
-
-.sidebar-resizer:hover::after,
-.sidebar-resizer.is-dragging::after {
-  opacity: 1;
-  background-color: var(--ui-accent);
-  height: 56px;
-}
-
 .sidebar-resizer:hover,
 .sidebar-resizer.is-dragging {
-  background-color: var(--ui-accent-soft);
-}
-
-/* Sidebar Section Labels & Plot Fold Cards */
-.section-label-mono {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.05em;
-  color: var(--ui-text-muted);
-  text-transform: uppercase;
-}
-
-details.plot-fold {
-  border-radius: var(--radius-md) !important;
+  background-color: var(--ui-accent-border);
 }
 
 details.plot-fold > summary {
   list-style: none;
   cursor: pointer;
-  color: var(--ui-text);
 }
 details.plot-fold > summary::-webkit-details-marker {
   display: none;
 }
 details.plot-fold > summary .fold-chevron {
-  color: var(--ui-text-muted);
   transition: transform 0.16s ease;
 }
 details.plot-fold[open] > summary .fold-chevron {
   transform: rotate(90deg);
 }
 
-/* Character Cards (Protagonist Accent Left Border) */
-#characterList > div {
-  border-radius: var(--radius-md) !important;
-  background-color: var(--ui-canvas) !important;
-  border-color: var(--ui-border) !important;
-  transition: border-color 150ms ease;
-}
-
-#characterList > div:hover {
-  border-color: var(--ui-accent-border) !important;
-}
-
-#characterList > div:first-child {
-  background-color: var(--ui-card) !important;
-  border-left: 2.5px solid var(--ui-accent) !important;
-}
-
-/* Snapshot / Timeline Cards */
-#snapshotList {
-  position: relative;
-}
-
-#snapshotList > div {
-  border-radius: var(--radius-md) !important;
-  background-color: var(--ui-canvas) !important;
-  border-color: var(--ui-border) !important;
-}
-
-#snapshotList > div button[data-restore-snap] {
-  background-color: var(--ui-accent-soft) !important;
-  color: var(--ui-accent) !important;
-  border: 1px solid var(--ui-accent-border);
-  border-radius: var(--radius-sm) !important;
-}
-
-#snapshotList > div button[data-restore-snap]:hover {
-  filter: brightness(0.95);
-}
-
-/* =========================================================
-   3. Centered Reading Canvas & Editorial Story Cards
-   ========================================================= */
-.reading-width-box {
-  max-width: var(--story-max-width);
-  margin-left: auto;
-  margin-right: auto;
-  width: 100%;
-  transition: max-width 0.18s ease;
-}
-
-#sceneContextBar {
-  border-bottom: 1px solid var(--ui-border);
-  font-size: 12px;
-}
-
-#stageGenreBadge {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.03em;
-  border-radius: var(--radius-sm) !important;
-}
-
-#activeCharPills button {
-  background-color: var(--ui-input) !important;
-  border-color: var(--ui-border) !important;
-  color: var(--ui-text) !important;
-  border-radius: var(--radius-sm) !important;
-}
-
-#activeCharPills button:hover {
-  border-color: var(--ui-accent-border) !important;
-  color: var(--ui-accent) !important;
-}
-
-/* Story Stream Typography & Editorial Turn Presentation */
-#storyStream {
-  scroll-behavior: smooth;
-}
-
-#messagesContainer > article.ui-card {
-  border-radius: var(--radius-lg) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-}
-
-#messagesContainer > article.ui-card > .ui-card-head {
-  padding-top: 7px;
-  padding-bottom: 7px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
-/* Player Action / Director Echo Card */
-#messagesContainer > article.flex.justify-end > div {
-  border-radius: var(--radius-lg) !important;
-  background-color: var(--ui-surface) !important;
-  border-color: var(--ui-border) !important;
-  border-left: 3px solid var(--ui-accent) !important;
+.composer-safe-bottom {
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 .story-content {
   font-size: var(--story-font-size);
   line-height: var(--story-line-height);
   font-family: var(--story-font-family);
-  color: var(--ui-text);
-  letter-spacing: 0.015em;
   word-break: break-word;
 }
 
 .story-content p + p {
-  margin-top: 0.9em;
-}
-
-.story-content strong {
-  color: var(--ui-text);
-  font-weight: 600;
+  margin-top: 0.75em;
 }
 
 .thinking-content {
-  font-size: calc(var(--story-font-size) * 0.85);
+  font-size: calc(var(--story-font-size) * 0.86);
   line-height: 1.65;
-  color: var(--ui-text-muted);
 }
 
-/* =========================================================
-   4. Bottom 3 Horizontal Choice Cards + Interactive Composer
-   ========================================================= */
-.composer-dock-suggestions {
-  background-color: var(--ui-surface);
-  border-top: 1px solid var(--ui-border);
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
-
-#suggestionsContainer {
-  display: flex !important;
-  flex-direction: column !important;
-  flex-wrap: nowrap !important;
-  gap: 8px !important;
-  overflow-x: visible !important;
-  counter-reset: choice-idx;
+::-webkit-scrollbar-track {
+  background: transparent;
 }
-
-#suggestionsContainer > button[data-use-suggestion] {
-  counter-increment: choice-idx;
-  width: 100% !important;
-  max-width: 100% !important;
-  display: flex !important;
-  align-items: flex-start;
-  gap: 10px;
-  white-space: normal !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
-  text-align: left;
-  padding: 9px 14px !important;
-  border-radius: var(--radius-lg) !important;
-  background-color: var(--ui-canvas) !important;
-  border: 1px solid var(--ui-border) !important;
-  border-left: 3px solid var(--border-strong) !important;
-  color: var(--ui-text) !important;
-  font-family: var(--font-serif);
-  font-size: 13.5px !important;
-  line-height: 1.55;
-  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, transform 120ms ease;
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 9999px;
 }
-
-#suggestionsContainer > button[data-use-suggestion]::before {
-  content: "0" counter(choice-idx);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--ui-text-muted);
-  margin-top: 2px;
-  flex-shrink: 0;
-  letter-spacing: 0.03em;
-  transition: color 150ms ease;
-}
-
-#suggestionsContainer > button[data-use-suggestion]:hover,
-#suggestionsContainer > button[data-use-suggestion]:focus-visible {
-  border-color: var(--border-strong) !important;
-  border-left-color: var(--ui-accent) !important;
-  background-color: var(--ui-card) !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
-  outline: none;
-}
-
-#suggestionsContainer > button[data-use-suggestion]:hover::before,
-#suggestionsContainer > button[data-use-suggestion]:focus-visible::before {
-  color: var(--ui-accent);
-}
-
-/* Director mode horizontal choice accent */
-#suggestionsContainer > button[data-use-suggestion].border-amber-200,
-#suggestionsContainer > button[data-use-suggestion].dark\:border-amber-500\/40 {
-  border-left-color: rgba(217, 119, 6, 0.65) !important;
-}
-
-/* Composer Form Bar */
-.composer-form-shell {
-  background-color: var(--ui-canvas);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-md);
-  padding: 4px 5px 4px 10px;
-  transition: border-color 150ms ease, background-color 150ms ease;
-}
-
-.composer-form-shell:focus-within {
-  border-color: var(--ui-accent);
-  background-color: var(--ui-surface);
-}
-
-#userInput {
-  background-color: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
-}
-
-#userInput:focus {
-  outline: none !important;
-  box-shadow: none !important;
-}
-
-#btnSend {
-  border-radius: var(--radius-sm) !important;
-}
-
-.composer-safe-bottom {
-  padding-bottom: calc(0.6rem + env(safe-area-inset-bottom, 0px));
-}
-
-/* Mobile / Samsung Internet Responsive Refinements */
-@media (max-width: 900px) {
-  #suggestionsContainer {
-    gap: 6px !important;
-  }
-
-  #suggestionsContainer > button[data-use-suggestion] {
-    padding: 8px 11px !important;
-    font-size: 13px !important;
-    line-height: 1.48;
-  }
-}
-
-/* =========================================================
-   Scrollbars (Modern Web Guidance: scrollbar-color + fallback)
-   ========================================================= */
-* {
-  scrollbar-color: var(--scrollbar-thumb) transparent;
-}
-
-@supports not (scrollbar-color: auto) {
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: 9999px;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: var(--scrollbar-thumb-hover);
-  }
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.48);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -682,11 +180,8 @@ details.plot-fold[open] > summary .fold-chevron {
   scrollbar-width: none;
 }
 
-/* =========================================================
-   Micro-animations
-   ========================================================= */
 .fade-in {
-  animation: fadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: fadeIn 0.22s ease-out;
 }
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(6px); }
