@@ -46,6 +46,7 @@ import {
   regenerateMessage,
   handleAutoSummarize
 } from './story-engine.js';
+import { AVATAR_PRESET_CATEGORIES } from './character-manager.js';
 
 function showToast(message, type = 'info') {
   const container = document.getElementById('toastContainer');
@@ -56,14 +57,14 @@ function showToast(message, type = 'info') {
     warn: 'bg-amber-600 text-white border-amber-500',
     error: 'bg-rose-600 text-white border-rose-500'
   };
-  toast.className = `pointer-events-auto px-3.5 py-2 rounded-xl text-xs font-medium shadow-lg border ${colors[type] || colors.info} fade-in`;
+  toast.className = `toast-item pointer-events-auto px-3.5 py-2 rounded-xl text-xs font-medium shadow-lg border ${colors[type] || colors.info} fade-in`;
   toast.textContent = message;
   container.appendChild(toast);
   setTimeout(() => {
     toast.style.opacity = '0';
     toast.style.transition = 'opacity 0.25s';
     setTimeout(() => toast.remove(), 260);
-  }, 2400);
+  }, type === 'error' ? 5000 : 2400);
 }
 
 function openConfirm(title, message, onConfirm) {
@@ -354,6 +355,8 @@ function renderPlotTab() {
 function renderCharactersTab() {
   const s = getActiveScript();
   document.getElementById('charCountBadge').textContent = String(s.characters.length);
+  const autoToggle = document.getElementById('toggleAutoCharStatus');
+  if (autoToggle) autoToggle.checked = appState.aiConfig.autoUpdateCharacterStatus !== false;
 
   // Active pills in top scene banner
   const activePills = document.getElementById('activeCharPills');
@@ -396,7 +399,7 @@ function renderCharactersTab() {
             </button>
           </div>
         </div>
-        ${c.status ? `<div class="mt-2 text-[11px] px-2 py-1 rounded-md bg-white dark:bg-[#131722] border border-slate-200/70 dark:border-slate-800 text-slate-600 dark:text-slate-300"><span class="text-slate-400">狀態：</span>${escapeHtml(c.status)}</div>` : ''}
+        ${c.status ? `<div class="char-status-row"><div class="min-w-0"><span class="text-slate-400">狀態：</span>${escapeHtml(c.status)}</div>${c.statusLocked ? '<span class="char-status-locked-pill" title="已鎖定狀態，不會被 AI 自動覆蓋">🔒 已鎖定</span>' : (c.statusUpdated ? '<span class="char-status-updated-pill" title="此輪劇情推演已更新狀態">● 已更新</span>' : '')}</div>` : (c.statusLocked ? '<div class="char-status-row"><span class="text-slate-400">狀態：（空白）</span><span class="char-status-locked-pill">🔒 已鎖定</span></div>' : '')}
         ${c.traits ? `<p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">${escapeHtml(c.traits)}</p>` : ''}
       </div>
     `).join('');
@@ -510,6 +513,15 @@ function renderMessages() {
                 </div>
               ` : `
                 <div class="story-content">${renderFormattedStory(m.content)}</div>
+                ${m.isError && m.errorDetail ? `
+                  <details class="error-debug-details">
+                    <summary class="error-debug-summary">
+                      <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+                      <span>完整除錯回應（點擊展開 / 收合）</span>
+                    </summary>
+                    <pre class="error-debug-pre">${escapeHtml(m.errorDetail)}</pre>
+                  </details>
+                ` : ''}
               `}
             </div>
           </article>
@@ -1027,6 +1039,28 @@ function scheduleCloseModelGuidePopover() {
   }, 180);
 }
 
+let activeAvatarCategory = 'all';
+
+function renderAvatarPresetPicker() {
+  const tabsEl = document.getElementById('avatarCategoryTabs');
+  const gridEl = document.getElementById('avatarPresetGrid');
+  const inputEl = document.getElementById('editCharAvatar');
+  if (!tabsEl || !gridEl) return;
+
+  const currentAvatar = (inputEl ? inputEl.value : '').trim();
+  const cats = [{ id: 'all', label: '全部' }, ...AVATAR_PRESET_CATEGORIES.map(c => ({ id: c.id, label: c.label }))];
+  tabsEl.innerHTML = cats.map(c => `
+    <button type="button" data-avatar-cat="${escapeHtml(c.id)}" class="avatar-cat-btn ${activeAvatarCategory === c.id ? 'is-active' : ''}">${escapeHtml(c.label)}</button>
+  `).join('');
+
+  const items = activeAvatarCategory === 'all'
+    ? AVATAR_PRESET_CATEGORIES.flatMap(c => c.items)
+    : (AVATAR_PRESET_CATEGORIES.find(c => c.id === activeAvatarCategory)?.items || []);
+  gridEl.innerHTML = items.map(emoji => `
+    <button type="button" data-avatar-pick="${escapeHtml(emoji)}" class="avatar-preset-btn ${currentAvatar === emoji ? 'is-selected' : ''}" title="${escapeHtml(emoji)}">${escapeHtml(emoji)}</button>
+  `).join('');
+}
+
 function openCharacterModal(charId = null) {
   const s = getActiveScript();
   const char = charId ? s.characters.find(c => c.id === charId) : null;
@@ -1039,7 +1073,10 @@ function openCharacterModal(charId = null) {
   document.getElementById('editCharTraits').value = char ? char.traits : '';
   document.getElementById('editCharMotivation').value = char ? char.motivation : '';
   document.getElementById('editCharActive').checked = char ? char.active : true;
+  const lockedEl = document.getElementById('editCharStatusLocked');
+  if (lockedEl) lockedEl.checked = Boolean(char?.statusLocked);
   document.getElementById('btnDeleteCharInModal').classList.toggle('hidden', !char);
+  renderAvatarPresetPicker();
   openModal('modalCharacter');
 }
 
@@ -1130,6 +1167,7 @@ function openAiSettingsModal() {
   document.getElementById('inputMemoryWindow').value = String(cfg.memoryWindow || 20);
   document.getElementById('inputReplyLength').value = cfg.replyLength || 'standard';
   document.getElementById('toggleShowThinking').checked = cfg.showThinking !== false;
+  document.getElementById('toggleAutoCharStatusInAi').checked = cfg.autoUpdateCharacterStatus !== false;
   document.getElementById('toggleAutoFallback').checked = cfg.autoFallback !== false;
   document.getElementById('promptPreviewBox').classList.add('hidden');
   tempSelectedProvider = cfg.provider || 'mock';
@@ -1548,6 +1586,43 @@ function bindEvents() {
     if (editBtn) openCharacterModal(editBtn.dataset.editChar);
   });
 
+  document.getElementById('toggleAutoCharStatus')?.addEventListener('change', (e) => {
+    appState.aiConfig.autoUpdateCharacterStatus = e.target.checked;
+    saveState(true);
+    renderCharactersTab();
+    showToast(e.target.checked ? '已開啟：狀態／情緒將隨劇情自動更新' : '已關閉：保留手動狀態／情緒', 'info');
+  });
+
+  document.getElementById('avatarCategoryTabs')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-avatar-cat]');
+    if (!btn) return;
+    activeAvatarCategory = btn.dataset.avatarCat || 'all';
+    renderAvatarPresetPicker();
+  });
+
+  document.getElementById('avatarPresetGrid')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-avatar-pick]');
+    if (!btn) return;
+    document.getElementById('editCharAvatar').value = btn.dataset.avatarPick;
+    renderAvatarPresetPicker();
+  });
+
+  document.getElementById('btnRandomAvatar')?.addEventListener('click', () => {
+    const pool = activeAvatarCategory === 'all'
+      ? AVATAR_PRESET_CATEGORIES.flatMap(c => c.items)
+      : (AVATAR_PRESET_CATEGORIES.find(c => c.id === activeAvatarCategory)?.items || []);
+    if (pool.length === 0) return;
+    const current = document.getElementById('editCharAvatar').value.trim();
+    const candidates = pool.length > 1 ? pool.filter(x => x !== current) : pool;
+    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    document.getElementById('editCharAvatar').value = picked;
+    renderAvatarPresetPicker();
+  });
+
+  document.getElementById('editCharAvatar')?.addEventListener('input', () => {
+    renderAvatarPresetPicker();
+  });
+
   document.getElementById('btnSaveCharacter').addEventListener('click', () => {
     const name = document.getElementById('editCharName').value.trim();
     if (!name) {
@@ -1556,6 +1631,7 @@ function bindEvents() {
     }
     const s = getActiveScript();
     const id = document.getElementById('editCharId').value;
+    const existing = id ? s.characters.find(c => c.id === id) : null;
     const payload = {
       id: id || uid('c'),
       avatar: document.getElementById('editCharAvatar').value.trim() || '👤',
@@ -1564,7 +1640,9 @@ function bindEvents() {
       status: document.getElementById('editCharStatus').value.trim(),
       traits: document.getElementById('editCharTraits').value.trim(),
       motivation: document.getElementById('editCharMotivation').value.trim(),
-      active: document.getElementById('editCharActive').checked
+      active: document.getElementById('editCharActive').checked,
+      statusLocked: Boolean(document.getElementById('editCharStatusLocked')?.checked),
+      ...(existing?.isNew ? { isNew: true } : {})
     };
     if (id) {
       const idx = s.characters.findIndex(c => c.id === id);
@@ -1660,7 +1738,10 @@ function bindEvents() {
     const copyBtn = e.target.closest('[data-copy-msg]');
     if (copyBtn) {
       const msg = getActiveScript().messages.find(m => m.id === copyBtn.dataset.copyMsg);
-      if (msg) copyTextToClipboard(msg.content);
+      if (msg) {
+        const textToCopy = msg.errorDetail ? `${msg.content}\n\n---\n${msg.errorDetail}` : msg.content;
+        copyTextToClipboard(textToCopy);
+      }
       return;
     }
     const clueBtn = e.target.closest('[data-clue-from-msg]');
@@ -1906,10 +1987,12 @@ function bindEvents() {
       memoryWindow: Math.min(60, Math.max(6, Number(document.getElementById('inputMemoryWindow').value) || 20)),
       replyLength: document.getElementById('inputReplyLength').value || 'standard',
       showThinking: document.getElementById('toggleShowThinking').checked,
-      autoFallback: document.getElementById('toggleAutoFallback').checked
+      autoFallback: document.getElementById('toggleAutoFallback').checked,
+      autoUpdateCharacterStatus: document.getElementById('toggleAutoCharStatusInAi').checked
     };
     saveState();
     renderAiStatusPill();
+    renderCharactersTab();
     renderMessages();
     closeModal('modalAiSettings');
     showToast('AI 接入設定已更新', 'success');

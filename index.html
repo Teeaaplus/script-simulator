@@ -199,6 +199,13 @@
               <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> 新增人物
             </button>
           </div>
+          <label class="char-auto-status-bar">
+            <div class="min-w-0">
+              <div class="text-xs font-medium">狀態／情緒隨劇情自動變化</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">推演後自動同步在場人物最新情緒與處境</div>
+            </div>
+            <input id="toggleAutoCharStatus" type="checkbox" checked class="w-4 h-4 accent-indigo-600 cursor-pointer shrink-0" />
+          </label>
           <div id="characterList" class="space-y-2.5"></div>
         </div>
 
@@ -322,12 +329,19 @@
         <div class="grid grid-cols-4 gap-2.5">
           <div class="col-span-1">
             <label for="editCharAvatar" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">圖示</label>
-            <input id="editCharAvatar" type="text" maxlength="4" value="🕵️" class="w-full text-center bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg py-1.5 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+            <input id="editCharAvatar" type="text" maxlength="12" value="🕵️" class="w-full text-center bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg py-1.5 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
           </div>
           <div class="col-span-3">
             <label for="editCharName" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">姓名 *</label>
             <input id="editCharName" type="text" placeholder="例如：林默" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
           </div>
+        </div>
+        <div class="avatar-picker-wrap">
+          <div class="avatar-picker-head">
+            <div id="avatarCategoryTabs" class="avatar-cat-bar"></div>
+            <button type="button" id="btnRandomAvatar" class="avatar-random-btn" title="隨機挑選一個圖示">🎲 隨機</button>
+          </div>
+          <div id="avatarPresetGrid" class="avatar-preset-grid"></div>
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <div>
@@ -350,6 +364,10 @@
         <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
           <input id="editCharActive" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
           <span>目前在場（將納入 AI 推演上下文）</span>
+        </label>
+        <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+          <input id="editCharStatusLocked" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <span>鎖定此角色的「當前狀態 / 情緒」（不被 AI 自動覆蓋）</span>
         </label>
       </div>
       <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -520,6 +538,15 @@
             <div class="text-[11px] text-slate-500 dark:text-slate-400">每次應答前先進行角色動機與劇情邏輯思考</div>
           </div>
           <input id="toggleShowThinking" type="checkbox" checked class="w-4 h-4 accent-indigo-600 cursor-pointer" />
+        </div>
+
+        <!-- Auto character status toggle -->
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/70">
+          <div>
+            <div class="text-xs font-medium">角色「當前狀態 / 情緒」隨劇情自動更新</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">每輪推演後自動反映在場人物的情緒與狀態轉折（亦可於人物面板切換）</div>
+          </div>
+          <input id="toggleAutoCharStatusInAi" type="checkbox" checked class="w-4 h-4 accent-indigo-600 cursor-pointer" />
         </div>
 
         <!-- Auto-latest & Failover toggle -->

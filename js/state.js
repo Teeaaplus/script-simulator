@@ -296,7 +296,8 @@ export let appState = {
     memoryWindow: 20,
     replyLength: 'standard',
     showThinking: true,
-    autoFallback: true
+    autoFallback: true,
+    autoUpdateCharacterStatus: true
   }
 };
 

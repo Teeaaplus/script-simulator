@@ -1,5 +1,5 @@
 // Built-in offline mock thinking & typewriter streaming provider
-import { runtime } from '../state.js';
+import { appState, runtime } from '../state.js';
 
 export function generateMockThinkingAndReply(script, latestMsg, { updateStreamingDraft = () => {} } = {}) {
   return new Promise(resolve => {
@@ -56,12 +56,28 @@ export function generateMockThinkingAndReply(script, latestMsg, { updateStreamin
         }
       }
 
+      // Mock engine: simulate dynamic status / emotion shift for active NPC when enabled
+      let characterUpdates = [];
+      if (appState.aiConfig?.autoUpdateCharacterStatus !== false && npc && npc.id && !npc.statusLocked) {
+        const statusPool = [
+          '神情微變，戒備中透出一絲動搖',
+          '壓低嗓音，神色比剛才更為凝重',
+          '目光微閃，似乎正在暗自權衡利弊',
+          '呼吸略顯緊促，對眼前的線索格外在意'
+        ];
+        let idx = (Array.isArray(script.messages) ? script.messages.length : 0) % statusPool.length;
+        if (statusPool[idx] === npc.status) {
+          idx = (idx + 1) % statusPool.length;
+        }
+        characterUpdates.push({ name: npc.name, status: statusPool[idx] });
+      }
+
       // Smooth typewriter streaming simulation for offline mock mode
       updateStreamingDraft({ model: '模擬引擎', thinking, content: '', statusText: '' });
       let cursor = 0;
       const step = () => {
         if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted) {
-          resolve({ thinking, content: content.slice(0, Math.max(cursor, 20)), suggestions, directorIdeas, newCharacters, usedModel: '模擬引擎' });
+          resolve({ thinking, content: content.slice(0, Math.max(cursor, 20)), suggestions, directorIdeas, newCharacters, characterUpdates, usedModel: '模擬引擎' });
           return;
         }
         cursor = Math.min(content.length, cursor + 8);
@@ -69,7 +85,7 @@ export function generateMockThinkingAndReply(script, latestMsg, { updateStreamin
         if (cursor < content.length) {
           setTimeout(step, 26);
         } else {
-          resolve({ thinking, content, suggestions, directorIdeas, newCharacters, usedModel: '模擬引擎' });
+          resolve({ thinking, content, suggestions, directorIdeas, newCharacters, characterUpdates, usedModel: '模擬引擎' });
         }
       };
       step();

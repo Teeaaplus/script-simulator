@@ -1,6 +1,7 @@
 // Google Gemini native SSE streaming provider with dynamic discovery & failover
 import { appState, runtime, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
+import { createApiError, parseApiErrorBody } from './error-utils.js';
 
 let cachedDiscoveredGeminiModels = null;
 let cachedModelsKeyHash = '';
@@ -103,6 +104,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
   // Limit total distinct models tried to keep total wait reasonable
   const modelsToTry = candidateQueue.slice(0, 6);
   const failureSummary = [];
+  const failureDetails = [];
 
   for (const model of modelsToTry) {
     if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted) {
@@ -183,7 +185,9 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
             return;
           }
           if (chunk?.error) {
-            fatalStreamReason = `${model}(${chunk.error.message ? String(chunk.error.message).slice(0, 40) : '串流錯誤'})`;
+            const errMsg = chunk.error.message ? String(chunk.error.message) : JSON.stringify(chunk.error);
+            fatalStreamReason = `${model}(${errMsg})`;
+            failureDetails.push(`Stream Error · Model: ${model}\n${JSON.stringify(chunk.error, null, 2)}`);
             return;
           }
           const cand = chunk?.candidates?.[0];
@@ -270,7 +274,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
       // Auth/Key/Payment errors: stop immediately, switching models won't help
       if (res.status === 401 || res.status === 402 || res.status === 403) {
         const errText = await res.text().catch(() => '');
-        throw new Error(`Gemini API 錯誤 (${res.status})：${errText.slice(0, 140)}`);
+        throw createApiError('Gemini API 錯誤', res.status, errText, { model });
       }
 
       // Retry once without thinkingConfig if a model rejects thinkingConfig with 400
@@ -281,7 +285,12 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
       }
 
       if (res.status === 404) {
-        failureSummary.push(`${model}(404)`);
+        const errText = await res.text().catch(() => '');
+        const parsed = parseApiErrorBody(errText, res.status);
+        if (parsed.rawDetail) {
+          failureDetails.push(`HTTP ${res.status} · Model: ${model}\n${parsed.rawDetail}`);
+        }
+        failureSummary.push(parsed.summary && parsed.summary !== '無詳細錯誤訊息' ? `${model}(404：${parsed.summary})` : `${model}(404)`);
         break;
       }
 
@@ -292,15 +301,23 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
         continue;
       }
 
-      failureSummary.push(`${model}(${res.status})`);
+      const errText = await res.text().catch(() => '');
+      const parsed = parseApiErrorBody(errText, res.status);
+      if (parsed.rawDetail) {
+        failureDetails.push(`HTTP ${res.status} · Model: ${model}\n${parsed.rawDetail}`);
+      }
+      failureSummary.push(parsed.summary && parsed.summary !== '無詳細錯誤訊息' ? `${model}(${res.status}：${parsed.summary})` : `${model}(${res.status})`);
       break;
     }
   }
 
-  if (cfg.autoFallback === false) {
-    throw new Error(`模型 ${primaryModel} 呼叫失敗：${failureSummary.join(' → ')}（目前未開啟「自動降級」，建議開啟或切換至 gemini-3.5-flash-lite）`);
+  const finalErr = cfg.autoFallback === false
+    ? new Error(`模型 ${primaryModel} 呼叫失敗：${failureSummary.join(' → ')}（目前未開啟「自動降級」，建議開啟或切換至 gemini-3.5-flash-lite）`)
+    : new Error(`已自動嘗試 ${modelsToTry.length} 個最新 Gemini 模型仍全部失敗：${failureSummary.join(' → ')}`);
+  if (failureDetails.length > 0) {
+    finalErr.debugDetail = failureDetails.join('\n\n---\n\n');
   }
-  throw new Error(`已自動嘗試 ${modelsToTry.length} 個最新 Gemini 模型仍全部失敗：${failureSummary.join(' → ')}`);
+  throw finalErr;
 }
 
 

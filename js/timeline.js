@@ -23,7 +23,8 @@ export function createSnapshotRecord(script, label = '') {
     createdAt: nowTimeStr(),
     currentScene: script.currentScene,
     messageCount: script.messages.length,
-    messages: JSON.parse(JSON.stringify(script.messages))
+    messages: JSON.parse(JSON.stringify(script.messages)),
+    ...(Array.isArray(script.characters) ? { characters: JSON.parse(JSON.stringify(script.characters)) } : {})
   };
   if (!Array.isArray(script.snapshots)) script.snapshots = [];
   script.snapshots.unshift(snap);
@@ -60,6 +61,7 @@ export function applyRestoreSnapshot(script, snapId) {
   createSnapshotRecord(script, `切換分支前備份（原 ${script.messages.length} 則）`);
   script.messages = JSON.parse(JSON.stringify(snap.messages));
   if (snap.currentScene) script.currentScene = snap.currentScene;
+  if (Array.isArray(snap.characters)) script.characters = JSON.parse(JSON.stringify(snap.characters));
   return { ok: true, snapshot: snap };
 }
 

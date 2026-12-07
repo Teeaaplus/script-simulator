@@ -1,5 +1,57 @@
-// Character management: auto-insertion below protagonist and CRUD helpers
+// Character management: preset avatars, auto-insertion below protagonist, status updates, and CRUD helpers
 import { uid } from './state.js';
+
+export const AVATAR_PRESET_CATEGORIES = [
+  {
+    id: 'people',
+    label: '人物職業',
+    items: ['👤', '🕵️', '🧥', '🎩', '👮', '🧑‍⚕️', '🧑‍🔬', '🧑‍💼', '🧑‍🎨', '🧑‍🍳', '💂', '🥷', '🤵', '👰', '🧓', '👧']
+  },
+  {
+    id: 'fantasy',
+    label: '奇幻古風',
+    items: ['🗡️', '🏮', '🧙', '🧝', '🧛', '🧟', '👑', '🛡️', '🏹', '📜', '🪭', '🍶', '🦊', '🐉', '🕯️', '🔮']
+  },
+  {
+    id: 'scifi',
+    label: '科幻現代',
+    items: ['👩‍🚀', '🤖', '💠', '🛰️', '🧬', '⚡', '🕶️', '🎧', '🔫', '💻', '🧪', '📡', '🛸', '🦾', '⚙️', '🔋']
+  },
+  {
+    id: 'symbol',
+    label: '象徵氛圍',
+    items: ['🎭', '🦉', '🐦‍⬛', '🐈‍⬛', '🐺', '🐍', '🕷️', '🦋', '🌹', '🩸', '🗝️', '⏱️', '💀', '👁️', '🌙', '✨']
+  }
+];
+
+export function applyCharacterStatusUpdates(script, updates) {
+  if (!script || !Array.isArray(script.characters)) return [];
+  script.characters.forEach(c => { delete c.statusUpdated; });
+  if (!Array.isArray(updates) || updates.length === 0) return [];
+
+  const byName = new Map();
+  for (const c of script.characters) {
+    const key = String(c?.name || '').trim().toLowerCase();
+    if (key && !byName.has(key)) byName.set(key, c);
+  }
+
+  const seenIds = new Set();
+  const updated = [];
+  for (const u of updates) {
+    const key = String(u?.name || '').trim().toLowerCase();
+    const nextStatus = String(u?.status || '').trim().slice(0, 120);
+    const target = byName.get(key);
+    if (!target || seenIds.has(target.id) || target.statusLocked || !nextStatus || target.status === nextStatus) {
+      continue;
+    }
+    seenIds.add(target.id);
+    const prevStatus = target.status || '';
+    target.status = nextStatus;
+    target.statusUpdated = true;
+    updated.push({ id: target.id, name: target.name, prevStatus, status: nextStatus });
+  }
+  return updated;
+}
 
 export function insertNewCharactersBelowProtagonist(script, newCharacters) {
   if (!Array.isArray(newCharacters) || newCharacters.length === 0) return [];
@@ -51,7 +103,8 @@ export function upsertCharacter(script, payload) {
     status: (payload.status || '').trim(),
     traits: (payload.traits || '').trim(),
     motivation: (payload.motivation || '').trim(),
-    active: payload.active !== false
+    active: payload.active !== false,
+    statusLocked: Boolean(payload.statusLocked)
   };
   if (id) {
     const idx = script.characters.findIndex(c => c.id === id);

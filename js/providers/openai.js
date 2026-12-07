@@ -1,6 +1,7 @@
 // OpenAI & OpenAI-compatible SSE streaming provider (OpenAI / DeepSeek / OpenRouter / Groq)
 import { appState, runtime, normalizeBaseUrlKey, defaultModelForBaseUrl, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
+import { createApiError } from './error-utils.js';
 
 export async function callRealOpenAI(script, overrides = {}, { updateStreamingDraft = () => {} } = {}) {
   const cfg = appState.aiConfig;
@@ -70,7 +71,7 @@ export async function callRealOpenAI(script, overrides = {}, { updateStreamingDr
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      throw new Error(`${providerLabel} API 錯誤 (${res.status})：${errText.slice(0, 140)}`);
+      throw createApiError(`${providerLabel} API 錯誤`, res.status, errText, { model });
     }
 
     const contentType = res.headers.get('content-type') || '';
@@ -92,7 +93,9 @@ export async function callRealOpenAI(script, overrides = {}, { updateStreamingDr
           return;
         }
         if (chunk?.error) {
-          throw new Error(`${providerLabel} 錯誤：${chunk.error.message || JSON.stringify(chunk.error).slice(0, 120)}`);
+          const streamErr = new Error(`${providerLabel} 錯誤：${chunk.error.message || JSON.stringify(chunk.error)}`);
+          streamErr.debugDetail = `Stream Error · Model: ${model}\n${JSON.stringify(chunk.error, null, 2)}`;
+          throw streamErr;
         }
         const choice0 = chunk?.choices?.[0];
         const delta = choice0?.delta;

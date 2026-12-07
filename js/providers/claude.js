@@ -1,6 +1,7 @@
 // Anthropic Claude native Messages API SSE streaming provider
 import { appState, runtime, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
+import { createApiError } from './error-utils.js';
 
 export function normalizeClaudeMessages(rawSlice, hasOlderHistory = false) {
   const normalized = [];
@@ -92,7 +93,7 @@ export async function callRealClaude(script, { updateStreamingDraft }) {
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      throw new Error(`Claude API 錯誤 (${res.status})：${errText.slice(0, 140)}`);
+      throw createApiError('Claude API 錯誤', res.status, errText, { model });
     }
 
     const contentType = res.headers.get('content-type') || '';
@@ -110,7 +111,9 @@ export async function callRealClaude(script, { updateStreamingDraft }) {
           return;
         }
         if (evt?.type === 'error' || evt?.error) {
-          throw new Error(`Claude 串流錯誤：${evt?.error?.message || evt?.message || '未知錯誤'}`);
+          const streamErr = new Error(`Claude 串流錯誤：${evt?.error?.message || evt?.message || JSON.stringify(evt)}`);
+          streamErr.debugDetail = `Stream Error · Model: ${model}\n${JSON.stringify(evt, null, 2)}`;
+          throw streamErr;
         }
         if (evt?.type === 'message_delta' && evt?.delta?.stop_reason === 'refusal') {
           throw new Error('Claude 因政策限制拒絕此次推演');

@@ -12,13 +12,14 @@ import {
 } from './state.js';
 import { saveState } from './storage.js';
 import { buildContextualFallbacks } from './prompt-builder.js';
-import { insertNewCharactersBelowProtagonist } from './character-manager.js';
+import { insertNewCharactersBelowProtagonist, applyCharacterStatusUpdates } from './character-manager.js';
 import { createSnapshot } from './timeline.js';
 import { callRealGemini } from './providers/gemini.js';
 import { callRealOpenAI } from './providers/openai.js';
 import { callRealClaude } from './providers/claude.js';
 import { callRealXai } from './providers/xai.js';
 import { generateMockThinkingAndReply } from './providers/mock.js';
+import { createApiError } from './providers/error-utils.js';
 
 const engineHooks = {
   showToast: () => {},
@@ -82,7 +83,7 @@ export async function handleAutoSummarize() {
         });
         if (!res.ok) {
           const errText = await res.text().catch(() => '');
-          throw new Error(`Gemini 摘要失敗 (${res.status})：${errText.slice(0, 120)}`);
+          throw createApiError('Gemini 摘要失敗', res.status, errText, { model });
         }
         const data = await res.json();
         const parts = data?.candidates?.[0]?.content?.parts || [];
@@ -108,7 +109,7 @@ export async function handleAutoSummarize() {
         });
         if (!res.ok) {
           const errText = await res.text().catch(() => '');
-          throw new Error(`Claude 摘要失敗 (${res.status})：${errText.slice(0, 120)}`);
+          throw createApiError('Claude 摘要失敗', res.status, errText, { model });
         }
         const data = await res.json();
         const blocks = Array.isArray(data?.content) ? data.content : [];
@@ -138,7 +139,7 @@ export async function handleAutoSummarize() {
         });
         if (!res.ok) {
           const errText = await res.text().catch(() => '');
-          throw new Error(`API 摘要失敗 (${res.status})：${errText.slice(0, 120)}`);
+          throw createApiError('API 摘要失敗', res.status, errText, { model });
         }
         const data = await res.json();
         summaryText = (data?.choices?.[0]?.message?.content || '').trim();
@@ -256,8 +257,16 @@ export async function triggerAiResponse() {
       timestamp: nowTimeStr()
     });
     const addedChars = insertNewCharactersBelowProtagonist(script, result.newCharacters);
-    if (addedChars.length > 0) {
+    let updatedChars = [];
+    if (appState.aiConfig.autoUpdateCharacterStatus !== false) {
+      updatedChars = applyCharacterStatusUpdates(script, result.characterUpdates);
+    } else {
+      script.characters.forEach(c => { delete c.statusUpdated; });
+    }
+    if (addedChars.length > 0 || updatedChars.length > 0) {
       engineHooks.renderCharactersTab();
+    }
+    if (addedChars.length > 0) {
       engineHooks.showToast(`✨ 新角色「${addedChars.map(c => c.name).join('、')}」已自動加入人物檔案（主角下方）`, 'success');
     }
     saveState();
@@ -273,6 +282,7 @@ export async function triggerAiResponse() {
         id: uid('m'),
         role: 'ai',
         isError: true,
+        errorDetail: err?.debugDetail || '',
         thinking: '請求過程發生異常，已保留上下文供您修改設定後重試。',
         content: `⚠️ **連線失敗**：${err.message || '無法連線至指定 API'}\n\n您可以點擊右上角「AI 設定」檢查 API Key / 模型名稱，或切換回「內建模擬思考」繼續測試。`,
         suggestions: ['點擊此訊息右上角的「重新生成」重試'],

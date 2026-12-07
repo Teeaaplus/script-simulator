@@ -6,7 +6,11 @@ import {
   applyUndoLastTurn,
   applyRestoreSnapshot
 } from '../js/timeline.js';
-import { insertNewCharactersBelowProtagonist } from '../js/character-manager.js';
+import {
+  insertNewCharactersBelowProtagonist,
+  applyCharacterStatusUpdates,
+  AVATAR_PRESET_CATEGORIES
+} from '../js/character-manager.js';
 
 function makeSampleScript() {
   return {
@@ -85,4 +89,47 @@ test('insertNewCharactersBelowProtagonist inserts new characters at index 1 and 
   assert.equal(script.characters[1].name, '夜鶯');
   assert.equal(script.characters[2].name, '霍克警長');
   assert.equal(script.characters[3].name, '蘇晚晴');
+});
+
+test('applyCharacterStatusUpdates updates matching characters case-insensitively and respects statusLocked', () => {
+  const script = {
+    characters: [
+      { id: 'c1', name: '林默', status: '冷靜', statusLocked: false, statusUpdated: true },
+      { id: 'c2', name: '老馬修', status: '警戒中', statusLocked: true },
+      { id: 'c3', name: 'Alex', status: '觀望', statusLocked: false }
+    ]
+  };
+
+  const updated = applyCharacterStatusUpdates(script, [
+    { name: '林默', status: '冷靜' }, // unchanged -> skipped and previous statusUpdated cleared
+    { name: '老馬修', status: '驚慌失措' }, // locked -> skipped
+    { name: 'alex', status: '神色緊繃、準備撤離' }, // case-insensitive match
+    { name: '不存在的角色', status: '生氣' } // unknown -> skipped
+  ]);
+
+  assert.equal(updated.length, 1);
+  assert.equal(updated[0].id, 'c3');
+  assert.equal(script.characters[0].status, '冷靜');
+  assert.equal(script.characters[0].statusUpdated, undefined);
+  assert.equal(script.characters[1].status, '警戒中');
+  assert.equal(script.characters[2].status, '神色緊繃、準備撤離');
+  assert.equal(script.characters[2].statusUpdated, true);
+});
+
+test('AVATAR_PRESET_CATEGORIES provides 4 categories with 64 unique emojis', () => {
+  assert.equal(AVATAR_PRESET_CATEGORIES.length, 4);
+  const all = AVATAR_PRESET_CATEGORIES.flatMap(c => c.items);
+  assert.equal(all.length, 64);
+  assert.equal(new Set(all).size, 64);
+});
+
+test('createSnapshotRecord and applyRestoreSnapshot preserve and restore character statuses', () => {
+  const script = makeSampleScript();
+  script.characters[1].status = '初始狀態';
+  const snap = createSnapshotRecord(script, '狀態備份');
+  script.characters[1].status = '後來改變的狀態';
+
+  const res = applyRestoreSnapshot(script, snap.id);
+  assert.equal(res.ok, true);
+  assert.equal(script.characters[1].status, '初始狀態');
 });

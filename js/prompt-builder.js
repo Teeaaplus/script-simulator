@@ -26,6 +26,11 @@ export function buildSystemPrompt(script) {
         standard: '字數約 150～320 字，注重畫面感與角色對話'
       };
       const lengthRule = lengthMap[appState.aiConfig?.replyLength] || lengthMap.standard;
+      const autoStatus = appState.aiConfig?.autoUpdateCharacterStatus !== false;
+      const lockedNames = script.characters.filter(c => c.statusLocked).map(c => c.name);
+      const statusUpdateRule = autoStatus
+        ? `\n4. 若本輪劇情推進後，既有角色（特別是在場人物）的「當前狀態或情緒」發生了變化，請在正文後附加 <character_updates>[{"name":"角色名","status":"更新後的簡短狀態與情緒（約15字內）"}]</character_updates>（必須為合法 JSON 陣列；僅列出本輪確實有變化的既有角色，若無變化則省略此標籤${lockedNames.length > 0 ? `；以下角色已鎖定狀態請勿更新：${lockedNames.join('、')}` : ''}）。\n5. `
+        : '\n4. ';
 
       return `你是一位頂尖的互動文字劇本主持人（GM）與小說作家。請嚴格根據以下即時劇本設定與人物狀態推進故事。
 
@@ -46,8 +51,7 @@ ${cluesBlock}
 【輸出格式要求】
 1. 請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（分析玩家意圖、各角色此刻的內心動機、如何呼應設定與線索、安排戲劇張力）。
 2. 在 </thinking> 之後，直接輸出沉浸式正文劇情（繁體中文），${lengthRule}。
-3. 若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。
-4. 最後「務必」附上以下兩組最新靈感標籤（緊扣本輪剛發生的劇情與人物，不可重複舊選項）：
+3. 若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。${statusUpdateRule}最後「務必」附上以下兩組最新靈感標籤（緊扣本輪剛發生的劇情與人物，不可重複舊選項）：
    - <suggestions>玩家行動選項一 | 玩家行動選項二 | 玩家行動選項三</suggestions>
    - <director_ideas>導演幕後轉折靈感一 | 導演節奏或新事件靈感二 | 導演角色互動或伏筆靈感三</director_ideas>`;
     }
@@ -96,7 +100,7 @@ export function extractLiveStreamPreview(rawText, externalReasoning = '') {
       }
 
       // Strip complete or in-progress trailing metadata tags so raw XML never flashes
-      visible = visible.replace(/<(?:new_characters|suggestions|director_ideas)[\s\S]*$/i, '').trim();
+      visible = visible.replace(/<(?:new_characters|character_updates|suggestions|director_ideas)[\s\S]*$/i, '').trim();
       return { thinking: thinking.trim(), content: visible };
     }
 
@@ -106,6 +110,7 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
       let suggestions = [];
       let directorIdeas = [];
       let newCharacters = [];
+      let characterUpdates = [];
 
       const thinkMatch = content.match(/<thinking>([\s\S]*?)<\/thinking>/i);
       if (thinkMatch) {
@@ -122,7 +127,7 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
             newCharacters = parsed
               .filter(c => c && typeof c.name === 'string' && c.name.trim())
               .map(c => ({
-                avatar: (typeof c.avatar === 'string' && c.avatar.trim()) ? c.avatar.trim().slice(0, 4) : '🎭',
+                avatar: (typeof c.avatar === 'string' && c.avatar.trim()) ? c.avatar.trim().slice(0, 12) : '🎭',
                 name: c.name.trim(),
                 role: String(c.role || '新登場角色').trim(),
                 status: String(c.status || '剛登場').trim(),
@@ -135,6 +140,25 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
           // Ignore malformed character JSON without breaking narrative output
         }
         content = content.replace(charMatch[0], '').trim();
+      }
+
+      const updateMatch = content.match(/<character_updates>([\s\S]*?)<\/character_updates>/i);
+      if (updateMatch) {
+        try {
+          const jsonText = updateMatch[1].trim().replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+          const parsed = JSON.parse(jsonText);
+          if (Array.isArray(parsed)) {
+            characterUpdates = parsed
+              .filter(c => c && typeof c.name === 'string' && c.name.trim() && typeof c.status === 'string' && c.status.trim())
+              .map(c => ({
+                name: c.name.trim(),
+                status: c.status.trim().slice(0, 120)
+              }));
+          }
+        } catch (e) {
+          // Ignore malformed status update JSON without breaking narrative output
+        }
+        content = content.replace(updateMatch[0], '').trim();
       }
 
       const dirMatch = content.match(/<director_ideas>([\s\S]*?)<\/director_ideas>/i);
@@ -150,12 +174,12 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
       }
 
       // Clean any unclosed trailing tags if stream was stopped early
-      content = content.replace(/<(?:thinking|new_characters|suggestions|director_ideas)[\s\S]*$/i, '').trim();
+      content = content.replace(/<(?:thinking|new_characters|character_updates|suggestions|director_ideas)[\s\S]*$/i, '').trim();
 
       const fb = buildContextualFallbacks(script || getActiveScript());
       if (suggestions.length === 0) suggestions = fb.suggestions;
       if (directorIdeas.length === 0) directorIdeas = fb.directorIdeas;
 
-      return { thinking, content, suggestions, directorIdeas, newCharacters };
+      return { thinking, content, suggestions, directorIdeas, newCharacters, characterUpdates };
     }
 

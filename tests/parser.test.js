@@ -7,7 +7,7 @@ import {
   buildSystemPrompt
 } from '../js/prompt-builder.js';
 import { normalizeClaudeMessages } from '../js/providers/claude.js';
-import { DEFAULT_SCRIPTS } from '../js/state.js';
+import { DEFAULT_SCRIPTS, appState } from '../js/state.js';
 
 test('splitSuggestionItems handles pipes, full-width pipes, newlines, and bullets', () => {
   const res = splitSuggestionItems('1. 檢查懷錶 | 2. 追問線索｜- 觀察窗外\n4. 多餘的第四項');
@@ -83,4 +83,54 @@ test('normalizeClaudeMessages merges consecutive same-role turns and ensures lea
   assert.equal(normalized[4].role, 'user');
   assert.match(normalized[2].content, /我推開門/);
   assert.match(normalized[2].content, /\[導演指令\] 讓氣氛更緊張/);
+});
+
+test('extractLiveStreamPreview strips incomplete trailing character_updates tag during streaming', () => {
+  const raw = '老馬修握緊手中的煤油燈。<character_updates>[{"name":"老馬修","status":"神情緊繃';
+  const live = extractLiveStreamPreview(raw, '');
+  assert.equal(live.content, '老馬修握緊手中的煤油燈。');
+});
+
+test('parseAiOutput parses character_updates JSON, preserves compound ZWJ emojis, and tolerates broken JSON', () => {
+  const sampleScript = structuredClone(DEFAULT_SCRIPTS[0]);
+  const raw = `正文推進一段。
+<new_characters>[{"name":"太空醫生","avatar":"🧑‍⚕️","role":"軍醫","status":"專注","active":true}]</new_characters>
+<character_updates>
+\`\`\`json
+[{"name":"蘇晚晴","status":"眼神動搖、壓低嗓音"},{"name":"林默","status":"保持冷靜但提高警覺"}]
+\`\`\`
+</character_updates>
+<suggestions>A | B | C</suggestions>
+<director_ideas>D | E | F</director_ideas>`;
+
+  const parsed = parseAiOutput(raw, '', sampleScript);
+  assert.equal(parsed.content, '正文推進一段。');
+  assert.equal(parsed.newCharacters[0].avatar, '🧑‍⚕️');
+  assert.deepEqual(parsed.characterUpdates, [
+    { name: '蘇晚晴', status: '眼神動搖、壓低嗓音' },
+    { name: '林默', status: '保持冷靜但提高警覺' }
+  ]);
+
+  const broken = parseAiOutput('正文正常。<character_updates>{not valid</character_updates>', '', sampleScript);
+  assert.equal(broken.content, '正文正常。');
+  assert.deepEqual(broken.characterUpdates, []);
+});
+
+test('buildSystemPrompt respects autoUpdateCharacterStatus toggle and lists locked characters', () => {
+  const script = structuredClone(DEFAULT_SCRIPTS[0]);
+  script.characters[1].statusLocked = true;
+  const prev = appState.aiConfig.autoUpdateCharacterStatus;
+
+  try {
+    appState.aiConfig.autoUpdateCharacterStatus = true;
+    const enabledPrompt = buildSystemPrompt(script);
+    assert.match(enabledPrompt, /<character_updates>/);
+    assert.match(enabledPrompt, /以下角色已鎖定狀態請勿更新：蘇晚晴/);
+
+    appState.aiConfig.autoUpdateCharacterStatus = false;
+    const disabledPrompt = buildSystemPrompt(script);
+    assert.doesNotMatch(disabledPrompt, /<character_updates>/);
+  } finally {
+    appState.aiConfig.autoUpdateCharacterStatus = prev;
+  }
 });

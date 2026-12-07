@@ -155,6 +155,7 @@ export function loadState() {
         if (!['short', 'standard', 'long'].includes(appState.aiConfig.replyLength)) {
           appState.aiConfig.replyLength = 'standard';
         }
+        appState.aiConfig.autoUpdateCharacterStatus = appState.aiConfig.autoUpdateCharacterStatus !== false;
       }
     }
     if (!appState.aiConfig.persistApiKey) {
@@ -284,6 +285,7 @@ export function sanitizeImportedScript(raw) {
       directorIdeas: Array.isArray(m.directorIdeas) ? m.directorIdeas.slice(0, 3).map(s => String(s || '').slice(0, 200)) : [],
       usedModel: m.usedModel ? String(m.usedModel).slice(0, 80) : '',
       isError: Boolean(m.isError),
+      errorDetail: m.errorDetail ? String(m.errorDetail).slice(0, 10000) : '',
       timestamp: String(m.timestamp || '').slice(0, 20)
     };
   };
@@ -298,13 +300,14 @@ export function sanitizeImportedScript(raw) {
     clues: Array.isArray(raw.clues) ? raw.clues.slice(0, 100).map(c => String(c || '').slice(0, 300)) : [],
     characters: raw.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(c => ({
       id: uid('c'),
-      avatar: String(c.avatar || '👤').trim().slice(0, 4) || '👤',
+      avatar: String(c.avatar || '👤').trim().slice(0, 12) || '👤',
       name: String(c.name || '未命名角色').trim().slice(0, 60) || '未命名角色',
       role: String(c.role || '').slice(0, 80),
       status: String(c.status || '').slice(0, 120),
       traits: String(c.traits || '').slice(0, 400),
       motivation: String(c.motivation || '').slice(0, 800),
-      active: c.active !== false
+      active: c.active !== false,
+      statusLocked: Boolean(c.statusLocked)
     })),
     messages: raw.messages.slice(0, 2000).map(safeMsg).filter(Boolean),
     snapshots: Array.isArray(raw.snapshots) ? raw.snapshots.slice(0, 20).filter(sn => sn && typeof sn === 'object').map(sn => ({
@@ -313,7 +316,20 @@ export function sanitizeImportedScript(raw) {
       createdAt: String(sn.createdAt || '').slice(0, 20),
       currentScene: String(sn.currentScene || '').slice(0, 200),
       messageCount: Array.isArray(sn.messages) ? Math.min(2000, sn.messages.length) : 0,
-      messages: Array.isArray(sn.messages) ? sn.messages.slice(0, 2000).map(safeMsg).filter(Boolean) : []
+      messages: Array.isArray(sn.messages) ? sn.messages.slice(0, 2000).map(safeMsg).filter(Boolean) : [],
+      ...(Array.isArray(sn.characters) ? {
+        characters: sn.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(c => ({
+          id: uid('c'),
+          avatar: String(c.avatar || '👤').trim().slice(0, 12) || '👤',
+          name: String(c.name || '未命名角色').trim().slice(0, 60) || '未命名角色',
+          role: String(c.role || '').slice(0, 80),
+          status: String(c.status || '').slice(0, 120),
+          traits: String(c.traits || '').slice(0, 400),
+          motivation: String(c.motivation || '').slice(0, 800),
+          active: c.active !== false,
+          statusLocked: Boolean(c.statusLocked)
+        }))
+      } : {})
     })) : []
   };
 }
