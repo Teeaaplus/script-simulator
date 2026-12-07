@@ -11,7 +11,7 @@ import {
   renderFormattedStory
 } from './state.js';
 import { saveState } from './storage.js';
-import { buildContextualFallbacks } from './prompt-builder.js';
+import { buildContextualFallbacks, applyClueUpdates } from './prompt-builder.js';
 import { insertNewCharactersBelowProtagonist, applyCharacterStatusUpdates } from './character-manager.js';
 import { createSnapshot } from './timeline.js';
 import { callRealGemini } from './providers/gemini.js';
@@ -24,6 +24,7 @@ import { createApiError } from './providers/error-utils.js';
 const engineHooks = {
   showToast: () => {},
   renderMessages: () => {},
+  renderPlotTab: () => {},
   renderCharactersTab: () => {},
   renderInputModeButtons: () => {},
   scrollToBottom: () => {}
@@ -149,7 +150,7 @@ export async function handleAutoSummarize() {
     if (!summaryText) throw new Error('未能取得有效摘要內容');
     script.storySummary = summaryText.slice(0, 8000);
     saveState(true);
-    renderPlotTab();
+    engineHooks.renderPlotTab();
     engineHooks.showToast('已更新「前情提要」摘要', 'success');
   } catch (err) {
     engineHooks.showToast(err.message || '摘要失敗', 'error');
@@ -268,6 +269,19 @@ export async function triggerAiResponse() {
     }
     if (addedChars.length > 0) {
       engineHooks.showToast(`✨ 新角色「${addedChars.map(c => c.name).join('、')}」已自動加入人物檔案（主角下方）`, 'success');
+    }
+    if (appState.aiConfig.autoUpdateClues !== false) {
+      const clueRes = applyClueUpdates(script, result.clueUpdates);
+      const totalClueChanges = clueRes.added.length + clueRes.updated.length;
+      if (totalClueChanges > 0) {
+        engineHooks.renderPlotTab();
+        if (totalClueChanges === 1 && clueRes.added.length === 1) {
+          const preview = clueRes.added[0].text.slice(0, 24);
+          engineHooks.showToast(`🔍 已自動收錄線索：${preview}${clueRes.added[0].text.length > 24 ? '…' : ''}`, 'success');
+        } else {
+          engineHooks.showToast(`🔍 已隨劇情更新 ${totalClueChanges} 項關鍵線索／變數`, 'success');
+        }
+      }
     }
     saveState();
   } catch (err) {

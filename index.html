@@ -181,8 +181,12 @@
               <span class="flex items-center gap-1.5"><i data-lucide="chevron-right" class="fold-chevron w-3.5 h-3.5"></i> 關鍵線索 / 劇情變數</span>
             </summary>
             <div class="pt-1 space-y-1.5">
-              <div class="flex justify-end">
-                <button id="btnAddClue" class="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5">
+              <div class="flex items-center justify-between gap-2">
+                <label class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">
+                  <input id="toggleAutoClues" type="checkbox" checked class="w-3.5 h-3.5 accent-indigo-600 cursor-pointer" />
+                  <span>隨劇情自動收錄／更新</span>
+                </label>
+                <button id="btnAddClue" class="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5 shrink-0">
                   <i data-lucide="plus" class="w-3 h-3"></i> 新增線索
                 </button>
               </div>
@@ -547,6 +551,15 @@
             <div class="text-[11px] text-slate-500 dark:text-slate-400">每輪推演後自動反映在場人物的情緒與狀態轉折（亦可於人物面板切換）</div>
           </div>
           <input id="toggleAutoCharStatusInAi" type="checkbox" checked class="w-4 h-4 accent-indigo-600 cursor-pointer" />
+        </div>
+
+        <!-- Auto clues toggle -->
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/70">
+          <div>
+            <div class="text-xs font-medium">關鍵線索／劇情變數隨劇情自動收錄與更新</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">發現重要線索或物品狀態變化時自動同步至左側清單（亦可於劇情面板切換）</div>
+          </div>
+          <input id="toggleAutoCluesInAi" type="checkbox" checked class="w-4 h-4 accent-indigo-600 cursor-pointer" />
         </div>
 
         <!-- Auto-latest & Failover toggle -->

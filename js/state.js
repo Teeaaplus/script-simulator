@@ -297,7 +297,8 @@ export let appState = {
     replyLength: 'standard',
     showThinking: true,
     autoFallback: true,
-    autoUpdateCharacterStatus: true
+    autoUpdateCharacterStatus: true,
+    autoUpdateClues: true
   }
 };
 

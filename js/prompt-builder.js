@@ -27,10 +27,21 @@ export function buildSystemPrompt(script) {
       };
       const lengthRule = lengthMap[appState.aiConfig?.replyLength] || lengthMap.standard;
       const autoStatus = appState.aiConfig?.autoUpdateCharacterStatus !== false;
+      const autoClues = appState.aiConfig?.autoUpdateClues !== false;
       const lockedNames = script.characters.filter(c => c.statusLocked).map(c => c.name);
-      const statusUpdateRule = autoStatus
-        ? `\n4. 若本輪劇情推進後，既有角色（特別是在場人物）的「當前狀態或情緒」發生了變化，請在正文後附加 <character_updates>[{"name":"角色名","status":"更新後的簡短狀態與情緒（約15字內）"}]</character_updates>（必須為合法 JSON 陣列；僅列出本輪確實有變化的既有角色，若無變化則省略此標籤${lockedNames.length > 0 ? `；以下角色已鎖定狀態請勿更新：${lockedNames.join('、')}` : ''}）。\n5. `
-        : '\n4. ';
+      const formatRules = [
+        '請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（分析玩家意圖、各角色此刻的內心動機、如何呼應設定與線索、安排戲劇張力）。',
+        `在 </thinking> 之後，直接輸出沉浸式正文劇情（繁體中文），${lengthRule}。`,
+        '若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。'
+      ];
+      if (autoStatus) {
+        formatRules.push(`若本輪劇情推進後，既有角色（特別是在場人物）的「當前狀態或情緒」發生了變化，請在正文後附加 <character_updates>[{"name":"角色名","status":"更新後的簡短狀態與情緒（約15字內）"}]</character_updates>（必須為合法 JSON 陣列；僅列出本輪確實有變化的既有角色，若無變化則省略此標籤${lockedNames.length > 0 ? `；以下角色已鎖定狀態請勿更新：${lockedNames.join('、')}` : ''}）。`);
+      }
+      if (autoClues) {
+        formatRules.push('若本輪劇情發現了新的關鍵線索／證物，或既有「關鍵線索 / 劇情變數」的狀態發生實質改變（例如物品已取得、謎團已解開），請在正文後附加 <clue_updates>{"add":["新線索（20字內）"],"update":[{"from":"舊線索文字","to":"更新後的線索文字"}]}</clue_updates>（必須為合法 JSON；僅記錄真正關鍵的進展，若無新增或變化則省略此標籤）。');
+      }
+      formatRules.push('最後「務必」附上以下兩組最新靈感標籤（緊扣本輪剛發生的劇情與人物，不可重複舊選項）：\n   - <suggestions>玩家行動選項一 | 玩家行動選項二 | 玩家行動選項三</suggestions>\n   - <director_ideas>導演幕後轉折靈感一 | 導演節奏或新事件靈感二 | 導演角色互動或伏筆靈感三</director_ideas>');
+      const rulesBlock = formatRules.map((rule, i) => `${i + 1}. ${rule}`).join('\n');
 
       return `你是一位頂尖的互動文字劇本主持人（GM）與小說作家。請嚴格根據以下即時劇本設定與人物狀態推進故事。
 
@@ -49,11 +60,7 @@ ${charBlock}${offstageBlock}
 ${cluesBlock}
 
 【輸出格式要求】
-1. 請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（分析玩家意圖、各角色此刻的內心動機、如何呼應設定與線索、安排戲劇張力）。
-2. 在 </thinking> 之後，直接輸出沉浸式正文劇情（繁體中文），${lengthRule}。
-3. 若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。${statusUpdateRule}最後「務必」附上以下兩組最新靈感標籤（緊扣本輪剛發生的劇情與人物，不可重複舊選項）：
-   - <suggestions>玩家行動選項一 | 玩家行動選項二 | 玩家行動選項三</suggestions>
-   - <director_ideas>導演幕後轉折靈感一 | 導演節奏或新事件靈感二 | 導演角色互動或伏筆靈感三</director_ideas>`;
+${rulesBlock}`;
     }
 
 export function splitSuggestionItems(raw) {
@@ -100,7 +107,7 @@ export function extractLiveStreamPreview(rawText, externalReasoning = '') {
       }
 
       // Strip complete or in-progress trailing metadata tags so raw XML never flashes
-      visible = visible.replace(/<(?:new_characters|character_updates|suggestions|director_ideas)[\s\S]*$/i, '').trim();
+      visible = visible.replace(/<(?:new_characters|character_updates|clue_updates|suggestions|director_ideas)[\s\S]*$/i, '').trim();
       return { thinking: thinking.trim(), content: visible };
     }
 
@@ -111,6 +118,7 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
       let directorIdeas = [];
       let newCharacters = [];
       let characterUpdates = [];
+      let clueUpdates = { add: [], update: [] };
 
       const thinkMatch = content.match(/<thinking>([\s\S]*?)<\/thinking>/i);
       if (thinkMatch) {
@@ -161,6 +169,48 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
         content = content.replace(updateMatch[0], '').trim();
       }
 
+      const clueMatch = content.match(/<clue_updates>([\s\S]*?)<\/clue_updates>/i);
+      if (clueMatch) {
+        try {
+          const jsonText = clueMatch[1].trim().replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+          const parsed = JSON.parse(jsonText);
+          if (Array.isArray(parsed)) {
+            for (const item of parsed) {
+              if (typeof item === 'string' && item.trim()) {
+                if (clueUpdates.add.length < 3) clueUpdates.add.push(item.trim().slice(0, 200));
+              } else if (item && typeof item === 'object') {
+                const toVal = String(item.to ?? item.new ?? item.text ?? item.clue ?? '').trim().slice(0, 200);
+                const fromVal = item.from ?? item.old ?? item.index;
+                if (fromVal !== undefined && fromVal !== null && String(fromVal).trim() && toVal) {
+                  if (clueUpdates.update.length < 5) clueUpdates.update.push({ from: String(fromVal).trim(), to: toVal });
+                } else if (toVal && clueUpdates.add.length < 3) {
+                  clueUpdates.add.push(toVal);
+                }
+              }
+            }
+          } else if (parsed && typeof parsed === 'object') {
+            if (Array.isArray(parsed.add)) {
+              clueUpdates.add = parsed.add
+                .filter(s => typeof s === 'string' && s.trim())
+                .map(s => s.trim().slice(0, 200))
+                .slice(0, 3);
+            }
+            if (Array.isArray(parsed.update)) {
+              clueUpdates.update = parsed.update
+                .filter(u => u && typeof u === 'object' && (u.from ?? u.old ?? u.index) !== undefined && String(u.from ?? u.old ?? u.index).trim() && typeof (u.to ?? u.new ?? u.text) === 'string' && String(u.to ?? u.new ?? u.text).trim())
+                .map(u => ({
+                  from: String(u.from ?? u.old ?? u.index).trim(),
+                  to: String(u.to ?? u.new ?? u.text).trim().slice(0, 200)
+                }))
+                .slice(0, 5);
+            }
+          }
+        } catch (e) {
+          // Ignore malformed clue update JSON without breaking narrative output
+        }
+        content = content.replace(clueMatch[0], '').trim();
+      }
+
       const dirMatch = content.match(/<director_ideas>([\s\S]*?)<\/director_ideas>/i);
       if (dirMatch) {
         directorIdeas = splitSuggestionItems(dirMatch[1]);
@@ -174,12 +224,68 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
       }
 
       // Clean any unclosed trailing tags if stream was stopped early
-      content = content.replace(/<(?:thinking|new_characters|character_updates|suggestions|director_ideas)[\s\S]*$/i, '').trim();
+      content = content.replace(/<(?:thinking|new_characters|character_updates|clue_updates|suggestions|director_ideas)[\s\S]*$/i, '').trim();
 
       const fb = buildContextualFallbacks(script || getActiveScript());
       if (suggestions.length === 0) suggestions = fb.suggestions;
       if (directorIdeas.length === 0) directorIdeas = fb.directorIdeas;
 
-      return { thinking, content, suggestions, directorIdeas, newCharacters, characterUpdates };
+      return { thinking, content, suggestions, directorIdeas, newCharacters, characterUpdates, clueUpdates };
+    }
+
+export function applyClueUpdates(script, clueUpdates) {
+      if (!script || !Array.isArray(script.clues) || !clueUpdates || typeof clueUpdates !== 'object') {
+        return { added: [], updated: [] };
+      }
+      const added = [];
+      const updated = [];
+
+      const findClueIndex = (fromRaw) => {
+        const from = String(fromRaw || '').trim();
+        if (!from) return -1;
+        const exact = script.clues.findIndex(c => String(c || '').trim() === from);
+        if (exact !== -1) return exact;
+        const lower = from.toLowerCase();
+        const ci = script.clues.findIndex(c => String(c || '').trim().toLowerCase() === lower);
+        if (ci !== -1) return ci;
+        if (/^\d+$/.test(from)) {
+          const idx = parseInt(from, 10) - 1;
+          if (idx >= 0 && idx < script.clues.length) return idx;
+        }
+        if (lower.length >= 4) {
+          const subMatches = [];
+          script.clues.forEach((c, i) => {
+            if (String(c || '').toLowerCase().includes(lower)) subMatches.push(i);
+          });
+          if (subMatches.length === 1) return subMatches[0];
+        }
+        return -1;
+      };
+
+      if (Array.isArray(clueUpdates.update)) {
+        for (const u of clueUpdates.update) {
+          const idx = findClueIndex(u?.from);
+          const to = String(u?.to || '').trim().slice(0, 200);
+          if (idx === -1 || !to || script.clues[idx] === to) continue;
+          const dupIdx = script.clues.findIndex((c, i) => i !== idx && String(c || '').trim().toLowerCase() === to.toLowerCase());
+          if (dupIdx !== -1) continue;
+          const prev = script.clues[idx];
+          script.clues[idx] = to;
+          updated.push({ index: idx, prev, text: to });
+        }
+      }
+
+      if (Array.isArray(clueUpdates.add)) {
+        for (const rawItem of clueUpdates.add) {
+          const text = String(rawItem || '').trim().slice(0, 200);
+          if (!text || script.clues.length >= 100) continue;
+          const exists = script.clues.some(c => String(c || '').trim().toLowerCase() === text.toLowerCase());
+          if (exists) continue;
+          script.clues.push(text);
+          added.push({ index: script.clues.length - 1, text });
+        }
+      }
+
+      return { added, updated };
     }
 

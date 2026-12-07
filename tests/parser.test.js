@@ -4,7 +4,8 @@ import {
   splitSuggestionItems,
   extractLiveStreamPreview,
   parseAiOutput,
-  buildSystemPrompt
+  buildSystemPrompt,
+  applyClueUpdates
 } from '../js/prompt-builder.js';
 import { normalizeClaudeMessages } from '../js/providers/claude.js';
 import { DEFAULT_SCRIPTS, appState } from '../js/state.js';
@@ -133,4 +134,84 @@ test('buildSystemPrompt respects autoUpdateCharacterStatus toggle and lists lock
   } finally {
     appState.aiConfig.autoUpdateCharacterStatus = prev;
   }
+});
+
+test('extractLiveStreamPreview strips incomplete trailing clue_updates tag during streaming', () => {
+  const raw = '在暗格裡找到了一把生鏽的黃銅鑰匙。<clue_updates>{"add":["黃銅鑰匙"';
+  const live = extractLiveStreamPreview(raw, '');
+  assert.equal(live.content, '在暗格裡找到了一把生鏽的黃銅鑰匙。');
+});
+
+test('parseAiOutput parses clue_updates JSON (object, array, and malformed)', () => {
+  const sampleScript = structuredClone(DEFAULT_SCRIPTS[0]);
+  const raw = `門鎖應聲而開。
+<clue_updates>
+\`\`\`json
+{"add":["閣樓地板下的密信"],"update":[{"from":"鐘錶公會地下室鑰匙（尚未取得）","to":"鐘錶公會地下室鑰匙（已取得）"}]}
+\`\`\`
+</clue_updates>
+<suggestions>A | B | C</suggestions>
+<director_ideas>D | E | F</director_ideas>`;
+
+  const parsed = parseAiOutput(raw, '', sampleScript);
+  assert.equal(parsed.content, '門鎖應聲而開。');
+  assert.deepEqual(parsed.clueUpdates, {
+    add: ['閣樓地板下的密信'],
+    update: [{ from: '鐘錶公會地下室鑰匙（尚未取得）', to: '鐘錶公會地下室鑰匙（已取得）' }]
+  });
+
+  const arrayForm = parseAiOutput('文字。<clue_updates>["新證物A",{"from":"1","to":"更新後1"}]</clue_updates>', '', sampleScript);
+  assert.deepEqual(arrayForm.clueUpdates, {
+    add: ['新證物A'],
+    update: [{ from: '1', to: '更新後1' }]
+  });
+
+  const broken = parseAiOutput('文字。<clue_updates>{broken</clue_updates>', '', sampleScript);
+  assert.equal(broken.content, '文字。');
+  assert.deepEqual(broken.clueUpdates, { add: [], update: [] });
+});
+
+test('buildSystemPrompt respects autoUpdateClues toggle', () => {
+  const script = structuredClone(DEFAULT_SCRIPTS[0]);
+  const prev = appState.aiConfig.autoUpdateClues;
+  try {
+    appState.aiConfig.autoUpdateClues = true;
+    assert.match(buildSystemPrompt(script), /<clue_updates>/);
+    appState.aiConfig.autoUpdateClues = false;
+    assert.doesNotMatch(buildSystemPrompt(script), /<clue_updates>/);
+  } finally {
+    appState.aiConfig.autoUpdateClues = prev;
+  }
+});
+
+test('applyClueUpdates updates exact/index/substring matches and deduplicates additions', () => {
+  const script = {
+    clues: [
+      '停在 12:07 的黃銅懷錶',
+      '鐘錶公會地下室鑰匙（尚未取得）',
+      '失蹤者皆曾修繕「聖鐘樓大鐘」'
+    ]
+  };
+
+  const res = applyClueUpdates(script, {
+    update: [
+      { from: '鐘錶公會地下室鑰匙（尚未取得）', to: '鐘錶公會地下室鑰匙（已取得）' },
+      { from: '1', to: '停在 12:07 的黃銅懷錶（背面刻有縮寫）' },
+      { from: '聖鐘樓大鐘', to: '失蹤者皆曾修繕「聖鐘樓大鐘」（確認為關鍵現場）' },
+      { from: '不存在的線索', to: '應忽略' }
+    ],
+    add: [
+      '停在 12:07 的黃銅懷錶（背面刻有縮寫）', // duplicate after update -> skipped
+      '焚化爐裡的焦黑藍圖殘片'
+    ]
+  });
+
+  assert.equal(res.updated.length, 3);
+  assert.equal(res.added.length, 1);
+  assert.deepEqual(script.clues, [
+    '停在 12:07 的黃銅懷錶（背面刻有縮寫）',
+    '鐘錶公會地下室鑰匙（已取得）',
+    '失蹤者皆曾修繕「聖鐘樓大鐘」（確認為關鍵現場）',
+    '焚化爐裡的焦黑藍圖殘片'
+  ]);
 });

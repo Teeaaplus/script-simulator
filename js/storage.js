@@ -156,6 +156,7 @@ export function loadState() {
           appState.aiConfig.replyLength = 'standard';
         }
         appState.aiConfig.autoUpdateCharacterStatus = appState.aiConfig.autoUpdateCharacterStatus !== false;
+        appState.aiConfig.autoUpdateClues = appState.aiConfig.autoUpdateClues !== false;
       }
     }
     if (!appState.aiConfig.persistApiKey) {
@@ -329,6 +330,9 @@ export function sanitizeImportedScript(raw) {
           active: c.active !== false,
           statusLocked: Boolean(c.statusLocked)
         }))
+      } : {}),
+      ...(Array.isArray(sn.clues) ? {
+        clues: sn.clues.slice(0, 100).map(c => String(c || '').slice(0, 300))
       } : {})
     })) : []
   };

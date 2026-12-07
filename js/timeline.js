@@ -24,7 +24,8 @@ export function createSnapshotRecord(script, label = '') {
     currentScene: script.currentScene,
     messageCount: script.messages.length,
     messages: JSON.parse(JSON.stringify(script.messages)),
-    ...(Array.isArray(script.characters) ? { characters: JSON.parse(JSON.stringify(script.characters)) } : {})
+    ...(Array.isArray(script.characters) ? { characters: JSON.parse(JSON.stringify(script.characters)) } : {}),
+    ...(Array.isArray(script.clues) ? { clues: JSON.parse(JSON.stringify(script.clues)) } : {})
   };
   if (!Array.isArray(script.snapshots)) script.snapshots = [];
   script.snapshots.unshift(snap);
@@ -62,6 +63,7 @@ export function applyRestoreSnapshot(script, snapId) {
   script.messages = JSON.parse(JSON.stringify(snap.messages));
   if (snap.currentScene) script.currentScene = snap.currentScene;
   if (Array.isArray(snap.characters)) script.characters = JSON.parse(JSON.stringify(snap.characters));
+  if (Array.isArray(snap.clues)) script.clues = JSON.parse(JSON.stringify(snap.clues));
   return { ok: true, snapshot: snap };
 }
 

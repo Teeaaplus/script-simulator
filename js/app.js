@@ -335,6 +335,8 @@ function renderPlotTab() {
 
   document.getElementById('stageGenreBadge').textContent = s.genre || '未分類';
   document.getElementById('stageSceneText').textContent = s.currentScene || '未設定場景';
+  const autoClueEl = document.getElementById('toggleAutoClues');
+  if (autoClueEl) autoClueEl.checked = appState.aiConfig.autoUpdateClues !== false;
 
   const clueList = document.getElementById('clueList');
   if (s.clues.length === 0) {
@@ -1168,6 +1170,7 @@ function openAiSettingsModal() {
   document.getElementById('inputReplyLength').value = cfg.replyLength || 'standard';
   document.getElementById('toggleShowThinking').checked = cfg.showThinking !== false;
   document.getElementById('toggleAutoCharStatusInAi').checked = cfg.autoUpdateCharacterStatus !== false;
+  document.getElementById('toggleAutoCluesInAi').checked = cfg.autoUpdateClues !== false;
   document.getElementById('toggleAutoFallback').checked = cfg.autoFallback !== false;
   document.getElementById('promptPreviewBox').classList.add('hidden');
   tempSelectedProvider = cfg.provider || 'mock';
@@ -1545,7 +1548,12 @@ function bindEvents() {
   bindPlotField('inputStorySummary', 'storySummary');
   document.getElementById('btnAutoSummarize').addEventListener('click', handleAutoSummarize);
 
-  // Clues add/edit/delete
+  // Clues add/edit/delete & auto-update toggle
+  document.getElementById('toggleAutoClues')?.addEventListener('change', (e) => {
+    appState.aiConfig.autoUpdateClues = e.target.checked;
+    saveState(true);
+    showToast(e.target.checked ? '已開啟：關鍵線索／變數將隨劇情自動更新' : '已關閉：關鍵線索／變數維持手動管理', 'info');
+  });
   document.getElementById('btnAddClue').addEventListener('click', () => {
     const s = getActiveScript();
     s.clues.push('新線索或狀態備忘');
@@ -1988,10 +1996,12 @@ function bindEvents() {
       replyLength: document.getElementById('inputReplyLength').value || 'standard',
       showThinking: document.getElementById('toggleShowThinking').checked,
       autoFallback: document.getElementById('toggleAutoFallback').checked,
-      autoUpdateCharacterStatus: document.getElementById('toggleAutoCharStatusInAi').checked
+      autoUpdateCharacterStatus: document.getElementById('toggleAutoCharStatusInAi').checked,
+      autoUpdateClues: document.getElementById('toggleAutoCluesInAi').checked
     };
     saveState();
     renderAiStatusPill();
+    renderPlotTab();
     renderCharactersTab();
     renderMessages();
     closeModal('modalAiSettings');
@@ -2226,6 +2236,7 @@ window.addEventListener('DOMContentLoaded', () => {
   setEngineHooks({
     showToast,
     renderMessages,
+    renderPlotTab,
     renderCharactersTab,
     renderInputModeButtons,
     scrollToBottom

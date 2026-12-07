@@ -123,13 +123,16 @@ test('AVATAR_PRESET_CATEGORIES provides 4 categories with 64 unique emojis', () 
   assert.equal(new Set(all).size, 64);
 });
 
-test('createSnapshotRecord and applyRestoreSnapshot preserve and restore character statuses', () => {
+test('createSnapshotRecord and applyRestoreSnapshot preserve and restore character statuses and clues', () => {
   const script = makeSampleScript();
+  script.clues = ['線索甲（尚未取得）'];
   script.characters[1].status = '初始狀態';
   const snap = createSnapshotRecord(script, '狀態備份');
   script.characters[1].status = '後來改變的狀態';
+  script.clues = ['線索甲（已取得）', '新增線索乙'];
 
   const res = applyRestoreSnapshot(script, snap.id);
   assert.equal(res.ok, true);
   assert.equal(script.characters[1].status, '初始狀態');
+  assert.deepEqual(script.clues, ['線索甲（尚未取得）']);
 });

@@ -72,12 +72,29 @@ export function generateMockThinkingAndReply(script, latestMsg, { updateStreamin
         characterUpdates.push({ name: npc.name, status: statusPool[idx] });
       }
 
+      // Mock engine: simulate dynamic clue / plot variable update when enabled
+      let clueUpdates = { add: [], update: [] };
+      if (appState.aiConfig?.autoUpdateClues !== false && Array.isArray(script.clues)) {
+        const pendingClue = script.clues.find(c => typeof c === 'string' && c.includes('尚未取得'));
+        if (pendingClue) {
+          clueUpdates.update.push({
+            from: pendingClue,
+            to: pendingClue.replace('尚未取得', '已有新線索指向其下落')
+          });
+        } else if (script.clues.length < 5) {
+          const candidate = `暗處的第三者似乎也盯上了「${clue.slice(0, 12)}」`;
+          if (!script.clues.includes(candidate)) {
+            clueUpdates.add.push(candidate);
+          }
+        }
+      }
+
       // Smooth typewriter streaming simulation for offline mock mode
       updateStreamingDraft({ model: '模擬引擎', thinking, content: '', statusText: '' });
       let cursor = 0;
       const step = () => {
         if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted) {
-          resolve({ thinking, content: content.slice(0, Math.max(cursor, 20)), suggestions, directorIdeas, newCharacters, characterUpdates, usedModel: '模擬引擎' });
+          resolve({ thinking, content: content.slice(0, Math.max(cursor, 20)), suggestions, directorIdeas, newCharacters, characterUpdates, clueUpdates, usedModel: '模擬引擎' });
           return;
         }
         cursor = Math.min(content.length, cursor + 8);
@@ -85,7 +102,7 @@ export function generateMockThinkingAndReply(script, latestMsg, { updateStreamin
         if (cursor < content.length) {
           setTimeout(step, 26);
         } else {
-          resolve({ thinking, content, suggestions, directorIdeas, newCharacters, characterUpdates, usedModel: '模擬引擎' });
+          resolve({ thinking, content, suggestions, directorIdeas, newCharacters, characterUpdates, clueUpdates, usedModel: '模擬引擎' });
         }
       };
       step();
