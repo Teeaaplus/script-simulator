@@ -43,7 +43,7 @@ export async function callRealClaude(script, { updateStreamingDraft }) {
   if (!apiKey) throw new Error('請先在右上角「AI 設定」中填寫 Anthropic Claude API Key');
 
   const model = (cfg.model || 'claude-sonnet-5-5').trim();
-  const systemPrompt = buildSystemPrompt(script);
+  const systemPrompt = buildSystemPrompt(script, { targetModel: model });
   const winSize = Math.min(60, Math.max(6, Number(cfg.memoryWindow) || 20));
   const allValid = getValidStoryMessages(script);
   const slice = allValid.slice(-winSize);

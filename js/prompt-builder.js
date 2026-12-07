@@ -1,7 +1,8 @@
 // System prompt builder and AI output / streaming preview parser
 import { appState, getActiveScript } from './state.js';
 
-export function buildSystemPrompt(script) {
+export function buildSystemPrompt(script, options = {}) {
+      const { targetModel = '', isFallback = false } = options || {};
       const activeChars = script.characters.filter(c => c.active);
       const inactiveChars = script.characters.filter(c => !c.active);
       const formatActiveChar = (c) => {
@@ -53,7 +54,35 @@ export function buildSystemPrompt(script) {
       formatRules.push('最後「務必」附上以下兩組最新靈感標籤（緊扣本輪剛發生的劇情與人物，不可重複舊選項）：\n   - <suggestions>玩家行動選項一 | 玩家行動選項二 | 玩家行動選項三</suggestions>\n   - <director_ideas>導演幕後轉折靈感一 | 導演節奏或新事件靈感二 | 導演角色互動或伏筆靈感三</director_ideas>');
       const rulesBlock = formatRules.map((rule, i) => `${i + 1}. ${rule}`).join('\n');
 
-      return `你是一位頂尖的互動文字劇本主持人（GM）與小說作家。請嚴格根據以下即時劇本設定與人物狀態推進故事。
+      const messages = Array.isArray(script.messages) ? script.messages : [];
+      const lastAiMsg = [...messages].reverse().find(m => m && m.role === 'ai' && !m.isError);
+      const prevModel = String(lastAiMsg?.usedModel || '').trim();
+      const target = String(targetModel || '').trim();
+      const isHandoff = Boolean(isFallback || (prevModel && target && prevModel !== target));
+
+      let handoffBlock = '';
+      if (isHandoff && messages.length > 0) {
+        const activeSnapshots = activeChars.length > 0
+          ? activeChars.map(c => {
+              const info = [c.status ? `狀態：${c.status}` : '', c.outfit ? `服裝：${c.outfit}` : ''].filter(Boolean).join('；');
+              return `- ${c.name}${info ? `（${info}）` : ''}`;
+            }).join('\n')
+          : '（無）';
+        const lastAiExcerpt = lastAiMsg && lastAiMsg.content
+          ? String(lastAiMsg.content).replace(/\s+/g, ' ').trim().slice(-220)
+          : '';
+        handoffBlock = `
+
+【無縫接續校驗（模型切換同步）】
+本輪由「${prevModel || '先前模型'}」切換至「${target || '目前模型'}」接續撰寫，請務必維持相同敘事視角、文風與角色語氣，嚴禁重新開場或與前文矛盾，直接順暢接續下一段：
+- 當前場景：${script.currentScene || '（未設定）'}
+- 必須緊扣的關鍵線索 / 劇情變數：
+${cluesBlock}
+- 在場人物最新狀態與服裝：
+${activeSnapshots}${lastAiExcerpt ? `\n- 上一段劇情尾聲（請直接由此銜接）：…${lastAiExcerpt}` : ''}`;
+      }
+
+      return `你是一位頂尖的互動文字劇本主持人（GM）與小說作家。請嚴格根據以下即時劇本設定與人物狀態推進故事。敘事必須緊扣【當前場景】、【前情提要】與【關鍵線索 / 劇情變數】，嚴禁遺忘已發生的劇情或與前文矛盾。
 
 【劇本名稱】${script.title}（${script.genre}）
 【當前場景】${script.currentScene}
@@ -70,7 +99,7 @@ ${charBlock}${offstageBlock}
 ${cluesBlock}
 
 【輸出格式要求】
-${rulesBlock}`;
+${rulesBlock}${handoffBlock}`;
     }
 
 export function splitSuggestionItems(raw) {

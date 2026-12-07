@@ -276,3 +276,31 @@ test('parseAiOutput extracts appearance, physique, outfit on new_characters and 
     { name: '林默', status: '收起咖啡杯、起身走近', outfit: '外套肩頭微微沾濕' }
   ]);
 });
+
+test('buildSystemPrompt injects handoff continuity sync on model switch or fallback only', () => {
+  const script = structuredClone(DEFAULT_SCRIPTS[0]);
+  script.messages.push({
+    id: 'm-102',
+    role: 'ai',
+    usedModel: 'gemini-3.5-flash-lite',
+    content: '林默握緊手中的銅鑰匙，看向門外逐漸逼近的黑影。'
+  });
+
+  // Same model, no fallback -> no handoff block
+  const sameModelPrompt = buildSystemPrompt(script, { targetModel: 'gemini-3.5-flash-lite', isFallback: false });
+  assert.doesNotMatch(sameModelPrompt, /無縫接續校驗/);
+
+  // Different model (manual switch) -> handoff block injected with clues, scene, statuses, and excerpt
+  const switchedPrompt = buildSystemPrompt(script, { targetModel: 'claude-sonnet-5-5' });
+  assert.match(switchedPrompt, /無縫接續校驗/);
+  assert.match(switchedPrompt, /由「gemini-3\.5-flash-lite」切換至「claude-sonnet-5-5」/);
+  assert.match(switchedPrompt, /停在 12:07 的黃銅懷錶/);
+  assert.match(switchedPrompt, /林默（狀態：警覺、剛泡好黑咖啡；服裝：深灰毛呢馬甲/);
+  assert.match(switchedPrompt, /林默握緊手中的銅鑰匙/);
+
+  // Auto-fallback even when previous message has no usedModel -> handoff block injected
+  const scriptNoPrevModel = structuredClone(DEFAULT_SCRIPTS[0]);
+  const fallbackPrompt = buildSystemPrompt(scriptNoPrevModel, { targetModel: 'gemini-3.6-flash', isFallback: true });
+  assert.match(fallbackPrompt, /無縫接續校驗/);
+  assert.match(fallbackPrompt, /由「先前模型」切換至「gemini-3\.6-flash」/);
+});

@@ -57,7 +57,6 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
   const apiKey = (cfg.apiKeys?.gemini || (cfg.provider === 'gemini' ? cfg.apiKey : '') || '').trim();
   if (!apiKey) throw new Error('請先在右上角「AI 設定」中填寫 Gemini API Key');
 
-  const systemPrompt = buildSystemPrompt(script);
   const winSize = Math.min(60, Math.max(6, Number(cfg.memoryWindow) || 20));
   const validMsgs = getValidStoryMessages(script);
   const historyContents = validMsgs.slice(-winSize).map(m => ({
@@ -69,6 +68,10 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
   }
 
   const buildGeminiPayload = (model, useThinkingConfig) => {
+    const systemPrompt = buildSystemPrompt(script, {
+      targetModel: model,
+      isFallback: model !== primaryModel
+    });
     const generationConfig = {
       temperature: Number(cfg.temperature) || 0.8
     };
@@ -118,7 +121,10 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
       if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted) {
         throw new Error('已手動停止推演');
       }
-      updateStreamingDraft({ model, statusText: `正在連線 ${model} 進行串流推演...` });
+      const statusMsg = model !== primaryModel
+        ? `主模型暫不可用，已自動切換至 ${model}（已同步關鍵線索與劇情脈絡）...`
+        : `正在連線 ${model} 進行串流推演...`;
+      updateStreamingDraft({ model, statusText: statusMsg });
 
       const reqController = new AbortController();
       let userAborted = false;

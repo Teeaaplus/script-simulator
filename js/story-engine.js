@@ -65,7 +65,10 @@ export async function handleAutoSummarize() {
       });
       summaryText = bullets.join('\n');
     } else {
-      const prompt = `請將以下互動劇本的既有前情提要與對話紀錄，整理成精簡的繁體中文「前情提要」（150～280 字，條列重點：已發生關鍵事件、重要人物動向、未解伏筆）。不要輸出任何 XML 標籤或客套語。\n\n【劇本】${script.title}\n【既有摘要】${script.storySummary || '（無）'}\n【近期紀錄】\n${recentTranscript}`;
+      const cluesSummary = Array.isArray(script.clues) && script.clues.length > 0
+        ? script.clues.map((c, i) => `${i + 1}. ${c}`).join('；')
+        : '（無）';
+      const prompt = `請將以下互動劇本的既有前情提要、關鍵線索與對話紀錄，整理成精簡的繁體中文「前情提要」（150～280 字，條列重點：已發生關鍵事件、重要人物動向、關鍵線索現況、未解伏筆）。不要輸出任何 XML 標籤或客套語。\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【既有摘要】${script.storySummary || '（無）'}\n【近期紀錄】\n${recentTranscript}`;
 
       if (cfg.provider === 'gemini') {
         const apiKey = (cfg.apiKeys?.gemini || cfg.apiKey || '').trim();
