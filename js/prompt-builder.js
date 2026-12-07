@@ -4,8 +4,18 @@ import { appState, getActiveScript } from './state.js';
 export function buildSystemPrompt(script) {
       const activeChars = script.characters.filter(c => c.active);
       const inactiveChars = script.characters.filter(c => !c.active);
+      const formatActiveChar = (c) => {
+        const parts = [`- ${c.name}（${c.role || '角色'}）`];
+        if (c.appearance && c.appearance.trim()) parts.push(`外觀：${c.appearance.trim()}`);
+        if (c.physique && c.physique.trim()) parts.push(`身材：${c.physique.trim()}`);
+        if (c.outfit && c.outfit.trim()) parts.push(`服裝：${c.outfit.trim()}`);
+        if (c.status && c.status.trim()) parts.push(`狀態：${c.status.trim()}`);
+        if (c.traits && c.traits.trim()) parts.push(`性格：${c.traits.trim()}`);
+        if (c.motivation && c.motivation.trim()) parts.push(`動機：${c.motivation.trim()}`);
+        return parts.join(' | ');
+      };
       const charBlock = activeChars.length > 0
-        ? activeChars.map(c => `- ${c.name}（${c.role}）| 狀態：${c.status} | 性格：${c.traits} | 動機：${c.motivation}`).join('\n')
+        ? activeChars.map(formatActiveChar).join('\n')
         : '（目前無指定在場人物）';
 
       const offstageBlock = inactiveChars.length > 0
@@ -32,10 +42,10 @@ export function buildSystemPrompt(script) {
       const formatRules = [
         '請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（分析玩家意圖、各角色此刻的內心動機、如何呼應設定與線索、安排戲劇張力）。',
         `在 </thinking> 之後，直接輸出沉浸式正文劇情（繁體中文），${lengthRule}。`,
-        '若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。'
+        '若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","appearance":"外表特徵","physique":"身材體態","outfit":"當前服裝","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。'
       ];
       if (autoStatus) {
-        formatRules.push(`若本輪劇情推進後，既有角色（特別是在場人物）的「當前狀態或情緒」發生了變化，請在正文後附加 <character_updates>[{"name":"角色名","status":"更新後的簡短狀態與情緒（約15字內）"}]</character_updates>（必須為合法 JSON 陣列；僅列出本輪確實有變化的既有角色，若無變化則省略此標籤${lockedNames.length > 0 ? `；以下角色已鎖定狀態請勿更新：${lockedNames.join('、')}` : ''}）。`);
+        formatRules.push(`若本輪劇情推進後，既有角色（特別是在場人物）的「當前狀態／情緒」或「當前服裝」（如換裝、淋濕、破損、配戴新物件）發生了變化，請在正文後附加 <character_updates>[{"name":"角色名","status":"更新後的簡短狀態與情緒（有變化再填）","outfit":"更新後的服裝（有變化再填）"}]</character_updates>（必須為合法 JSON 陣列；僅列出本輪確實有變化的既有角色與欄位，若無變化則省略此標籤${lockedNames.length > 0 ? `；以下角色已鎖定狀態與服裝請勿更新：${lockedNames.join('、')}` : ''}）。`);
       }
       if (autoClues) {
         formatRules.push('若本輪劇情發現了新的關鍵線索／證物，或既有「關鍵線索 / 劇情變數」的狀態發生實質改變（例如物品已取得、謎團已解開），請在正文後附加 <clue_updates>{"add":["新線索（20字內）"],"update":[{"from":"舊線索文字","to":"更新後的線索文字"}]}</clue_updates>（必須為合法 JSON；僅記錄真正關鍵的進展，若無新增或變化則省略此標籤）。');
@@ -138,6 +148,9 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
                 avatar: (typeof c.avatar === 'string' && c.avatar.trim()) ? c.avatar.trim().slice(0, 12) : '🎭',
                 name: c.name.trim(),
                 role: String(c.role || '新登場角色').trim(),
+                appearance: String(c.appearance || '').trim().slice(0, 400),
+                physique: String(c.physique || '').trim().slice(0, 200),
+                outfit: String(c.outfit || '').trim().slice(0, 300),
                 status: String(c.status || '剛登場').trim(),
                 traits: String(c.traits || '').trim(),
                 motivation: String(c.motivation || '').trim(),
@@ -157,11 +170,18 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
           const parsed = JSON.parse(jsonText);
           if (Array.isArray(parsed)) {
             characterUpdates = parsed
-              .filter(c => c && typeof c.name === 'string' && c.name.trim() && typeof c.status === 'string' && c.status.trim())
-              .map(c => ({
-                name: c.name.trim(),
-                status: c.status.trim().slice(0, 120)
-              }));
+              .filter(c => c && typeof c.name === 'string' && c.name.trim())
+              .map(c => {
+                const entry = { name: c.name.trim() };
+                if (typeof c.status === 'string' && c.status.trim()) {
+                  entry.status = c.status.trim().slice(0, 120);
+                }
+                if (typeof c.outfit === 'string' && c.outfit.trim()) {
+                  entry.outfit = c.outfit.trim().slice(0, 300);
+                }
+                return entry;
+              })
+              .filter(entry => Boolean(entry.status || entry.outfit));
           }
         } catch (e) {
           // Ignore malformed status update JSON without breaking narrative output

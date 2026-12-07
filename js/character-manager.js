@@ -26,7 +26,10 @@ export const AVATAR_PRESET_CATEGORIES = [
 
 export function applyCharacterStatusUpdates(script, updates) {
   if (!script || !Array.isArray(script.characters)) return [];
-  script.characters.forEach(c => { delete c.statusUpdated; });
+  script.characters.forEach(c => {
+    delete c.statusUpdated;
+    delete c.outfitUpdated;
+  });
   if (!Array.isArray(updates) || updates.length === 0) return [];
 
   const byName = new Map();
@@ -39,16 +42,36 @@ export function applyCharacterStatusUpdates(script, updates) {
   const updated = [];
   for (const u of updates) {
     const key = String(u?.name || '').trim().toLowerCase();
-    const nextStatus = String(u?.status || '').trim().slice(0, 120);
     const target = byName.get(key);
-    if (!target || seenIds.has(target.id) || target.statusLocked || !nextStatus || target.status === nextStatus) {
+    if (!target || seenIds.has(target.id) || target.statusLocked) {
+      continue;
+    }
+    const nextStatus = String(u?.status || '').trim().slice(0, 120);
+    const nextOutfit = String(u?.outfit || '').trim().slice(0, 300);
+    const statusChanged = Boolean(nextStatus && target.status !== nextStatus);
+    const outfitChanged = Boolean(nextOutfit && target.outfit !== nextOutfit);
+    if (!statusChanged && !outfitChanged) {
       continue;
     }
     seenIds.add(target.id);
     const prevStatus = target.status || '';
-    target.status = nextStatus;
-    target.statusUpdated = true;
-    updated.push({ id: target.id, name: target.name, prevStatus, status: nextStatus });
+    const prevOutfit = target.outfit || '';
+    if (statusChanged) {
+      target.status = nextStatus;
+      target.statusUpdated = true;
+    }
+    if (outfitChanged) {
+      target.outfit = nextOutfit;
+      target.outfitUpdated = true;
+    }
+    updated.push({
+      id: target.id,
+      name: target.name,
+      prevStatus,
+      status: target.status || '',
+      prevOutfit,
+      outfit: target.outfit || ''
+    });
   }
   return updated;
 }
@@ -71,6 +94,9 @@ export function insertNewCharactersBelowProtagonist(script, newCharacters) {
       avatar: nc.avatar || '🎭',
       name: nc.name.trim(),
       role: nc.role || '新登場角色',
+      appearance: nc.appearance || '',
+      physique: nc.physique || '',
+      outfit: nc.outfit || '',
       status: nc.status || '剛登場',
       traits: nc.traits || '',
       motivation: nc.motivation || '',
@@ -100,6 +126,9 @@ export function upsertCharacter(script, payload) {
     avatar: (payload.avatar || '').trim() || '👤',
     name: (payload.name || '').trim(),
     role: (payload.role || '').trim(),
+    appearance: (payload.appearance || '').trim(),
+    physique: (payload.physique || '').trim(),
+    outfit: (payload.outfit || '').trim(),
     status: (payload.status || '').trim(),
     traits: (payload.traits || '').trim(),
     motivation: (payload.motivation || '').trim(),

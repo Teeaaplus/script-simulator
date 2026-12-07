@@ -69,7 +69,12 @@ export function generateMockThinkingAndReply(script, latestMsg, { updateStreamin
         if (statusPool[idx] === npc.status) {
           idx = (idx + 1) % statusPool.length;
         }
-        characterUpdates.push({ name: npc.name, status: statusPool[idx] });
+        const updateItem = { name: npc.name, status: statusPool[idx] };
+        const msgCount = Array.isArray(script.messages) ? script.messages.length : 0;
+        if (msgCount % 2 === 0 && npc.outfit && !/略顯凌亂|沾染雨氣/.test(npc.outfit)) {
+          updateItem.outfit = `${npc.outfit}（衣角略顯凌亂）`;
+        }
+        characterUpdates.push(updateItem);
       }
 
       // Mock engine: simulate dynamic clue / plot variable update when enabled

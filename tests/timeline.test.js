@@ -127,12 +127,43 @@ test('createSnapshotRecord and applyRestoreSnapshot preserve and restore charact
   const script = makeSampleScript();
   script.clues = ['線索甲（尚未取得）'];
   script.characters[1].status = '初始狀態';
+  script.characters[1].outfit = '深灰風衣';
   const snap = createSnapshotRecord(script, '狀態備份');
   script.characters[1].status = '後來改變的狀態';
+  script.characters[1].outfit = '沾滿泥濘的外套';
   script.clues = ['線索甲（已取得）', '新增線索乙'];
 
   const res = applyRestoreSnapshot(script, snap.id);
   assert.equal(res.ok, true);
   assert.equal(script.characters[1].status, '初始狀態');
+  assert.equal(script.characters[1].outfit, '深灰風衣');
   assert.deepEqual(script.clues, ['線索甲（尚未取得）']);
+});
+
+test('applyCharacterStatusUpdates updates outfit independently or with status and respects statusLocked', () => {
+  const script = {
+    characters: [
+      { id: 'c1', name: '蘇晚晴', status: '神色緊繃', outfit: '濕透風衣', statusLocked: false, outfitUpdated: true },
+      { id: 'c2', name: '老馬修', status: '警戒中', outfit: '油布雨衣', statusLocked: true },
+      { id: 'c3', name: '林默', status: '冷靜', outfit: '深灰馬甲', statusLocked: false }
+    ]
+  };
+
+  const updated = applyCharacterStatusUpdates(script, [
+    { name: '蘇晚晴', outfit: '乾燥羊毛披肩' }, // outfit-only update, status untouched
+    { name: '老馬修', status: '驚慌', outfit: '破損雨衣' }, // locked -> skipped
+    { name: '林默', status: '起身追查', outfit: '披上黑色大衣' } // both updated
+  ]);
+
+  assert.equal(updated.length, 2);
+  assert.equal(script.characters[0].status, '神色緊繃');
+  assert.equal(script.characters[0].statusUpdated, undefined);
+  assert.equal(script.characters[0].outfit, '乾燥羊毛披肩');
+  assert.equal(script.characters[0].outfitUpdated, true);
+  assert.equal(script.characters[1].status, '警戒中');
+  assert.equal(script.characters[1].outfit, '油布雨衣');
+  assert.equal(script.characters[2].status, '起身追查');
+  assert.equal(script.characters[2].statusUpdated, true);
+  assert.equal(script.characters[2].outfit, '披上黑色大衣');
+  assert.equal(script.characters[2].outfitUpdated, true);
 });

@@ -126,7 +126,7 @@ test('buildSystemPrompt respects autoUpdateCharacterStatus toggle and lists lock
     appState.aiConfig.autoUpdateCharacterStatus = true;
     const enabledPrompt = buildSystemPrompt(script);
     assert.match(enabledPrompt, /<character_updates>/);
-    assert.match(enabledPrompt, /以下角色已鎖定狀態請勿更新：蘇晚晴/);
+    assert.match(enabledPrompt, /以下角色已鎖定狀態與服裝請勿更新：蘇晚晴/);
 
     appState.aiConfig.autoUpdateCharacterStatus = false;
     const disabledPrompt = buildSystemPrompt(script);
@@ -213,5 +213,66 @@ test('applyClueUpdates updates exact/index/substring matches and deduplicates ad
     '鐘錶公會地下室鑰匙（已取得）',
     '失蹤者皆曾修繕「聖鐘樓大鐘」（確認為關鍵現場）',
     '焚化爐裡的焦黑藍圖殘片'
+  ]);
+});
+
+test('buildSystemPrompt injects appearance, physique, and outfit and omits empty fields', () => {
+  const script = {
+    title: '測試',
+    genre: '懸疑',
+    currentScene: '碼頭',
+    worldview: '測試世界觀',
+    styleRules: '簡潔',
+    storySummary: '',
+    clues: [],
+    characters: [
+      {
+        id: 'c1',
+        name: '老馬修',
+        role: '守夜人',
+        appearance: '花白絡腮鬍、左眼微翳',
+        physique: '175 cm・佝僂卻結實',
+        outfit: '油布雨衣、提著銅煤油燈',
+        status: '警戒中',
+        traits: '沉默寡言',
+        motivation: '守住碼頭秘密',
+        active: true
+      },
+      {
+        id: 'c2',
+        name: '路人甲',
+        role: '水手',
+        appearance: '',
+        physique: '',
+        outfit: '',
+        status: '旁觀',
+        traits: '',
+        motivation: '',
+        active: true
+      }
+    ]
+  };
+  const prompt = buildSystemPrompt(script);
+  assert.match(prompt, /外觀：花白絡腮鬍、左眼微翳/);
+  assert.match(prompt, /身材：175 cm・佝僂卻結實/);
+  assert.match(prompt, /服裝：油布雨衣、提著銅煤油燈/);
+  assert.match(prompt, /- 路人甲（水手） \| 狀態：旁觀$/m);
+});
+
+test('parseAiOutput extracts appearance, physique, outfit on new_characters and outfit-only character_updates', () => {
+  const sampleScript = structuredClone(DEFAULT_SCRIPTS[0]);
+  const raw = `暴雨傾盆而下。
+<new_characters>[{"name":"夜鶯","avatar":"🦉","role":"情報販子","appearance":"銀色短髮、右耳戴單邊銀環","physique":"168 cm・纖瘦靈敏","outfit":"黑色皮夾克與作戰靴","status":"冷眼旁觀","traits":"語速偏快","motivation":"兜售密鑰","active":true}]</new_characters>
+<character_updates>[{"name":"蘇晚晴","outfit":"換上乾燥的羊毛披肩，風衣掛在門邊"},{"name":"林默","status":"收起咖啡杯、起身走近","outfit":"外套肩頭微微沾濕"}]</character_updates>
+<suggestions>A | B | C</suggestions>
+<director_ideas>D | E | F</director_ideas>`;
+
+  const parsed = parseAiOutput(raw, '', sampleScript);
+  assert.equal(parsed.newCharacters[0].appearance, '銀色短髮、右耳戴單邊銀環');
+  assert.equal(parsed.newCharacters[0].physique, '168 cm・纖瘦靈敏');
+  assert.equal(parsed.newCharacters[0].outfit, '黑色皮夾克與作戰靴');
+  assert.deepEqual(parsed.characterUpdates, [
+    { name: '蘇晚晴', outfit: '換上乾燥的羊毛披肩，風衣掛在門邊' },
+    { name: '林默', status: '收起咖啡杯、起身走近', outfit: '外套肩頭微微沾濕' }
   ]);
 });

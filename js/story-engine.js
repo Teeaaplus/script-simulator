@@ -262,7 +262,10 @@ export async function triggerAiResponse() {
     if (appState.aiConfig.autoUpdateCharacterStatus !== false) {
       updatedChars = applyCharacterStatusUpdates(script, result.characterUpdates);
     } else {
-      script.characters.forEach(c => { delete c.statusUpdated; });
+      script.characters.forEach(c => {
+        delete c.statusUpdated;
+        delete c.outfitUpdated;
+      });
     }
     if (addedChars.length > 0 || updatedChars.length > 0) {
       engineHooks.renderCharactersTab();

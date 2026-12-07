@@ -378,33 +378,83 @@ function renderCharactersTab() {
   if (s.characters.length === 0) {
     list.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">尚無人物，點擊上方「新增人物」開始建立。</div>`;
   } else {
-    list.innerHTML = s.characters.map((c, idx) => `
-      <div class="p-3 rounded-xl border transition ${c.isNew ? 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-300 dark:border-indigo-500/50' : (c.active ? 'bg-slate-50 dark:bg-[#1a1f2e] border-slate-200 dark:border-slate-700/80' : 'bg-slate-50/50 dark:bg-[#141824]/60 border-slate-200/60 dark:border-slate-800/70 opacity-70')}">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <div class="w-9 h-9 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-lg shrink-0">${escapeHtml(c.avatar || '👤')}</div>
-            <div class="min-w-0">
-              <div class="font-semibold text-sm truncate flex items-center gap-1.5">
-                <span class="truncate">${escapeHtml(c.name)}</span>
-                ${idx === 0 ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0">主角</span>' : ''}
-                ${c.isNew ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white shrink-0">✨ 新登場</span>' : ''}
+    list.innerHTML = s.characters.map((c, idx) => {
+      const cardClasses = [
+        'char-card',
+        idx === 0 ? 'is-protag' : '',
+        c.isNew ? 'is-new' : '',
+        !c.active ? 'is-offstage' : ''
+      ].filter(Boolean).join(' ');
+
+      const hasDetails = Boolean(c.appearance || c.physique || c.traits || c.motivation);
+      const statusBadge = c.statusUpdated && !c.statusLocked
+        ? '<span class="char-status-updated-pill" title="此輪劇情推演已更新狀態">● 已更新</span>'
+        : '';
+      const outfitBadge = c.outfitUpdated && !c.statusLocked
+        ? '<span class="char-status-updated-pill" title="此輪劇情推演已更新服裝">● 已更新</span>'
+        : '';
+
+      const liveRows = [];
+      if (c.status || c.statusLocked) {
+        liveRows.push(`
+          <div class="char-meta-row">
+            <div class="char-meta-text min-w-0"><span class="char-meta-label">狀態</span>${c.status ? escapeHtml(c.status) : '<span class="opacity-60">（未設定）</span>'}</div>
+            ${statusBadge}
+          </div>
+        `);
+      }
+      if (c.outfit) {
+        liveRows.push(`
+          <div class="char-meta-row">
+            <div class="char-meta-text min-w-0"><span class="char-meta-label">服裝</span>${escapeHtml(c.outfit)}</div>
+            ${outfitBadge}
+          </div>
+        `);
+      }
+
+      const detailItems = [];
+      if (c.appearance) detailItems.push(`<div class="char-detail-item"><span class="char-detail-label">外表：</span>${escapeHtml(c.appearance)}</div>`);
+      if (c.physique) detailItems.push(`<div class="char-detail-item"><span class="char-detail-label">身材：</span>${escapeHtml(c.physique)}</div>`);
+      if (c.traits) detailItems.push(`<div class="char-detail-item"><span class="char-detail-label">性格：</span>${escapeHtml(c.traits)}</div>`);
+      if (c.motivation) detailItems.push(`<div class="char-detail-item"><span class="char-detail-label">動機：</span>${escapeHtml(c.motivation)}</div>`);
+
+      return `
+        <div class="${cardClasses}">
+          <div class="char-card-head">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="char-avatar-box">${escapeHtml(c.avatar || '👤')}</div>
+              <div class="min-w-0">
+                <div class="font-semibold text-sm flex items-center gap-1.5 flex-wrap">
+                  <span class="truncate">${escapeHtml(c.name)}</span>
+                  ${idx === 0 ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0">主角</span>' : ''}
+                  ${c.isNew ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white shrink-0">✨ 新登場</span>' : ''}
+                  ${c.statusLocked ? '<span class="char-status-locked-pill" title="已鎖定狀態與服裝，不會被 AI 自動覆蓋">🔒 鎖定</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(c.role || '未定身分')}</div>
               </div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(c.role || '未定身分')}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button data-toggle-char="${escapeHtml(c.id)}" class="px-2 py-0.5 rounded-md text-[10px] font-medium border transition ${c.active ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' : 'bg-slate-200/70 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700'}" title="切換在場/離場狀態">
+                ${c.active ? '在場' : '離場'}
+              </button>
+              <button data-edit-char="${escapeHtml(c.id)}" class="p-1 rounded-md text-slate-400 hover:text-indigo-500 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition" title="編輯人物">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
             </div>
           </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button data-toggle-char="${escapeHtml(c.id)}" class="px-2 py-0.5 rounded-md text-[10px] font-medium border transition ${c.active ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' : 'bg-slate-200/70 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700'}" title="切換在場/離場狀態">
-              ${c.active ? '在場' : '離場'}
-            </button>
-            <button data-edit-char="${escapeHtml(c.id)}" class="p-1 rounded-md text-slate-400 hover:text-indigo-500 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition" title="編輯人物">
-              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-            </button>
-          </div>
+          ${liveRows.length > 0 ? `<div class="char-live-stack">${liveRows.join('')}</div>` : ''}
+          ${hasDetails ? `
+            <details class="char-dossier-fold">
+              <summary class="char-dossier-summary">
+                <span>外型、身材與性格詳情</span>
+                <i data-lucide="chevron-right" class="char-dossier-chevron w-3.5 h-3.5"></i>
+              </summary>
+              <div class="char-dossier-body">${detailItems.join('')}</div>
+            </details>
+          ` : ''}
         </div>
-        ${c.status ? `<div class="char-status-row"><div class="min-w-0"><span class="text-slate-400">狀態：</span>${escapeHtml(c.status)}</div>${c.statusLocked ? '<span class="char-status-locked-pill" title="已鎖定狀態，不會被 AI 自動覆蓋">🔒 已鎖定</span>' : (c.statusUpdated ? '<span class="char-status-updated-pill" title="此輪劇情推演已更新狀態">● 已更新</span>' : '')}</div>` : (c.statusLocked ? '<div class="char-status-row"><span class="text-slate-400">狀態：（空白）</span><span class="char-status-locked-pill">🔒 已鎖定</span></div>' : '')}
-        ${c.traits ? `<p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">${escapeHtml(c.traits)}</p>` : ''}
-      </div>
-    `).join('');
+      `;
+    }).join('');
   }
   lucide.createIcons();
 }
@@ -1070,10 +1120,13 @@ function openCharacterModal(charId = null) {
   document.getElementById('editCharId').value = char ? char.id : '';
   document.getElementById('editCharAvatar').value = char ? (char.avatar || '👤') : '🎭';
   document.getElementById('editCharName').value = char ? char.name : '';
-  document.getElementById('editCharRole').value = char ? char.role : '';
-  document.getElementById('editCharStatus').value = char ? char.status : '';
-  document.getElementById('editCharTraits').value = char ? char.traits : '';
-  document.getElementById('editCharMotivation').value = char ? char.motivation : '';
+  document.getElementById('editCharRole').value = char ? (char.role || '') : '';
+  document.getElementById('editCharAppearance').value = char ? (char.appearance || '') : '';
+  document.getElementById('editCharPhysique').value = char ? (char.physique || '') : '';
+  document.getElementById('editCharOutfit').value = char ? (char.outfit || '') : '';
+  document.getElementById('editCharStatus').value = char ? (char.status || '') : '';
+  document.getElementById('editCharTraits').value = char ? (char.traits || '') : '';
+  document.getElementById('editCharMotivation').value = char ? (char.motivation || '') : '';
   document.getElementById('editCharActive').checked = char ? char.active : true;
   const lockedEl = document.getElementById('editCharStatusLocked');
   if (lockedEl) lockedEl.checked = Boolean(char?.statusLocked);
@@ -1640,17 +1693,24 @@ function bindEvents() {
     const s = getActiveScript();
     const id = document.getElementById('editCharId').value;
     const existing = id ? s.characters.find(c => c.id === id) : null;
+    const statusVal = document.getElementById('editCharStatus').value.trim();
+    const outfitVal = document.getElementById('editCharOutfit').value.trim();
     const payload = {
       id: id || uid('c'),
       avatar: document.getElementById('editCharAvatar').value.trim() || '👤',
       name,
       role: document.getElementById('editCharRole').value.trim(),
-      status: document.getElementById('editCharStatus').value.trim(),
+      appearance: document.getElementById('editCharAppearance').value.trim(),
+      physique: document.getElementById('editCharPhysique').value.trim(),
+      outfit: outfitVal,
+      status: statusVal,
       traits: document.getElementById('editCharTraits').value.trim(),
       motivation: document.getElementById('editCharMotivation').value.trim(),
       active: document.getElementById('editCharActive').checked,
       statusLocked: Boolean(document.getElementById('editCharStatusLocked')?.checked),
-      ...(existing?.isNew ? { isNew: true } : {})
+      ...(existing?.isNew ? { isNew: true } : {}),
+      ...(existing?.statusUpdated && existing.status === statusVal ? { statusUpdated: true } : {}),
+      ...(existing?.outfitUpdated && existing.outfit === outfitVal ? { outfitUpdated: true } : {})
     };
     if (id) {
       const idx = s.characters.findIndex(c => c.id === id);

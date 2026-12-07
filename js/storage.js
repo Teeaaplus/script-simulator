@@ -290,6 +290,20 @@ export function sanitizeImportedScript(raw) {
       timestamp: String(m.timestamp || '').slice(0, 20)
     };
   };
+  const safeChar = (c) => ({
+    id: uid('c'),
+    avatar: String(c.avatar || '👤').trim().slice(0, 12) || '👤',
+    name: String(c.name || '未命名角色').trim().slice(0, 60) || '未命名角色',
+    role: String(c.role || '').slice(0, 80),
+    appearance: String(c.appearance || '').slice(0, 400),
+    physique: String(c.physique || '').slice(0, 200),
+    outfit: String(c.outfit || '').slice(0, 300),
+    status: String(c.status || '').slice(0, 120),
+    traits: String(c.traits || '').slice(0, 400),
+    motivation: String(c.motivation || '').slice(0, 800),
+    active: c.active !== false,
+    statusLocked: Boolean(c.statusLocked)
+  });
   return {
     id: uid('script'),
     title,
@@ -299,17 +313,7 @@ export function sanitizeImportedScript(raw) {
     styleRules: String(raw.styleRules || '').slice(0, 10000),
     storySummary: String(raw.storySummary || '').slice(0, 8000),
     clues: Array.isArray(raw.clues) ? raw.clues.slice(0, 100).map(c => String(c || '').slice(0, 300)) : [],
-    characters: raw.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(c => ({
-      id: uid('c'),
-      avatar: String(c.avatar || '👤').trim().slice(0, 12) || '👤',
-      name: String(c.name || '未命名角色').trim().slice(0, 60) || '未命名角色',
-      role: String(c.role || '').slice(0, 80),
-      status: String(c.status || '').slice(0, 120),
-      traits: String(c.traits || '').slice(0, 400),
-      motivation: String(c.motivation || '').slice(0, 800),
-      active: c.active !== false,
-      statusLocked: Boolean(c.statusLocked)
-    })),
+    characters: raw.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(safeChar),
     messages: raw.messages.slice(0, 2000).map(safeMsg).filter(Boolean),
     snapshots: Array.isArray(raw.snapshots) ? raw.snapshots.slice(0, 20).filter(sn => sn && typeof sn === 'object').map(sn => ({
       id: uid('snap'),
@@ -319,17 +323,7 @@ export function sanitizeImportedScript(raw) {
       messageCount: Array.isArray(sn.messages) ? Math.min(2000, sn.messages.length) : 0,
       messages: Array.isArray(sn.messages) ? sn.messages.slice(0, 2000).map(safeMsg).filter(Boolean) : [],
       ...(Array.isArray(sn.characters) ? {
-        characters: sn.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(c => ({
-          id: uid('c'),
-          avatar: String(c.avatar || '👤').trim().slice(0, 12) || '👤',
-          name: String(c.name || '未命名角色').trim().slice(0, 60) || '未命名角色',
-          role: String(c.role || '').slice(0, 80),
-          status: String(c.status || '').slice(0, 120),
-          traits: String(c.traits || '').slice(0, 400),
-          motivation: String(c.motivation || '').slice(0, 800),
-          active: c.active !== false,
-          statusLocked: Boolean(c.statusLocked)
-        }))
+        characters: sn.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(safeChar)
       } : {}),
       ...(Array.isArray(sn.clues) ? {
         clues: sn.clues.slice(0, 100).map(c => String(c || '').slice(0, 300))

@@ -205,8 +205,8 @@
           </div>
           <label class="char-auto-status-bar">
             <div class="min-w-0">
-              <div class="text-xs font-medium">狀態／情緒隨劇情自動變化</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400">推演後自動同步在場人物最新情緒與處境</div>
+              <div class="text-xs font-medium">狀態／服裝隨劇情自動變化</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">推演後自動同步在場人物最新情緒與服裝變化</div>
             </div>
             <input id="toggleAutoCharStatus" type="checkbox" checked class="w-4 h-4 accent-indigo-600 cursor-pointer shrink-0" />
           </label>
@@ -321,58 +321,89 @@
 
   <!-- MODAL: Character Editor -->
   <div id="modalCharacter" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden fade-in">
+    <div class="char-modal-dialog bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full shadow-2xl overflow-hidden fade-in">
       <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <h3 id="charModalTitle" class="font-semibold text-base">編輯人物</h3>
         <button data-close-modal="modalCharacter" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-      <div class="p-5 space-y-3.5 max-h-[75vh] overflow-y-auto">
+      <div class="p-4 sm:p-5 space-y-3 max-h-[78vh] overflow-y-auto">
         <input type="hidden" id="editCharId" />
-        <div class="grid grid-cols-4 gap-2.5">
-          <div class="col-span-1">
-            <label for="editCharAvatar" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">圖示</label>
-            <input id="editCharAvatar" type="text" maxlength="12" value="🕵️" class="w-full text-center bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg py-1.5 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+
+        <!-- Section 1: Identity & Avatar -->
+        <div class="char-form-section">
+          <div class="char-section-title">基本身分與圖示</div>
+          <div class="grid grid-cols-4 gap-2.5">
+            <div class="col-span-1">
+              <label for="editCharAvatar" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">圖示</label>
+              <input id="editCharAvatar" type="text" maxlength="12" value="🕵️" class="w-full text-center bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg py-1.5 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+            </div>
+            <div class="col-span-3">
+              <label for="editCharName" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">姓名 *</label>
+              <input id="editCharName" type="text" placeholder="例如：林默" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+            </div>
           </div>
-          <div class="col-span-3">
-            <label for="editCharName" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">姓名 *</label>
-            <input id="editCharName" type="text" placeholder="例如：林默" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
-          </div>
-        </div>
-        <div class="avatar-picker-wrap">
-          <div class="avatar-picker-head">
-            <div id="avatarCategoryTabs" class="avatar-cat-bar"></div>
-            <button type="button" id="btnRandomAvatar" class="avatar-random-btn" title="隨機挑選一個圖示">🎲 隨機</button>
-          </div>
-          <div id="avatarPresetGrid" class="avatar-preset-grid"></div>
-        </div>
-        <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label for="editCharRole" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">身分 / 定位</label>
-            <input id="editCharRole" type="text" placeholder="私家偵探" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+            <input id="editCharRole" type="text" placeholder="例如：私家偵探、市議會檔案館書記" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          </div>
+          <div class="avatar-picker-wrap">
+            <div class="avatar-picker-head">
+              <div id="avatarCategoryTabs" class="avatar-cat-bar"></div>
+              <button type="button" id="btnRandomAvatar" class="avatar-random-btn" title="隨機挑選一個圖示">🎲 隨機</button>
+            </div>
+            <div id="avatarPresetGrid" class="avatar-preset-grid"></div>
+          </div>
+        </div>
+
+        <!-- Section 2: Appearance, Physique & Outfit -->
+        <div class="char-form-section">
+          <div class="char-section-title">外型、身材與服裝</div>
+          <div class="char-form-grid-2">
+            <div>
+              <label for="editCharAppearance" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">外表特徵</label>
+              <textarea id="editCharAppearance" rows="2" placeholder="髮色髮型、瞳色五官、傷疤或顯眼特徵..." class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60"></textarea>
+            </div>
+            <div>
+              <label for="editCharPhysique" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">身材體態</label>
+              <textarea id="editCharPhysique" rows="2" placeholder="身高體型、氣質體態、姿態細節..." class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60"></textarea>
+            </div>
           </div>
           <div>
-            <label for="editCharStatus" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">當前狀態 / 情緒</label>
-            <input id="editCharStatus" type="text" placeholder="冷靜、微醺" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+            <label for="editCharOutfit" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">當前服裝（可隨劇情自動變化）</label>
+            <input id="editCharOutfit" type="text" placeholder="例如：深灰色長風衣、白襯衫、隨身配飾或破損淋濕狀態..." class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
           </div>
         </div>
-        <div>
-          <label for="editCharTraits" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">性格特徵與說話風格</label>
-          <textarea id="editCharTraits" rows="2" placeholder="敏銳多疑、語氣克制、偶爾帶點黑色幽默" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60"></textarea>
+
+        <!-- Section 3: Status, Traits & Motivation -->
+        <div class="char-form-section">
+          <div class="char-section-title">狀態、性格與背景動機</div>
+          <div>
+            <label for="editCharStatus" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">當前狀態 / 情緒</label>
+            <input id="editCharStatus" type="text" placeholder="冷靜、微醺、神色緊繃" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          </div>
+          <div>
+            <label for="editCharTraits" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">性格特徵與說話風格</label>
+            <textarea id="editCharTraits" rows="2" placeholder="敏銳多疑、語氣克制、偶爾帶點黑色幽默" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60"></textarea>
+          </div>
+          <div>
+            <label for="editCharMotivation" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">背景與隱藏動機</label>
+            <textarea id="editCharMotivation" rows="2" placeholder="角色正在尋找的真相、秘密或與其他角色的關係..." class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60"></textarea>
+          </div>
         </div>
-        <div>
-          <label for="editCharMotivation" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">背景與隱藏動機</label>
-          <textarea id="editCharMotivation" rows="3" placeholder="角色正在尋找的真相、秘密或與其他角色的關係..." class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60"></textarea>
+
+        <!-- Section 4: Controls -->
+        <div class="char-form-section">
+          <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+            <input id="editCharActive" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <span>目前在場（將納入 AI 推演上下文）</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+            <input id="editCharStatusLocked" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <span>鎖定此角色的「狀態 / 情緒」與「當前服裝」（不被 AI 自動覆蓋）</span>
+          </label>
         </div>
-        <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
-          <input id="editCharActive" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-          <span>目前在場（將納入 AI 推演上下文）</span>
-        </label>
-        <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
-          <input id="editCharStatusLocked" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-          <span>鎖定此角色的「當前狀態 / 情緒」（不被 AI 自動覆蓋）</span>
-        </label>
       </div>
       <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <button id="btnDeleteCharInModal" class="hidden px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition">刪除人物</button>
@@ -544,11 +575,11 @@
           <input id="toggleShowThinking" type="checkbox" checked class="w-4 h-4 accent-indigo-600 cursor-pointer" />
         </div>
 
-        <!-- Auto character status toggle -->
+        <!-- Auto character status & outfit toggle -->
         <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/70">
           <div>
-            <div class="text-xs font-medium">角色「當前狀態 / 情緒」隨劇情自動更新</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400">每輪推演後自動反映在場人物的情緒與狀態轉折（亦可於人物面板切換）</div>
+            <div class="text-xs font-medium">角色「狀態 / 情緒」與「服裝」隨劇情自動更新</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">每輪推演後自動反映在場人物的情緒、狀態轉折與服裝變化（亦可於人物面板切換）</div>
           </div>
           <input id="toggleAutoCharStatusInAi" type="checkbox" checked class="w-4 h-4 accent-indigo-600 cursor-pointer" />
         </div>
