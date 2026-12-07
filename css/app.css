@@ -324,7 +324,7 @@ details.plot-fold[open] > summary .fold-chevron {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 0.25rem;
-  max-height: 9.5rem;
+  max-height: 6.5rem;
   overflow-y: auto;
 }
 
@@ -392,6 +392,16 @@ details.plot-fold[open] > summary .fold-chevron {
 
 .char-modal-dialog {
   max-width: 34rem;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  display: flex;
+  flex-direction: column;
+}
+
+.char-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .char-form-section {

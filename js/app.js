@@ -2252,9 +2252,31 @@ function bindEvents() {
     }
   });
 
-  // Generic modal close buttons
+  // Generic modal close buttons, backdrop click, and Escape key
   document.querySelectorAll('[data-close-modal]').forEach(btn => {
     btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+  });
+  const closableModals = ['modalCharacter', 'modalAiSettings', 'modalScriptManager', 'modalUiSettings', 'modalQuickClue'];
+  closableModals.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('click', (e) => {
+        if (e.target === el) closeModal(id);
+      });
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const guidePop = document.getElementById('modelGuidePopover');
+    if (guidePop && !guidePop.classList.contains('hidden')) return;
+    for (let i = closableModals.length - 1; i >= 0; i--) {
+      const id = closableModals[i];
+      const el = document.getElementById(id);
+      if (el && !el.classList.contains('hidden')) {
+        closeModal(id);
+        break;
+      }
+    }
   });
 
   // Confirm dialog buttons
