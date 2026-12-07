@@ -425,3 +425,26 @@ export function defaultModelForProvider(provider) {
   return 'gemini-3.5-flash-lite';
 }
 
+export function estimateTokens(text) {
+  const s = String(text || '');
+  if (!s) return 0;
+  // Approximate CJK (~1.2 tok/char) + ASCII words/chars (~0.28 tok/char)
+  let cjk = 0;
+  let other = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s.charCodeAt(i) > 0x2e80) cjk++;
+    else other++;
+  }
+  return Math.max(1, Math.round(cjk * 1.2 + other * 0.28));
+}
+
+export function formatTokenBadge(usage) {
+  if (!usage) return '';
+  const inp = Number(usage.inputTokens) || 0;
+  const out = Number(usage.outputTokens) || 0;
+  if (!inp && !out) return '';
+  const fmt = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
+  const prefix = usage.estimated ? '~' : '';
+  return `${prefix}↑${fmt(inp)} ↓${fmt(out)} tok`;
+}
+

@@ -147,3 +147,37 @@ export function restoreSnapshot(snapId) {
     }
   );
 }
+
+export function renameSnapshotRecord(script, snapId, newLabel) {
+  const clean = String(newLabel || '').trim().slice(0, 60);
+  if (!clean) return null;
+  const snap = (script.snapshots || []).find(s => s.id === snapId);
+  if (!snap) return null;
+  snap.label = clean;
+  return snap;
+}
+
+export function compareSnapshotWithCurrent(script, snapId) {
+  const snap = (script.snapshots || []).find(s => s.id === snapId);
+  if (!snap) return null;
+  const curMsgs = script.messages || [];
+  const snapMsgs = snap.messages || [];
+  let shared = 0;
+  const minLen = Math.min(curMsgs.length, snapMsgs.length);
+  while (shared < minLen && curMsgs[shared].id === snapMsgs[shared].id && curMsgs[shared].content === snapMsgs[shared].content) {
+    shared++;
+  }
+  const curTail = curMsgs.slice(shared);
+  const snapTail = snapMsgs.slice(shared);
+  const lastCur = curMsgs[curMsgs.length - 1];
+  const lastSnap = snapMsgs[snapMsgs.length - 1];
+  return {
+    snapId: snap.id,
+    label: snap.label,
+    sharedCount: shared,
+    currentAhead: curTail.length,
+    snapshotAhead: snapTail.length,
+    currentLatestPreview: lastCur ? String(lastCur.content || '').slice(0, 72) : '（無紀錄）',
+    snapshotLatestPreview: lastSnap ? String(lastSnap.content || '').slice(0, 72) : '（無紀錄）'
+  };
+}

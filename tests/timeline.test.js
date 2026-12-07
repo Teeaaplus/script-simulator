@@ -4,7 +4,9 @@ import {
   createSnapshotRecord,
   applyRewindToIndex,
   applyUndoLastTurn,
-  applyRestoreSnapshot
+  applyRestoreSnapshot,
+  renameSnapshotRecord,
+  compareSnapshotWithCurrent
 } from '../js/timeline.js';
 import {
   insertNewCharactersBelowProtagonist,
@@ -166,4 +168,20 @@ test('applyCharacterStatusUpdates updates outfit independently or with status an
   assert.equal(script.characters[2].statusUpdated, true);
   assert.equal(script.characters[2].outfit, '披上黑色大衣');
   assert.equal(script.characters[2].outfitUpdated, true);
+});
+
+test('renameSnapshotRecord updates label and compareSnapshotWithCurrent reports divergence point', () => {
+  const script = makeSampleScript();
+  const snap = createSnapshotRecord(script, '原存檔');
+  assert.ok(renameSnapshotRecord(script, snap.id, '關鍵抉擇線：進入地下室'));
+  assert.equal(script.snapshots[0].label, '關鍵抉擇線：進入地下室');
+
+  script.messages = script.messages.slice(0, 3);
+  script.messages.push({ id: 'm-alt', role: 'user', content: '改走暗門離開' });
+
+  const diff = compareSnapshotWithCurrent(script, snap.id);
+  assert.equal(diff.sharedCount, 3);
+  assert.equal(diff.currentAhead, 1);
+  assert.equal(diff.snapshotAhead, 2);
+  assert.match(diff.currentLatestPreview, /改走暗門離開/);
 });

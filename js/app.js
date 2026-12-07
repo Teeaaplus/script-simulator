@@ -13,7 +13,8 @@ import {
   sanitizeHexColor,
   escapeHtml,
   renderFormattedStory,
-  hexToRgba
+  hexToRgba,
+  formatTokenBadge
 } from './state.js';
 import {
   setStorageHooks,
@@ -32,7 +33,9 @@ import {
   rewindToMessage,
   undoLastTurn,
   deleteMessage,
-  restoreSnapshot
+  restoreSnapshot,
+  renameSnapshotRecord,
+  compareSnapshotWithCurrent
 } from './timeline.js';
 import {
   setExportHooks,
@@ -459,6 +462,9 @@ function renderCharactersTab() {
   lucide.createIcons();
 }
 
+let editingSnapshotId = null;
+let comparingSnapshotId = null;
+
 function renderSnapshots() {
   const s = getActiveScript();
   const list = document.getElementById('snapshotList');
@@ -466,22 +472,53 @@ function renderSnapshots() {
     list.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">尚無存檔點。可點擊上方「建立存檔點」，或於任意對話使用「回朔至此」自動建立備份。</div>`;
     return;
   }
-  list.innerHTML = s.snapshots.map(snap => `
-    <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#1a1f2e] border border-slate-200 dark:border-slate-700/80 space-y-2">
-      <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0">
-          <div class="text-xs font-medium text-slate-800 dark:text-slate-100 truncate">${escapeHtml(snap.label)}</div>
-          <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(snap.createdAt)} · ${snap.messageCount} 則紀錄</div>
+  list.innerHTML = s.snapshots.map(snap => {
+    const isRenaming = editingSnapshotId === snap.id;
+    const isComparing = comparingSnapshotId === snap.id;
+    const diff = isComparing ? compareSnapshotWithCurrent(s, snap.id) : null;
+    return `
+      <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#1a1f2e] border ${isComparing ? 'border-indigo-400 dark:border-indigo-500/60' : 'border-slate-200 dark:border-slate-700/80'} space-y-2">
+        <div class="flex items-start justify-between gap-1.5">
+          <div class="min-w-0 flex-1">
+            ${isRenaming ? `
+              <div class="flex items-center gap-1">
+                <input id="renameSnapInput" type="text" maxlength="60" value="${escapeHtml(snap.label)}" class="flex-1 min-w-0 bg-white dark:bg-[#131722] border border-indigo-400 rounded-md px-2 py-0.5 text-xs focus:outline-none" />
+                <button data-save-rename-snap="${escapeHtml(snap.id)}" class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[11px]">存</button>
+                <button data-cancel-rename-snap="true" class="px-1.5 py-0.5 rounded text-slate-400 text-[11px]">取消</button>
+              </div>
+            ` : `
+              <div class="text-xs font-medium text-slate-800 dark:text-slate-100 truncate">${escapeHtml(snap.label)}</div>
+            `}
+            <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(snap.createdAt)} · ${snap.messageCount} 則紀錄</div>
+          </div>
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button data-rename-snap="${escapeHtml(snap.id)}" class="p-1 rounded text-slate-400 hover:text-indigo-500" title="重新命名分支">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+            <button data-compare-snap="${escapeHtml(snap.id)}" class="p-1 rounded ${isComparing ? 'text-indigo-500 bg-indigo-500/10' : 'text-slate-400 hover:text-indigo-500'}" title="與目前進度對比分支差異">
+              <i data-lucide="git-compare" class="w-3.5 h-3.5"></i>
+            </button>
+            <button data-del-snap="${escapeHtml(snap.id)}" class="p-1 rounded text-slate-400 hover:text-rose-500" title="刪除存檔">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
         </div>
-        <button data-del-snap="${escapeHtml(snap.id)}" class="p-1 rounded text-slate-400 hover:text-rose-500" title="刪除存檔">
-          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+        ${diff ? `
+          <div class="p-2 rounded-lg bg-white/80 dark:bg-[#131722] border border-slate-200/80 dark:border-slate-800 text-[11px] space-y-1.5">
+            <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span>共同前段：<strong class="text-slate-700 dark:text-slate-200">#1–#${diff.sharedCount}</strong></span>
+              <span>分支點後：現況 +${diff.currentAhead} / 此支 +${diff.snapshotAhead}</span>
+            </div>
+            <div class="text-slate-600 dark:text-slate-300"><span class="text-indigo-500 font-medium">此分支最新：</span>${escapeHtml(diff.snapshotLatestPreview)}…</div>
+            <div class="text-slate-500 dark:text-slate-400"><span class="text-amber-500 font-medium">目前線最新：</span>${escapeHtml(diff.currentLatestPreview)}…</div>
+          </div>
+        ` : ''}
+        <button data-restore-snap="${escapeHtml(snap.id)}" class="w-full py-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-medium transition flex items-center justify-center gap-1">
+          <i data-lucide="rotate-ccw" class="w-3 h-3"></i> 切換回此分支
         </button>
       </div>
-      <button data-restore-snap="${escapeHtml(snap.id)}" class="w-full py-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-medium transition flex items-center justify-center gap-1">
-        <i data-lucide="rotate-ccw" class="w-3 h-3"></i> 切換回此分支
-      </button>
-    </div>
-  `).join('');
+    `;
+  }).join('');
   lucide.createIcons();
 }
 
@@ -517,7 +554,7 @@ function renderMessages() {
                   <i data-lucide="sparkles" class="w-3 h-3"></i>
                 </span>
                 <span class="font-semibold text-slate-700 dark:text-slate-200 shrink-0">劇本推演</span>
-                <span class="text-[11px] text-slate-400 font-mono truncate">#${index + 1} · ${escapeHtml(m.timestamp || '')}${m.usedModel ? ` · ${escapeHtml(m.usedModel)}` : ''}</span>
+                <span class="text-[11px] text-slate-400 font-mono truncate">#${index + 1} · ${escapeHtml(m.timestamp || '')}${m.usedModel ? ` · ${escapeHtml(m.usedModel)}` : ''}${m.usage ? ` · ${escapeHtml(formatTokenBadge(m.usage))}` : ''}</span>
               </div>
               <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
                 <button data-edit-msg="${escapeHtml(m.id)}" class="px-1.5 sm:px-2 py-1 rounded-md text-[11px] text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex items-center gap-1" title="修改此段輸出">
@@ -1412,6 +1449,8 @@ function bindEvents() {
     abortActiveGeneration();
     appState.activeScriptId = e.target.value;
     runtime.editingMessageId = null;
+    editingSnapshotId = null;
+    comparingSnapshotId = null;
     saveState();
     renderAll();
     showToast(`已切換劇本：${getActiveScript().title}`, 'info');
@@ -1751,6 +1790,38 @@ function bindEvents() {
     showToast('已建立目前進度的存檔點', 'success');
   });
   document.getElementById('snapshotList').addEventListener('click', (e) => {
+    const renameBtn = e.target.closest('[data-rename-snap]');
+    if (renameBtn) {
+      editingSnapshotId = renameBtn.dataset.renameSnap;
+      renderSnapshots();
+      const inp = document.getElementById('renameSnapInput');
+      if (inp) { inp.focus(); inp.select(); }
+      return;
+    }
+    const cancelRename = e.target.closest('[data-cancel-rename-snap]');
+    if (cancelRename) {
+      editingSnapshotId = null;
+      renderSnapshots();
+      return;
+    }
+    const saveRename = e.target.closest('[data-save-rename-snap]');
+    if (saveRename) {
+      const inp = document.getElementById('renameSnapInput');
+      if (inp && renameSnapshotRecord(getActiveScript(), saveRename.dataset.saveRenameSnap, inp.value)) {
+        editingSnapshotId = null;
+        saveState();
+        renderSnapshots();
+        showToast('已更新分支名稱', 'success');
+      }
+      return;
+    }
+    const compareBtn = e.target.closest('[data-compare-snap]');
+    if (compareBtn) {
+      const id = compareBtn.dataset.compareSnap;
+      comparingSnapshotId = comparingSnapshotId === id ? null : id;
+      renderSnapshots();
+      return;
+    }
     const restoreBtn = e.target.closest('[data-restore-snap]');
     if (restoreBtn) {
       restoreSnapshot(restoreBtn.dataset.restoreSnap);
@@ -1760,9 +1831,28 @@ function bindEvents() {
     if (delBtn) {
       const s = getActiveScript();
       s.snapshots = s.snapshots.filter(x => x.id !== delBtn.dataset.delSnap);
+      if (comparingSnapshotId === delBtn.dataset.delSnap) comparingSnapshotId = null;
+      if (editingSnapshotId === delBtn.dataset.delSnap) editingSnapshotId = null;
       saveState();
       renderSnapshots();
       showToast('已刪除該存檔點', 'info');
+    }
+  });
+  document.getElementById('snapshotList').addEventListener('keydown', (e) => {
+    if (e.target && e.target.id === 'renameSnapInput') {
+      if (e.key === 'Enter' && !e.isComposing && editingSnapshotId) {
+        e.preventDefault();
+        if (renameSnapshotRecord(getActiveScript(), editingSnapshotId, e.target.value)) {
+          editingSnapshotId = null;
+          saveState();
+          renderSnapshots();
+          showToast('已更新分支名稱', 'success');
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        editingSnapshotId = null;
+        renderSnapshots();
+      }
     }
   });
 
@@ -2229,6 +2319,8 @@ function bindEvents() {
       abortActiveGeneration();
       appState.activeScriptId = sw.dataset.switchScript;
       runtime.editingMessageId = null;
+      editingSnapshotId = null;
+      comparingSnapshotId = null;
       saveState();
       renderAll();
       closeModal('modalScriptManager');

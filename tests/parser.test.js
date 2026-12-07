@@ -8,6 +8,7 @@ import {
   applyClueUpdates
 } from '../js/prompt-builder.js';
 import { normalizeClaudeMessages } from '../js/providers/claude.js';
+import { normalizeGeminiContents } from '../js/providers/gemini.js';
 import { DEFAULT_SCRIPTS, appState } from '../js/state.js';
 
 test('splitSuggestionItems handles pipes, full-width pipes, newlines, and bullets', () => {
@@ -303,4 +304,19 @@ test('buildSystemPrompt injects handoff continuity sync on model switch or fallb
   const fallbackPrompt = buildSystemPrompt(scriptNoPrevModel, { targetModel: 'gemini-3.6-flash', isFallback: true });
   assert.match(fallbackPrompt, /無縫接續校驗/);
   assert.match(fallbackPrompt, /由「先前模型」切換至「gemini-3\.6-flash」/);
+});
+
+test('normalizeGeminiContents merges consecutive same-role turns and ensures leading user turn', () => {
+  const normalized = normalizeGeminiContents([
+    { role: 'ai', content: '開場敘述' },
+    { role: 'user', content: '我靠近查看' },
+    { role: 'director', content: '讓他突然回頭' },
+    { role: 'ai', content: '他猛然轉身' }
+  ], true);
+  assert.equal(normalized[0].role, 'user');
+  assert.equal(normalized[1].role, 'model');
+  assert.equal(normalized[2].role, 'user');
+  assert.match(normalized[2].parts[0].text, /我靠近查看/);
+  assert.match(normalized[2].parts[0].text, /\[導演指令\] 讓他突然回頭/);
+  assert.equal(normalized[3].role, 'model');
 });

@@ -9,6 +9,7 @@ import {
   runtime,
   normalizeBaseUrlKey,
   defaultModelForBaseUrl,
+  defaultModelForProvider,
   migrateLegacyModelId,
   sanitizeHexColor,
   uid,
@@ -252,7 +253,7 @@ export function saveState(showIndicator = false) {
     const now = Date.now();
     if (now - runtime.lastQuotaWarnAt > 15000) {
       runtime.lastQuotaWarnAt = now;
-      showToast('本機儲存空間不足，請先匯出備份或清理舊回朔節點', 'warn');
+      storageHooks.showToast('本機儲存空間不足，請先匯出備份或清理舊回朔節點', 'warn');
     }
   }
   if (showIndicator) {

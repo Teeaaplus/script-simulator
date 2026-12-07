@@ -17,7 +17,7 @@ export async function discoverLatestGeminiModels(apiKey) {
     });
     if (!res.ok) return [];
     const data = await res.json();
-    const excluded = /(tts|image|live|transcribe|embedding|aqa|vision|nano-banana|audio|robotics|computer-use|1\.0|1\.5|2\.0|2\.5)/i;
+    const excluded = /(tts|image|live|transcribe|embedding|aqa|vision|nano-banana|audio|robotics|computer-use|argon|1\.0|1\.5|2\.0|2\.5)/i;
     const models = (data.models || [])
       .filter(m =>
         m.name &&
@@ -28,15 +28,16 @@ export async function discoverLatestGeminiModels(apiKey) {
       )
       .map(m => m.name.replace(/^models\//, ''));
 
-    // Sort newest generation first (higher major.minor version first, flash-latest / gemini-4 prioritized)
+    // Prioritize Free-Tier friendly Flash / Hydrogen models ahead of paid-only Pro / Carbon / Neon models
     models.sort((a, b) => {
       const score = (id) => {
-        if (id === 'gemini-flash-latest') return 1000;
+        if (id === 'gemini-flash-latest') return 900;
         const m = id.match(/gemini-(\d+)(?:\.(\d+))?/i);
         const major = m ? parseInt(m[1], 10) : 0;
         const minor = m && m[2] ? parseInt(m[2], 10) : 0;
         let s = major * 100 + minor * 10;
-        if (/hydrogen|flash/i.test(id)) s += 5;
+        if (/hydrogen|flash/i.test(id)) s += 200;
+        if (/carbon|neon|pro/i.test(id)) s -= 300;
         if (/lite/i.test(id)) s -= 1;
         return s;
       };
@@ -51,6 +52,29 @@ export async function discoverLatestGeminiModels(apiKey) {
   }
 }
 
+export function normalizeGeminiContents(rawSlice, hasOlderHistory = false) {
+  const merged = [];
+  for (const m of rawSlice || []) {
+    const role = m.role === 'ai' ? 'model' : 'user';
+    const text = (m.role === 'director' ? `[導演指令] ${m.content || ''}` : String(m.content || '')).trim();
+    if (!text) continue;
+    if (merged.length > 0 && merged[merged.length - 1].role === role) {
+      merged[merged.length - 1].parts[0].text += '\n\n' + text;
+    } else {
+      merged.push({ role, parts: [{ text }] });
+    }
+  }
+  if (merged.length === 0) {
+    merged.push({ role: 'user', parts: [{ text: '請根據劇本設定展開第一幕。' }] });
+  } else if (merged[0].role !== 'user') {
+    merged.unshift({
+      role: 'user',
+      parts: [{ text: hasOlderHistory ? '（接續前情提要，以下為最近對話紀錄）' : '請根據劇本設定展開故事。' }]
+    });
+  }
+  return merged;
+}
+
 export async function callRealGemini(script, { updateStreamingDraft }) {
   const cfg = appState.aiConfig;
   const primaryModel = (cfg.model || 'gemini-3.5-flash-lite').trim().replace(/^models\//, '');
@@ -59,13 +83,8 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
 
   const winSize = Math.min(60, Math.max(6, Number(cfg.memoryWindow) || 20));
   const validMsgs = getValidStoryMessages(script);
-  const historyContents = validMsgs.slice(-winSize).map(m => ({
-    role: m.role === 'ai' ? 'model' : 'user',
-    parts: [{ text: m.role === 'director' ? `[導演指令] ${m.content}` : m.content }]
-  }));
-  if (historyContents.length === 0) {
-    historyContents.push({ role: 'user', parts: [{ text: '請根據劇本設定展開第一幕。' }] });
-  }
+  const slice = validMsgs.slice(-winSize);
+  const historyContents = normalizeGeminiContents(slice, validMsgs.length > slice.length);
 
   const buildGeminiPayload = (model, useThinkingConfig) => {
     const systemPrompt = buildSystemPrompt(script, {
@@ -90,14 +109,14 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
   if (cfg.autoFallback !== false) {
     const discovered = await discoverLatestGeminiModels(apiKey);
     const curatedFallbacks = [
+      'gemini-3.8-flash',
       'gemini-3.5-flash-lite',
       'gemini-3.6-flash',
-      'gemini-flash-latest',
-      'gemini-3.8-flash',
       'gemini-4-hydrogen',
-      'gemini-4-neon'
+      'gemini-flash-latest',
+      'gemini-3.1-flash-lite'
     ];
-    for (const m of [...discovered, ...curatedFallbacks]) {
+    for (const m of [...curatedFallbacks, ...discovered]) {
       if (m && !candidateQueue.includes(m)) {
         candidateQueue.push(m);
       }
@@ -177,6 +196,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
       if (res.ok) {
         let thoughtText = '';
         let mainText = '';
+        let usage = null;
         let sawFinish = false;
         let fatalStreamReason = '';
         const processLine = (rawLine) => {
@@ -195,6 +215,18 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
             fatalStreamReason = `${model}(${errMsg})`;
             failureDetails.push(`Stream Error · Model: ${model}\n${JSON.stringify(chunk.error, null, 2)}`);
             return;
+          }
+          if (chunk?.usageMetadata) {
+            const promptTok = chunk.usageMetadata.promptTokenCount || 0;
+            const candTok = chunk.usageMetadata.candidatesTokenCount;
+            const outTok = typeof candTok === 'number' && candTok > 0
+              ? candTok
+              : Math.max(0, (chunk.usageMetadata.totalTokenCount || 0) - promptTok);
+            usage = {
+              inputTokens: promptTok,
+              outputTokens: outTok,
+              estimated: false
+            };
           }
           const cand = chunk?.candidates?.[0];
           const parts = cand?.content?.parts || [];
@@ -270,6 +302,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
         if (mainText.trim()) {
           const parsed = parseAiOutput(mainText, thoughtText.trim(), script);
           parsed.usedModel = model;
+          if (usage) parsed.usage = usage;
           return parsed;
         }
         failureSummary.push(`${model}(空回覆)`);

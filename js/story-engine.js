@@ -8,10 +8,11 @@ import {
   defaultModelForBaseUrl,
   uid,
   nowTimeStr,
-  renderFormattedStory
+  renderFormattedStory,
+  estimateTokens
 } from './state.js';
 import { saveState } from './storage.js';
-import { buildContextualFallbacks, applyClueUpdates } from './prompt-builder.js';
+import { buildSystemPrompt, buildContextualFallbacks, applyClueUpdates } from './prompt-builder.js';
 import { insertNewCharactersBelowProtagonist, applyCharacterStatusUpdates } from './character-manager.js';
 import { createSnapshot } from './timeline.js';
 import { callRealGemini } from './providers/gemini.js';
@@ -68,7 +69,7 @@ export async function handleAutoSummarize() {
       const cluesSummary = Array.isArray(script.clues) && script.clues.length > 0
         ? script.clues.map((c, i) => `${i + 1}. ${c}`).join('；')
         : '（無）';
-      const prompt = `請將以下互動劇本的既有前情提要、關鍵線索與對話紀錄，整理成精簡的繁體中文「前情提要」（150～280 字，條列重點：已發生關鍵事件、重要人物動向、關鍵線索現況、未解伏筆）。不要輸出任何 XML 標籤或客套語。\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【既有摘要】${script.storySummary || '（無）'}\n【近期紀錄】\n${recentTranscript}`;
+      const prompt = `請將以下互動劇本的既有前情提要、關鍵線索與對話紀錄，整理成繁體中文「分層長期記憶」（200～340 字，不要輸出任何 XML 標籤或客套語），固定分為兩段：\n【永久核心事實】（2～3 條：不可逆的真相、關鍵物件、人物秘密與關係定局）\n【近期章節進展】（2～3 條：近期行動脈絡、關鍵線索現況、剛發生的轉折與未解懸念）\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【既有摘要】${script.storySummary || '（無）'}\n【近期紀錄】\n${recentTranscript}`;
 
       if (cfg.provider === 'gemini') {
         const apiKey = (cfg.apiKeys?.gemini || cfg.apiKey || '').trim();
@@ -250,6 +251,11 @@ export async function triggerAiResponse() {
     if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted && appState.activeScriptId !== script.id) {
       return;
     }
+    const computedUsage = result.usage || {
+      inputTokens: estimateTokens(buildSystemPrompt(script) + script.messages.slice(-12).map(m => m.content).join('')),
+      outputTokens: estimateTokens((result.thinking || '') + (result.content || '')),
+      estimated: true
+    };
     script.messages.push({
       id: uid('m'),
       role: 'ai',
@@ -258,6 +264,7 @@ export async function triggerAiResponse() {
       suggestions: result.suggestions,
       directorIdeas: result.directorIdeas,
       usedModel: result.usedModel || '',
+      usage: computedUsage,
       timestamp: nowTimeStr()
     });
     const addedChars = insertNewCharactersBelowProtagonist(script, result.newCharacters);

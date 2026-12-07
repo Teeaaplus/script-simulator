@@ -1,4 +1,6 @@
 // Markdown novel export, JSON backup download helpers, and clipboard copy
+import { getValidStoryMessages } from './state.js';
+
 const exportHooks = {
   showToast: () => {}
 };
