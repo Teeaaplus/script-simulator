@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  reorderCharacters,
+  parseCharacterSyncJson,
+  applyCharacterStateSync
+} from '../js/character-manager.js';
+
+function makeCharsScript() {
+  return {
+    id: 's-char',
+    title: '角色測試',
+    characters: [
+      {
+        id: 'c1',
+        name: '林默',
+        role: '偵探',
+        status: '冷靜思索',
+        motivation: '追查失蹤案',
+        active: true
+      },
+      {
+        id: 'c2',
+        name: '蘇晚晴',
+        role: '書記',
+        status: '神色緊繃',
+        motivation: '尋找兄長',
+        active: true
+      },
+      {
+        id: 'c3',
+        name: '霍克警長',
+        role: '警長',
+        status: '巡邏中',
+        motivation: '限期破案',
+        active: false
+      }
+    ]
+  };
+}
+
+test('reorderCharacters swaps positions, promotes to protagonist index 0, and rejects invalid indices', () => {
+  const script = makeCharsScript();
+
+  assert.equal(reorderCharacters(script, 0, 2), true);
+  assert.deepEqual(script.characters.map(c => c.name), ['蘇晚晴', '霍克警長', '林默']);
+
+  // Promote index 1 to protagonist (index 0)
+  assert.equal(reorderCharacters(script, 1, 0), true);
+  assert.deepEqual(script.characters.map(c => c.name), ['霍克警長', '蘇晚晴', '林默']);
+
+  // Invalid indices leave array untouched
+  assert.equal(reorderCharacters(script, -1, 1), false);
+  assert.equal(reorderCharacters(script, 0, 99), false);
+  assert.equal(reorderCharacters(script, 1, 1), false);
+  assert.equal(reorderCharacters(script, 0.5, 1), false);
+  assert.deepEqual(script.characters.map(c => c.name), ['霍克警長', '蘇晚晴', '林默']);
+});
+
+test('applyCharacterStateSync updates status/active/motivationNote safely, ignores unknown names, and preserves omitted fields', () => {
+  const script = makeCharsScript();
+  const rawAi = `\`\`\`json
+[
+  { "name": " 蘇晚晴 ", "status": "鬆了一口氣", "active": true, "motivationNote": "決定暫時信任林默" },
+  { "name": "霍克警長", "active": true },
+  { "name": "幽靈路人", "status": "不存在", "active": true }
+]
+\`\`\``;
+
+  const updates = parseCharacterSyncJson(rawAi);
+  const changes = applyCharacterStateSync(script, updates);
+
+  assert.equal(changes.length, 2);
+  assert.equal(script.characters.length, 3);
+
+  // 林默 was not mentioned -> completely untouched
+  assert.equal(script.characters[0].status, '冷靜思索');
+  assert.equal(script.characters[0].motivation, '追查失蹤案');
+
+  // 蘇晚晴 updated status and appended motivationNote
+  assert.equal(script.characters[1].status, '鬆了一口氣');
+  assert.equal(script.characters[1].statusUpdated, true);
+  assert.equal(script.characters[1].active, true);
+  assert.match(script.characters[1].motivation, /尋找兄長/);
+  assert.match(script.characters[1].motivation, /決定暫時信任林默/);
+
+  // 霍克警長 updated active only, status preserved
+  assert.equal(script.characters[2].active, true);
+  assert.equal(script.characters[2].status, '巡邏中');
+});

@@ -1,5 +1,5 @@
 // Markdown novel export, JSON backup download helpers, and clipboard copy
-import { getValidStoryMessages } from './state.js';
+import { syncActiveActFromScript, formatActTitle } from './state.js';
 
 const exportHooks = {
   showToast: () => {}
@@ -9,7 +9,19 @@ export function setExportHooks(hooks = {}) {
   Object.assign(exportHooks, hooks);
 }
 
-export function exportScriptAsMarkdown(script, includeThinking = false) {
+export function buildScriptMarkdown(script, includeThinking = false) {
+  let acts;
+  if (Array.isArray(script.acts) && script.acts.length > 0) {
+    syncActiveActFromScript(script);
+    acts = script.acts;
+  } else {
+    acts = [{
+      title: '第一幕',
+      scene: script.currentScene || '',
+      messages: Array.isArray(script.messages) ? script.messages : []
+    }];
+  }
+
   const lines = [
     `# ${script.title}`,
     '',
@@ -37,24 +49,42 @@ export function exportScriptAsMarkdown(script, includeThinking = false) {
     script.clues.forEach((cl, i) => lines.push(`${i + 1}. ${cl}`));
     lines.push('');
   }
-  lines.push('---', '', '## 故事正文', '');
-  getValidStoryMessages(script).forEach((m, idx) => {
-    if (m.role === 'ai') {
-      lines.push(`### 第 ${idx + 1} 幕${m.timestamp ? ` · ${m.timestamp}` : ''}`);
-      if (includeThinking && m.thinking) {
-        lines.push('', `> **AI 思考**：${String(m.thinking).replace(/\n/g, '\n> ')}`);
-      }
-      lines.push('', m.content || '', '');
-    } else if (m.role === 'director') {
-      if (includeThinking) {
-        lines.push(`> 🎬 **導演指令**：${m.content}`, '');
-      }
-    } else {
-      lines.push(`> **玩家行動**：${m.content}`, '');
+  lines.push('---', '');
+
+  acts.forEach((act, actIdx) => {
+    const actTitle = String(act.title || '').trim() || formatActTitle(actIdx + 1);
+    lines.push(`## ${actTitle}`, '');
+    if (act.scene && String(act.scene).trim()) {
+      lines.push(`> 📍 **場景**：${String(act.scene).trim()}`, '');
     }
+    const validMsgs = (Array.isArray(act.messages) ? act.messages : []).filter(m => m && !m.isError);
+    if (validMsgs.length === 0) {
+      lines.push('（本幕尚無劇情紀錄）', '');
+      return;
+    }
+    validMsgs.forEach((m, idx) => {
+      if (m.role === 'ai') {
+        lines.push(`### 第 ${idx + 1} 節${m.timestamp ? ` · ${m.timestamp}` : ''}`);
+        if (includeThinking && m.thinking) {
+          lines.push('', `> **AI 思考**：${String(m.thinking).replace(/\n/g, '\n> ')}`);
+        }
+        lines.push('', m.content || '', '');
+      } else if (m.role === 'director') {
+        if (includeThinking) {
+          lines.push(`> 🎬 **導演指令**：${m.content}`, '');
+        }
+      } else {
+        lines.push(`> **玩家行動**：${m.content}`, '');
+      }
+    });
   });
 
-  const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+  return lines.join('\n');
+}
+
+export function exportScriptAsMarkdown(script, includeThinking = false) {
+  const md = buildScriptMarkdown(script, includeThinking);
+  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

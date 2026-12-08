@@ -151,3 +151,112 @@ export function deleteCharacter(script, charId) {
   script.characters = script.characters.filter(c => c.id !== charId);
   return script.characters.length < before;
 }
+
+export function reorderCharacters(script, fromIndex, toIndex) {
+  if (!script || !Array.isArray(script.characters)) return false;
+  if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex)) return false;
+  const len = script.characters.length;
+  if (fromIndex < 0 || fromIndex >= len || toIndex < 0 || toIndex >= len || fromIndex === toIndex) {
+    return false;
+  }
+  const [moved] = script.characters.splice(fromIndex, 1);
+  script.characters.splice(toIndex, 0, moved);
+  return true;
+}
+
+export function parseCharacterSyncJson(rawText) {
+  let cleaned = String(rawText || '').trim();
+  cleaned = cleaned.replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').trim();
+  cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+  const start = cleaned.indexOf('[');
+  const end = cleaned.lastIndexOf(']');
+  if (start !== -1 && end > start) {
+    cleaned = cleaned.slice(start, end + 1);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch (e) {
+    throw new Error('AI 回傳的人物狀態格式無法解析，請再試一次');
+  }
+  if (!Array.isArray(parsed)) {
+    throw new Error('AI 回傳的人物狀態格式必須為 JSON 陣列');
+  }
+  return parsed;
+}
+
+export function previewCharacterStateSync(script, updates) {
+  if (!script || !Array.isArray(script.characters) || !Array.isArray(updates) || updates.length === 0) {
+    return [];
+  }
+  const byName = new Map();
+  for (const c of script.characters) {
+    const key = String(c?.name || '').trim().toLowerCase();
+    if (key && !byName.has(key)) byName.set(key, c);
+  }
+
+  const seenIds = new Set();
+  const changes = [];
+  for (const u of updates) {
+    if (!u || typeof u !== 'object') continue;
+    const key = String(u.name || '').trim().toLowerCase();
+    const target = byName.get(key);
+    if (!target || seenIds.has(target.id)) continue;
+    seenIds.add(target.id);
+
+    const prevStatus = target.status || '';
+    const rawStatus = typeof u.status === 'string' ? u.status.trim().slice(0, 120) : '';
+    const nextStatus = rawStatus || prevStatus;
+    const statusChanged = Boolean(rawStatus && nextStatus !== prevStatus);
+
+    const prevActive = target.active !== false;
+    const nextActive = typeof u.active === 'boolean' ? u.active : prevActive;
+    const activeChanged = typeof u.active === 'boolean' && nextActive !== prevActive;
+
+    const prevMotivation = target.motivation || '';
+    const note = typeof u.motivationNote === 'string' ? u.motivationNote.trim().slice(0, 300) : '';
+    let nextMotivation = prevMotivation;
+    if (note && !prevMotivation.includes(note)) {
+      nextMotivation = (prevMotivation.trim() ? `${prevMotivation.trim()}（轉折：${note}）` : note).slice(0, 800);
+    }
+    const motivationChanged = nextMotivation !== prevMotivation;
+
+    if (!statusChanged && !activeChanged && !motivationChanged) continue;
+    changes.push({
+      id: target.id,
+      name: target.name,
+      prevStatus,
+      nextStatus,
+      statusChanged,
+      prevActive,
+      nextActive,
+      activeChanged,
+      prevMotivation,
+      nextMotivation,
+      motivationNote: note,
+      motivationChanged
+    });
+  }
+  return changes;
+}
+
+export function applyCharacterStateSync(script, updates) {
+  const changes = previewCharacterStateSync(script, updates);
+  if (changes.length === 0) return [];
+  const byId = new Map(script.characters.map(c => [c.id, c]));
+  for (const ch of changes) {
+    const target = byId.get(ch.id);
+    if (!target) continue;
+    if (ch.statusChanged) {
+      target.status = ch.nextStatus;
+      target.statusUpdated = true;
+    }
+    if (ch.activeChanged) {
+      target.active = ch.nextActive;
+    }
+    if (ch.motivationChanged) {
+      target.motivation = ch.nextMotivation;
+    }
+  }
+  return changes;
+}

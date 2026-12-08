@@ -13,7 +13,13 @@ import {
 } from './state.js';
 import { saveState } from './storage.js';
 import { buildSystemPrompt, buildContextualFallbacks, applyClueUpdates } from './prompt-builder.js';
-import { insertNewCharactersBelowProtagonist, applyCharacterStatusUpdates } from './character-manager.js';
+import {
+  insertNewCharactersBelowProtagonist,
+  applyCharacterStatusUpdates,
+  parseCharacterSyncJson,
+  previewCharacterStateSync,
+  applyCharacterStateSync
+} from './character-manager.js';
 import { createSnapshot } from './timeline.js';
 import { callRealGemini } from './providers/gemini.js';
 import { callRealOpenAI } from './providers/openai.js';
@@ -24,6 +30,7 @@ import { createApiError, classifyApiErrorReason } from './providers/error-utils.
 
 const engineHooks = {
   showToast: () => {},
+  openConfirm: (_t, _m, onOk) => onOk(),
   renderMessages: () => {},
   renderPlotTab: () => {},
   renderCharactersTab: () => {},
@@ -35,12 +42,94 @@ export function setEngineHooks(hooks = {}) {
   Object.assign(engineHooks, hooks);
 }
 
+async function requestSingleTurnPrompt(prompt, errPrefix, temperature = 0.4) {
+  const cfg = appState.aiConfig;
+  if (cfg.provider === 'gemini') {
+    const apiKey = (cfg.apiKeys?.gemini || cfg.apiKey || '').trim();
+    if (!apiKey) throw new Error('請先在「AI 設定」填寫 Gemini API Key');
+    const model = (cfg.model || 'gemini-3.5-flash-lite').trim().replace(/^models\//, '');
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey
+      },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { temperature }
+      })
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw createApiError(`Gemini ${errPrefix}失敗`, res.status, errText, { model });
+    }
+    const data = await res.json();
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    return parts.filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
+  }
+  if (cfg.provider === 'claude') {
+    const apiKey = (cfg.apiKeys?.claude || cfg.apiKey || '').trim();
+    if (!apiKey) throw new Error('請先在「AI 設定」填寫 Claude API Key');
+    const model = (cfg.model || 'claude-sonnet-5-5').trim();
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 1536,
+        messages: [{ role: 'user', content: prompt }],
+        stream: false
+      })
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw createApiError(`Claude ${errPrefix}失敗`, res.status, errText, { model });
+    }
+    const data = await res.json();
+    const blocks = Array.isArray(data?.content) ? data.content : [];
+    return blocks.filter(b => b?.type === 'text' && b.text).map(b => b.text).join('').trim();
+  }
+  const baseUrl = (cfg.provider === 'xai' ? 'https://api.x.ai/v1' : (cfg.baseUrl || 'https://api.openai.com/v1')).trim().replace(/\/+$/, '');
+  if (!baseUrl.startsWith('https://')) throw new Error('基於安全限制，API Base URL 必須以 https:// 開頭');
+  const apiKey = (
+    cfg.provider === 'xai'
+      ? (cfg.apiKeys?.xai || cfg.apiKey)
+      : (cfg.apiKeysByBaseUrl?.[normalizeBaseUrlKey(baseUrl)] || cfg.apiKey)
+  ).trim();
+  if (!apiKey) throw new Error('請先在「AI 設定」填寫對應的 API Key');
+  const model = (cfg.model || (cfg.provider === 'xai' ? 'grok-4.3' : defaultModelForBaseUrl(baseUrl))).trim();
+  const res = await fetch(`${baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: 'user', content: prompt }],
+      temperature,
+      stream: false
+    })
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw createApiError(`API ${errPrefix}失敗`, res.status, errText, { model });
+  }
+  const data = await res.json();
+  return (data?.choices?.[0]?.message?.content || '').trim();
+}
+
 export async function handleAutoSummarize() {
   const script = getActiveScript();
   const validMsgs = getValidStoryMessages(script);
   if (!script || validMsgs.length < 2) {
     engineHooks.showToast('有效對話紀錄至少需要 2 則才能整理摘要', 'warn');
-    return;
+    return false;
   }
   const btn = document.getElementById('btnAutoSummarize');
   const prevHtml = btn ? btn.innerHTML : '';
@@ -70,85 +159,7 @@ export async function handleAutoSummarize() {
         ? script.clues.map((c, i) => `${i + 1}. ${c}`).join('；')
         : '（無）';
       const prompt = `請將以下互動劇本的既有前情提要、關鍵線索與對話紀錄，整理成繁體中文「分層長期記憶」（200～340 字，不要輸出任何 XML 標籤或客套語），固定分為兩段：\n【永久核心事實】（2～3 條：不可逆的真相、關鍵物件、人物秘密與關係定局）\n【近期章節進展】（2～3 條：近期行動脈絡、關鍵線索現況、剛發生的轉折與未解懸念）\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【既有摘要】${script.storySummary || '（無）'}\n【近期紀錄】\n${recentTranscript}`;
-
-      if (cfg.provider === 'gemini') {
-        const apiKey = (cfg.apiKeys?.gemini || cfg.apiKey || '').trim();
-        if (!apiKey) throw new Error('請先在「AI 設定」填寫 Gemini API Key');
-        const model = (cfg.model || 'gemini-3.5-flash-lite').trim().replace(/^models\//, '');
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey
-          },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.4 }
-          })
-        });
-        if (!res.ok) {
-          const errText = await res.text().catch(() => '');
-          throw createApiError('Gemini 摘要失敗', res.status, errText, { model });
-        }
-        const data = await res.json();
-        const parts = data?.candidates?.[0]?.content?.parts || [];
-        summaryText = parts.filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
-      } else if (cfg.provider === 'claude') {
-        const apiKey = (cfg.apiKeys?.claude || cfg.apiKey || '').trim();
-        if (!apiKey) throw new Error('請先在「AI 設定」填寫 Claude API Key');
-        const model = (cfg.model || 'claude-sonnet-5-5').trim();
-        const res = await fetch('https://api.anthropic.com/v1/messages', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-api-key': apiKey,
-            'anthropic-version': '2023-06-01',
-            'anthropic-dangerous-direct-browser-access': 'true'
-          },
-          body: JSON.stringify({
-            model,
-            max_tokens: 1024,
-            messages: [{ role: 'user', content: prompt }],
-            stream: false
-          })
-        });
-        if (!res.ok) {
-          const errText = await res.text().catch(() => '');
-          throw createApiError('Claude 摘要失敗', res.status, errText, { model });
-        }
-        const data = await res.json();
-        const blocks = Array.isArray(data?.content) ? data.content : [];
-        summaryText = blocks.filter(b => b?.type === 'text' && b.text).map(b => b.text).join('').trim();
-      } else {
-        const baseUrl = (cfg.provider === 'xai' ? 'https://api.x.ai/v1' : (cfg.baseUrl || 'https://api.openai.com/v1')).trim().replace(/\/+$/, '');
-        if (!baseUrl.startsWith('https://')) throw new Error('基於安全限制，API Base URL 必須以 https:// 開頭');
-        const apiKey = (
-          cfg.provider === 'xai'
-            ? (cfg.apiKeys?.xai || cfg.apiKey)
-            : (cfg.apiKeysByBaseUrl?.[normalizeBaseUrlKey(baseUrl)] || cfg.apiKey)
-        ).trim();
-        if (!apiKey) throw new Error('請先在「AI 設定」填寫對應的 API Key');
-        const model = (cfg.model || (cfg.provider === 'xai' ? 'grok-4.3' : defaultModelForBaseUrl(baseUrl))).trim();
-        const res = await fetch(`${baseUrl}/chat/completions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey}`
-          },
-          body: JSON.stringify({
-            model,
-            messages: [{ role: 'user', content: prompt }],
-            temperature: 0.4,
-            stream: false
-          })
-        });
-        if (!res.ok) {
-          const errText = await res.text().catch(() => '');
-          throw createApiError('API 摘要失敗', res.status, errText, { model });
-        }
-        const data = await res.json();
-        summaryText = (data?.choices?.[0]?.message?.content || '').trim();
-      }
+      summaryText = await requestSingleTurnPrompt(prompt, '摘要', 0.4);
     }
 
     if (!summaryText) throw new Error('未能取得有效摘要內容');
@@ -156,8 +167,113 @@ export async function handleAutoSummarize() {
     saveState(true);
     engineHooks.renderPlotTab();
     engineHooks.showToast('已更新「前情提要」摘要', 'success');
+    return true;
   } catch (err) {
     engineHooks.showToast(err.message || '摘要失敗', 'error');
+    return false;
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml;
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+  }
+}
+
+export async function handleSyncCharacterStatus() {
+  const script = getActiveScript();
+  if (!script || !Array.isArray(script.characters) || script.characters.length === 0) {
+    engineHooks.showToast('目前尚無人物可整理', 'warn');
+    return;
+  }
+  const validMsgs = getValidStoryMessages(script);
+  if (validMsgs.length === 0) {
+    engineHooks.showToast('目前幕次尚無對話紀錄可供推斷人物狀態', 'warn');
+    return;
+  }
+
+  const btn = document.getElementById('btnSyncCharStatus');
+  const prevHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span>整理中...</span>';
+  }
+
+  try {
+    const cfg = appState.aiConfig;
+    let updates;
+    if (cfg.provider === 'mock') {
+      const recentText = validMsgs.slice(-4).map(m => String(m.content || '')).join('\n');
+      const sceneHint = (script.currentScene || '現場').split(/[・·（(]/)[0].trim().slice(0, 8) || '現場';
+      updates = script.characters.map(c => {
+        const mentioned = recentText.includes(c.name);
+        const isActive = mentioned || c.active !== false;
+        const nextStatus = mentioned
+          ? `剛參與「${sceneHint}」關鍵互動`
+          : (isActive ? `於「${sceneHint}」戒備觀望` : c.status || '暫離現場待命');
+        return {
+          name: c.name,
+          status: nextStatus.slice(0, 15),
+          active: isActive,
+          motivationNote: ''
+        };
+      });
+    } else {
+      const recentTranscript = validMsgs.slice(-25).map((m, i) => {
+        const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
+        const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+        return `${i + 1}. [${roleLabel}] ${clean}`;
+      }).join('\n');
+      const charLines = script.characters.map(c =>
+        `- ${c.name}（${c.role || '未定'}）| 目前狀態：${c.status || '未設定'} | 目前在場：${c.active !== false ? 'true' : 'false'} | 動機：${c.motivation || '無'}`
+      ).join('\n');
+      const prompt = `請根據以下劇本最近對話紀錄，推斷現有全部角色此刻的最新狀態，並「僅輸出純 JSON 陣列」（不要輸出任何解釋文字或 Markdown 標記）：
+[
+  {
+    "name": "現有角色姓名",
+    "status": "最新狀態與情緒（15字內）",
+    "active": true,
+    "motivationNote": "僅在角色立場或目標有重大轉折時填寫，否則留空字串"
+  }
+]
+
+【劇本】${script.title}
+【當前場景】${script.currentScene || '（未設定）'}
+【現有角色清單】
+${charLines}
+
+【近期對話紀錄】
+${recentTranscript}`;
+      const rawReply = await requestSingleTurnPrompt(prompt, '人物狀態整理', 0.3);
+      updates = parseCharacterSyncJson(rawReply);
+    }
+
+    const changes = previewCharacterStateSync(script, updates);
+    if (changes.length === 0) {
+      engineHooks.showToast('所有人物狀態皆與最新劇情一致，無需變更', 'info');
+      return;
+    }
+
+    const previewLines = changes.map(ch => {
+      const parts = [`• ${ch.name}`];
+      if (ch.statusChanged) parts.push(`  狀態：「${ch.prevStatus || '未設定'}」→「${ch.nextStatus}」`);
+      if (ch.activeChanged) parts.push(`  出場：${ch.prevActive ? '在場' : '離場'} → ${ch.nextActive ? '在場' : '離場'}`);
+      if (ch.motivationChanged) parts.push(`  動機補充：${ch.motivationNote}`);
+      return parts.join('\n');
+    }).join('\n');
+
+    engineHooks.openConfirm(
+      `確認套用 ${changes.length} 位人物的最新狀態？`,
+      previewLines,
+      () => {
+        applyCharacterStateSync(script, updates);
+        saveState(true);
+        engineHooks.renderCharactersTab();
+        engineHooks.showToast(`已同步更新 ${changes.length} 位人物狀態`, 'success');
+      }
+    );
+  } catch (err) {
+    engineHooks.showToast(err.message || '整理人物狀態失敗', 'error');
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -226,6 +342,7 @@ export function updateSendButtonState() {
 export async function triggerAiResponse() {
   if (runtime.isGenerating) return;
   const script = getActiveScript();
+  const originActId = script.activeActId;
   runtime.isGenerating = true;
   runtime.activeAbortController = new AbortController();
   runtime.streamingDraft = { thinking: '', content: '', model: '', statusText: 'AI 正在結合劇本設定與人物動機進行思考推演...' };
@@ -248,7 +365,7 @@ export async function triggerAiResponse() {
       result = await generateMockThinkingAndReply(script, lastUserMsg, { updateStreamingDraft });
     }
 
-    if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted && appState.activeScriptId !== script.id) {
+    if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted && (appState.activeScriptId !== script.id || script.activeActId !== originActId)) {
       return;
     }
     const computedUsage = result.usage || {
@@ -309,7 +426,7 @@ export async function triggerAiResponse() {
         debugDetail = err.message;
       }
       engineHooks.showToast(friendlyMsg, 'error');
-      if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted && appState.activeScriptId !== script.id) {
+      if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted && (appState.activeScriptId !== script.id || script.activeActId !== originActId)) {
         return;
       }
       script.messages.push({

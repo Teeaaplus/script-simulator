@@ -15,7 +15,10 @@ import {
   migrateLegacyModelId,
   sanitizeHexColor,
   uid,
-  nowTimeStr
+  nowTimeStr,
+  ensureScriptActs,
+  syncActiveActFromScript,
+  formatActTitle
 } from './state.js';
 
 const storageHooks = {
@@ -48,6 +51,7 @@ export function loadState() {
       if (Array.isArray(parsed.scripts) && parsed.scripts.length > 0) {
         appState.scripts = parsed.scripts;
       }
+      appState.scripts.forEach(s => ensureScriptActs(s));
       if (parsed.activeScriptId && appState.scripts.some(s => s.id === parsed.activeScriptId)) {
         appState.activeScriptId = parsed.activeScriptId;
       } else {
@@ -235,6 +239,9 @@ export function loadState() {
 
 export function saveState(showIndicator = false) {
   try {
+    if (Array.isArray(appState.scripts)) {
+      appState.scripts.forEach(s => syncActiveActFromScript(s));
+    }
     const persistKey = Boolean(appState.aiConfig.persistApiKey);
     const emptyKeys = { gemini: '', openai: '', claude: '', xai: '' };
     const currentKeys = { ...emptyKeys, ...(appState.aiConfig.apiKeys || {}) };
@@ -294,7 +301,7 @@ export function sanitizeImportedScript(raw) {
     throw new Error('JSON 結構不符劇本格式');
   }
   const title = String(raw.title || '').trim().slice(0, 120);
-  if (!title || !Array.isArray(raw.characters) || !Array.isArray(raw.messages)) {
+  if (!title || !Array.isArray(raw.characters) || (!Array.isArray(raw.messages) && !Array.isArray(raw.acts))) {
     throw new Error('JSON 結構不符劇本格式');
   }
   const safeUsage = (u) => {
@@ -340,31 +347,78 @@ export function sanitizeImportedScript(raw) {
     active: c.active !== false,
     statusLocked: Boolean(c.statusLocked)
   });
+  const safeCharacters = raw.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(safeChar);
+  const safeSnap = (sn) => ({
+    id: uid('snap'),
+    label: String(sn.label || '匯入存檔').slice(0, 120),
+    createdAt: String(sn.createdAt || '').slice(0, 20),
+    currentScene: String(sn.currentScene || '').slice(0, 200),
+    messageCount: Array.isArray(sn.messages) ? Math.min(2000, sn.messages.length) : 0,
+    messages: Array.isArray(sn.messages) ? sn.messages.slice(0, 2000).map(safeMsg).filter(Boolean) : [],
+    ...(Array.isArray(sn.characters) ? {
+      characters: sn.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(safeChar)
+    } : {}),
+    ...(Array.isArray(sn.clues) ? {
+      clues: sn.clues.slice(0, 100).map(c => String(c || '').slice(0, 300))
+    } : {})
+  });
+
+  let acts;
+  let activeActId;
+  if (Array.isArray(raw.acts) && raw.acts.length > 0) {
+    const seenActIds = new Set();
+    acts = raw.acts.slice(0, 50).filter(a => a && typeof a === 'object').map((a, idx) => {
+      const rawActId = typeof a.id === 'string' ? a.id.trim() : '';
+      let actId = /^[a-zA-Z0-9_-]{1,64}$/.test(rawActId) && !seenActIds.has(rawActId) ? rawActId : uid('act');
+      seenActIds.add(actId);
+      return {
+        id: actId,
+        title: String(a.title || '').trim().slice(0, 60) || formatActTitle(idx + 1),
+        scene: String(a.scene ?? raw.currentScene ?? '').slice(0, 200),
+        messages: Array.isArray(a.messages) ? a.messages.slice(0, 2000).map(safeMsg).filter(Boolean) : [],
+        snapshots: Array.isArray(a.snapshots) ? a.snapshots.slice(0, 20).filter(sn => sn && typeof sn === 'object').map(safeSnap) : []
+      };
+    });
+    if (acts.length === 0) {
+      acts = [{
+        id: 'act-1',
+        title: '第一幕',
+        scene: String(raw.currentScene || '').slice(0, 200),
+        messages: Array.isArray(raw.messages) ? raw.messages.slice(0, 2000).map(safeMsg).filter(Boolean) : [],
+        snapshots: Array.isArray(raw.snapshots) ? raw.snapshots.slice(0, 20).filter(sn => sn && typeof sn === 'object').map(safeSnap) : []
+      }];
+    }
+    const wantedActId = typeof raw.activeActId === 'string' ? raw.activeActId.trim() : '';
+    activeActId = acts.some(a => a.id === wantedActId) ? wantedActId : acts[0].id;
+  } else {
+    const legacyScene = String(raw.currentScene || '').slice(0, 200);
+    const legacyMsgs = Array.isArray(raw.messages) ? raw.messages.slice(0, 2000).map(safeMsg).filter(Boolean) : [];
+    const legacySnaps = Array.isArray(raw.snapshots) ? raw.snapshots.slice(0, 20).filter(sn => sn && typeof sn === 'object').map(safeSnap) : [];
+    acts = [{
+      id: 'act-1',
+      title: '第一幕',
+      scene: legacyScene,
+      messages: legacyMsgs,
+      snapshots: legacySnaps
+    }];
+    activeActId = 'act-1';
+  }
+  const activeAct = acts.find(a => a.id === activeActId) || acts[0];
+
   return {
     id: uid('script'),
     title,
     genre: String(raw.genre || '自訂題材').slice(0, 60),
-    currentScene: String(raw.currentScene || '').slice(0, 200),
+    currentScene: activeAct.scene,
     worldview: String(raw.worldview || '').slice(0, 20000),
     styleRules: String(raw.styleRules || '').slice(0, 10000),
     storySummary: String(raw.storySummary || '').slice(0, 8000),
     clues: Array.isArray(raw.clues) ? raw.clues.slice(0, 100).map(c => String(c || '').slice(0, 300)) : [],
-    characters: raw.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(safeChar),
-    messages: raw.messages.slice(0, 2000).map(safeMsg).filter(Boolean),
-    snapshots: Array.isArray(raw.snapshots) ? raw.snapshots.slice(0, 20).filter(sn => sn && typeof sn === 'object').map(sn => ({
-      id: uid('snap'),
-      label: String(sn.label || '匯入存檔').slice(0, 120),
-      createdAt: String(sn.createdAt || '').slice(0, 20),
-      currentScene: String(sn.currentScene || '').slice(0, 200),
-      messageCount: Array.isArray(sn.messages) ? Math.min(2000, sn.messages.length) : 0,
-      messages: Array.isArray(sn.messages) ? sn.messages.slice(0, 2000).map(safeMsg).filter(Boolean) : [],
-      ...(Array.isArray(sn.characters) ? {
-        characters: sn.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(safeChar)
-      } : {}),
-      ...(Array.isArray(sn.clues) ? {
-        clues: sn.clues.slice(0, 100).map(c => String(c || '').slice(0, 300))
-      } : {})
-    })) : []
+    characters: safeCharacters,
+    acts,
+    activeActId: activeAct.id,
+    messages: activeAct.messages,
+    snapshots: activeAct.snapshots
   };
 }
 

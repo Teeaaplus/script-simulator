@@ -1,4 +1,5 @@
 // GitHub Secret Gist lightweight cloud backup & sync (pure frontend, zero secrets in payload)
+import { syncActiveActFromScript } from './state.js';
 import { sanitizeImportedScript } from './storage.js';
 
 export const BACKUP_FILENAME = 'script-simulator-backup.json';
@@ -44,6 +45,7 @@ export function buildCloudPayload(state) {
   if (!state || !Array.isArray(state.scripts) || state.scripts.length === 0) {
     throw new Error('目前沒有可上傳的劇本資料');
   }
+  state.scripts.forEach(s => syncActiveActFromScript(s));
   const clonedScripts = stripSensitiveKeys(JSON.parse(JSON.stringify(state.scripts)));
   return {
     schemaVersion: 1,

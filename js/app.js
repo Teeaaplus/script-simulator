@@ -9,6 +9,13 @@ import {
   defaultModelForBaseUrl,
   defaultModelForProvider,
   getActiveScript,
+  getValidStoryMessages,
+  ensureScriptActs,
+  syncActiveActFromScript,
+  switchAct,
+  createNewAct,
+  renameAct,
+  nextDefaultActTitle,
   uid,
   sanitizeHexColor,
   escapeHtml,
@@ -55,9 +62,10 @@ import {
   abortActiveGeneration,
   handleSendMessage,
   regenerateMessage,
-  handleAutoSummarize
+  handleAutoSummarize,
+  handleSyncCharacterStatus
 } from './story-engine.js';
-import { AVATAR_PRESET_CATEGORIES } from './character-manager.js';
+import { AVATAR_PRESET_CATEGORIES, reorderCharacters } from './character-manager.js';
 
 function showToast(message, type = 'info') {
   const container = document.getElementById('toastContainer');
@@ -334,8 +342,34 @@ function renderScriptSelector() {
   ).join('');
 }
 
+function renderActsBar() {
+  const s = getActiveScript();
+  const bar = document.getElementById('actsTabBar');
+  if (!s || !bar) return;
+  ensureScriptActs(s);
+  const acts = s.acts || [];
+  const pillsHtml = acts.map(act => {
+    const isActive = act.id === s.activeActId;
+    const msgCount = (act.messages || []).filter(m => m && !m.isError).length;
+    return `
+      <div class="act-pill-wrap ${isActive ? 'is-active' : ''}">
+        <button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" data-switch-act="${escapeHtml(act.id)}" class="act-pill-btn" title="${escapeHtml(act.title)}${act.scene ? ' · ' + escapeHtml(act.scene) : ''}（${msgCount} 則紀錄，雙擊重新命名）">
+          ${escapeHtml(act.title)}
+        </button>
+        ${isActive ? `
+          <button type="button" data-rename-act="${escapeHtml(act.id)}" class="act-edit-btn" title="重新命名此幕" aria-label="重新命名此幕">
+            <i data-lucide="pencil" class="w-2.5 h-2.5"></i>
+          </button>
+        ` : ''}
+      </div>
+    `;
+  }).join('');
+  bar.innerHTML = `${pillsHtml}<button id="btnOpenNewAct" type="button" class="act-add-btn" title="開啟新一幕（切斷舊上下文，大幅減少 Token）"><i data-lucide="plus" class="w-3 h-3"></i><span>新一幕</span></button>`;
+}
+
 function renderPlotTab() {
   const s = getActiveScript();
+  ensureScriptActs(s);
   document.getElementById('inputScriptTitle').value = s.title;
   document.getElementById('inputGenre').value = s.genre;
   document.getElementById('inputCurrentScene').value = s.currentScene;
@@ -346,6 +380,7 @@ function renderPlotTab() {
 
   document.getElementById('stageGenreBadge').textContent = s.genre || '未分類';
   document.getElementById('stageSceneText').textContent = s.currentScene || '未設定場景';
+  renderActsBar();
   const autoClueEl = document.getElementById('toggleAutoClues');
   if (autoClueEl) autoClueEl.checked = appState.aiConfig.autoUpdateClues !== false;
 
@@ -430,9 +465,12 @@ function renderCharactersTab() {
       if (c.motivation) detailItems.push(`<div class="char-detail-item"><span class="char-detail-label">動機：</span>${escapeHtml(c.motivation)}</div>`);
 
       return `
-        <div class="${cardClasses}">
+        <div class="${cardClasses}" draggable="true" data-char-idx="${idx}">
           <div class="char-card-head">
-            <div class="flex items-center gap-2.5 min-w-0">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <button type="button" class="char-drag-handle" data-char-handle="${idx}" title="拖曳調整順序（第 1 位為主角）" aria-label="拖曳調整順序">
+                <i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i>
+              </button>
               <div class="char-avatar-box">${escapeHtml(c.avatar || '👤')}</div>
               <div class="min-w-0">
                 <div class="font-semibold text-sm flex items-center gap-1.5 flex-wrap">
@@ -444,7 +482,13 @@ function renderCharactersTab() {
                 <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(c.role || '未定身分')}</div>
               </div>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
+            <div class="flex items-center gap-0.5 shrink-0">
+              <button type="button" data-move-char-dir="up" data-move-char-idx="${idx}" ${idx === 0 ? 'disabled' : ''} class="char-move-btn" title="上移" aria-label="上移">
+                <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-move-char-dir="down" data-move-char-idx="${idx}" ${idx === s.characters.length - 1 ? 'disabled' : ''} class="char-move-btn" title="下移" aria-label="下移">
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+              </button>
               <button data-toggle-char="${escapeHtml(c.id)}" class="px-2 py-0.5 rounded-md text-[10px] font-medium border transition ${c.active ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' : 'bg-slate-200/70 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700'}" title="切換在場/離場狀態">
                 ${c.active ? '在場' : '離場'}
               </button>
@@ -1397,6 +1441,10 @@ function renderScriptManagerList() {
   const container = document.getElementById('scriptManagerList');
   container.innerHTML = appState.scripts.map(s => {
     const isActive = s.id === appState.activeScriptId;
+    const actsCount = Array.isArray(s.acts) && s.acts.length > 0 ? s.acts.length : 1;
+    const totalMsgs = Array.isArray(s.acts) && s.acts.length > 0
+      ? s.acts.reduce((sum, a) => sum + (Array.isArray(a.messages) ? a.messages.length : 0), 0)
+      : (s.messages?.length || 0);
     return `
       <div class="p-3 rounded-xl border flex items-center justify-between gap-2 ${isActive ? 'bg-indigo-50/70 dark:bg-indigo-500/15 border-indigo-300 dark:border-indigo-500/40' : 'bg-slate-50 dark:bg-[#1f2638] border-slate-200 dark:border-slate-700/70'}">
         <div class="min-w-0">
@@ -1405,7 +1453,7 @@ function renderScriptManagerList() {
             ${isActive ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white">使用中</span>' : ''}
           </div>
           <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            ${escapeHtml(s.genre || '未分類')} · ${s.characters.length} 人物 · ${s.messages.length} 則紀錄
+            ${escapeHtml(s.genre || '未分類')} · ${s.characters.length} 人物 · ${actsCount > 1 ? `${actsCount} 幕 · ` : ''}${totalMsgs} 則紀錄
           </div>
         </div>
         <div class="flex items-center gap-1 shrink-0">
@@ -1675,6 +1723,7 @@ function bindEvents() {
     document.getElementById('stageGenreBadge').textContent = s.genre || '未分類';
   });
   bindPlotField('inputCurrentScene', 'currentScene', (s) => {
+    syncActiveActFromScript(s);
     document.getElementById('stageSceneText').textContent = s.currentScene || '未設定場景';
   });
   bindPlotField('inputWorldview', 'worldview');
@@ -1711,9 +1760,145 @@ function bindEvents() {
     }
   });
 
-  // Characters actions
+  // Multi-Act Chapter Switching, New Act & Rename Act
+  const openRenameActModal = (actId) => {
+    const s = getActiveScript();
+    ensureScriptActs(s);
+    const act = (s.acts || []).find(a => a.id === actId);
+    if (!act) return;
+    document.getElementById('inputRenameActId').value = act.id;
+    const inp = document.getElementById('inputRenameActTitle');
+    inp.value = act.title;
+    openModal('modalRenameAct');
+    setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  };
+
+  const commitRenameAct = () => {
+    const actId = document.getElementById('inputRenameActId').value;
+    const nextTitle = document.getElementById('inputRenameActTitle').value;
+    const s = getActiveScript();
+    const renamed = renameAct(s, actId, nextTitle);
+    if (!renamed) {
+      showToast('請輸入幕次名稱', 'warn');
+      return;
+    }
+    saveState(true);
+    renderActsBar();
+    lucide.createIcons();
+    closeModal('modalRenameAct');
+    showToast(`已重新命名為「${renamed.title}」`, 'success');
+  };
+
+  document.getElementById('actsTabBar')?.addEventListener('click', (e) => {
+    const newBtn = e.target.closest('#btnOpenNewAct');
+    if (newBtn) {
+      const s = getActiveScript();
+      ensureScriptActs(s);
+      document.getElementById('inputNewActTitle').value = nextDefaultActTitle(s);
+      document.getElementById('inputNewActScene').value = s.currentScene || '';
+      document.getElementById('toggleSummarizeBeforeNewAct').checked = true;
+      openModal('modalNewAct');
+      setTimeout(() => {
+        const inp = document.getElementById('inputNewActTitle');
+        inp.focus();
+        inp.select();
+      }, 30);
+      return;
+    }
+    const renameBtn = e.target.closest('[data-rename-act]');
+    if (renameBtn) {
+      openRenameActModal(renameBtn.dataset.renameAct);
+      return;
+    }
+    const swBtn = e.target.closest('[data-switch-act]');
+    if (swBtn) {
+      const s = getActiveScript();
+      ensureScriptActs(s);
+      const targetId = swBtn.dataset.switchAct;
+      if (targetId === s.activeActId) return;
+      abortActiveGeneration();
+      const switched = switchAct(s, targetId);
+      if (switched) {
+        runtime.editingMessageId = null;
+        editingSnapshotId = null;
+        comparingSnapshotId = null;
+        saveState();
+        renderAll();
+        scrollToBottom();
+        showToast(`已切換至「${switched.title}」`, 'info');
+      }
+    }
+  });
+
+  document.getElementById('actsTabBar')?.addEventListener('dblclick', (e) => {
+    const swBtn = e.target.closest('[data-switch-act]');
+    if (swBtn) openRenameActModal(swBtn.dataset.switchAct);
+  });
+
+  document.getElementById('btnSaveRenameAct')?.addEventListener('click', commitRenameAct);
+  document.getElementById('inputRenameActTitle')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      commitRenameAct();
+    }
+  });
+
+  const commitCreateNewAct = async () => {
+    const btn = document.getElementById('btnConfirmNewAct');
+    const title = document.getElementById('inputNewActTitle').value;
+    const scene = document.getElementById('inputNewActScene').value;
+    const shouldSummarize = Boolean(document.getElementById('toggleSummarizeBeforeNewAct')?.checked);
+    const s = getActiveScript();
+    ensureScriptActs(s);
+    abortActiveGeneration();
+
+    const prevText = btn.textContent;
+    if (shouldSummarize && getValidStoryMessages(s).length >= 2) {
+      btn.disabled = true;
+      btn.textContent = '濃縮記憶並建立中...';
+      const ok = await handleAutoSummarize();
+      btn.disabled = false;
+      btn.textContent = prevText;
+      if (!ok) return;
+    }
+
+    const created = createNewAct(s, { title, scene });
+    if (!created) return;
+    runtime.editingMessageId = null;
+    editingSnapshotId = null;
+    comparingSnapshotId = null;
+    saveState(true);
+    renderAll();
+    closeModal('modalNewAct');
+    showToast(`已開啟「${created.title}」並建立獨立新上下文`, 'success');
+  };
+
+  document.getElementById('btnConfirmNewAct')?.addEventListener('click', commitCreateNewAct);
+  ['inputNewActTitle', 'inputNewActScene'].forEach(id => {
+    document.getElementById(id)?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        commitCreateNewAct();
+      }
+    });
+  });
+
+  // Characters actions (Sync Status, Add, Move, Drag & Drop + Mobile Touch Drag)
+  document.getElementById('btnSyncCharStatus')?.addEventListener('click', handleSyncCharacterStatus);
   document.getElementById('btnAddCharacter').addEventListener('click', () => openCharacterModal(null));
-  document.getElementById('characterList').addEventListener('click', (e) => {
+  const charListEl = document.getElementById('characterList');
+  charListEl.addEventListener('click', (e) => {
+    const moveBtn = e.target.closest('[data-move-char-dir]');
+    if (moveBtn && !moveBtn.disabled) {
+      const idx = Number(moveBtn.dataset.moveCharIdx);
+      const dir = moveBtn.dataset.moveCharDir;
+      const toIdx = dir === 'up' ? idx - 1 : idx + 1;
+      if (reorderCharacters(getActiveScript(), idx, toIdx)) {
+        saveState(true);
+        renderCharactersTab();
+      }
+      return;
+    }
     const toggleBtn = e.target.closest('[data-toggle-char]');
     if (toggleBtn) {
       const c = getActiveScript().characters.find(x => x.id === toggleBtn.dataset.toggleChar);
@@ -1726,6 +1911,127 @@ function bindEvents() {
     }
     const editBtn = e.target.closest('[data-edit-char]');
     if (editBtn) openCharacterModal(editBtn.dataset.editChar);
+  });
+
+  // Desktop HTML5 Drag & Drop Reorder
+  let dragFromCharIdx = null;
+  const clearCharDragIndicators = () => {
+    charListEl.querySelectorAll('.char-card').forEach(el => {
+      el.classList.remove('is-dragging', 'drag-over-top', 'drag-over-bottom');
+    });
+  };
+
+  charListEl.addEventListener('dragstart', (e) => {
+    if (e.target.closest('button, input, textarea, select, details')) {
+      if (!e.target.closest('.char-drag-handle')) {
+        e.preventDefault();
+        return;
+      }
+    }
+    const card = e.target.closest('.char-card[data-char-idx]');
+    if (!card) return;
+    dragFromCharIdx = Number(card.dataset.charIdx);
+    card.classList.add('is-dragging');
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(dragFromCharIdx));
+    }
+  });
+
+  charListEl.addEventListener('dragover', (e) => {
+    if (dragFromCharIdx === null) return;
+    const card = e.target.closest('.char-card[data-char-idx]');
+    if (!card) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    const rect = card.getBoundingClientRect();
+    const isTop = e.clientY < rect.top + rect.height / 2;
+    charListEl.querySelectorAll('.char-card').forEach(el => el.classList.remove('drag-over-top', 'drag-over-bottom'));
+    if (Number(card.dataset.charIdx) !== dragFromCharIdx) {
+      card.classList.add(isTop ? 'drag-over-top' : 'drag-over-bottom');
+    }
+  });
+
+  charListEl.addEventListener('dragleave', (e) => {
+    const card = e.target.closest('.char-card[data-char-idx]');
+    if (card && !card.contains(e.relatedTarget)) {
+      card.classList.remove('drag-over-top', 'drag-over-bottom');
+    }
+  });
+
+  charListEl.addEventListener('drop', (e) => {
+    if (dragFromCharIdx === null) return;
+    e.preventDefault();
+    const card = e.target.closest('.char-card[data-char-idx]');
+    const fromIdx = dragFromCharIdx;
+    dragFromCharIdx = null;
+    if (!card) {
+      clearCharDragIndicators();
+      return;
+    }
+    const targetIdx = Number(card.dataset.charIdx);
+    const rect = card.getBoundingClientRect();
+    const isTop = e.clientY < rect.top + rect.height / 2;
+    let toIdx = isTop ? targetIdx : targetIdx + 1;
+    if (fromIdx < toIdx) toIdx -= 1;
+    clearCharDragIndicators();
+    if (reorderCharacters(getActiveScript(), fromIdx, toIdx)) {
+      saveState(true);
+      renderCharactersTab();
+    }
+  });
+
+  charListEl.addEventListener('dragend', () => {
+    dragFromCharIdx = null;
+    clearCharDragIndicators();
+  });
+
+  // Mobile Touch Drag Reorder (on .char-drag-handle)
+  let touchDragState = null;
+  charListEl.addEventListener('touchstart', (e) => {
+    const handle = e.target.closest('.char-drag-handle');
+    if (!handle || e.touches.length !== 1) return;
+    const card = handle.closest('.char-card[data-char-idx]');
+    if (!card) return;
+    const fromIdx = Number(card.dataset.charIdx);
+    touchDragState = { fromIdx, targetIdx: fromIdx, isTop: true };
+    card.classList.add('is-dragging');
+  }, { passive: true });
+
+  charListEl.addEventListener('touchmove', (e) => {
+    if (!touchDragState || e.touches.length !== 1) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    const hit = document.elementFromPoint(t.clientX, t.clientY)?.closest('.char-card[data-char-idx]');
+    charListEl.querySelectorAll('.char-card').forEach(el => el.classList.remove('drag-over-top', 'drag-over-bottom'));
+    if (hit && charListEl.contains(hit)) {
+      const idx = Number(hit.dataset.charIdx);
+      const rect = hit.getBoundingClientRect();
+      const isTop = t.clientY < rect.top + rect.height / 2;
+      touchDragState.targetIdx = idx;
+      touchDragState.isTop = isTop;
+      if (idx !== touchDragState.fromIdx) {
+        hit.classList.add(isTop ? 'drag-over-top' : 'drag-over-bottom');
+      }
+    }
+  }, { passive: false });
+
+  const finishTouchDrag = () => {
+    if (!touchDragState) return;
+    const { fromIdx, targetIdx, isTop } = touchDragState;
+    touchDragState = null;
+    clearCharDragIndicators();
+    let toIdx = isTop ? targetIdx : targetIdx + 1;
+    if (fromIdx < toIdx) toIdx -= 1;
+    if (reorderCharacters(getActiveScript(), fromIdx, toIdx)) {
+      saveState(true);
+      renderCharactersTab();
+    }
+  };
+  charListEl.addEventListener('touchend', finishTouchDrag);
+  charListEl.addEventListener('touchcancel', () => {
+    touchDragState = null;
+    clearCharDragIndicators();
   });
 
   document.getElementById('toggleAutoCharStatus')?.addEventListener('change', (e) => {
@@ -2222,7 +2528,7 @@ function bindEvents() {
   });
   document.getElementById('btnNewBlankScript').addEventListener('click', () => {
     abortActiveGeneration();
-    const newScript = {
+    const newScript = ensureScriptActs({
       id: uid('script'),
       title: `未命名劇本 ${appState.scripts.length + 1}`,
       genre: '自訂題材',
@@ -2245,7 +2551,7 @@ function bindEvents() {
       ],
       messages: [],
       snapshots: []
-    };
+    });
     appState.scripts.unshift(newScript);
     appState.activeScriptId = newScript.id;
     saveState();
@@ -2257,7 +2563,9 @@ function bindEvents() {
 
   document.getElementById('btnDuplicateScript').addEventListener('click', () => {
     abortActiveGeneration();
-    const copy = JSON.parse(JSON.stringify(getActiveScript()));
+    const active = getActiveScript();
+    syncActiveActFromScript(active);
+    const copy = ensureScriptActs(JSON.parse(JSON.stringify(active)));
     copy.id = uid('script');
     copy.title = `${copy.title} (副本)`;
     appState.scripts.unshift(copy);
@@ -2270,6 +2578,7 @@ function bindEvents() {
 
   document.getElementById('btnExportScript').addEventListener('click', () => {
     const s = getActiveScript();
+    syncActiveActFromScript(s);
     const blob = new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -2287,6 +2596,7 @@ function bindEvents() {
   });
 
   document.getElementById('btnBackupAllScripts').addEventListener('click', () => {
+    appState.scripts.forEach(s => syncActiveActFromScript(s));
     const payload = {
       type: 'script-simulator-backup',
       version: 1,
@@ -2485,7 +2795,7 @@ function bindEvents() {
   document.querySelectorAll('[data-close-modal]').forEach(btn => {
     btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
   });
-  const closableModals = ['modalCharacter', 'modalAiSettings', 'modalScriptManager', 'modalUiSettings', 'modalQuickClue'];
+  const closableModals = ['modalCharacter', 'modalAiSettings', 'modalScriptManager', 'modalUiSettings', 'modalQuickClue', 'modalNewAct', 'modalRenameAct'];
   closableModals.forEach(id => {
     const el = document.getElementById(id);
     if (el) {
@@ -2551,6 +2861,7 @@ window.addEventListener('DOMContentLoaded', () => {
   });
   setEngineHooks({
     showToast,
+    openConfirm,
     renderMessages,
     renderPlotTab,
     renderCharactersTab,

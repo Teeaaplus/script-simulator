@@ -455,3 +455,136 @@ export function formatTokenBadge(usage) {
   return `${prefix}↑${fmt(inp)} ↓${fmt(out)} tok`;
 }
 
+// =========================================================
+// 3. MULTI-ACT CHAPTERS & INDEPENDENT CONTEXT
+// =========================================================
+const CN_DIGITS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+
+export function formatActTitle(index1Based) {
+  const n = Math.max(1, Math.floor(Number(index1Based) || 1));
+  if (n <= 9) return `第${CN_DIGITS[n]}幕`;
+  if (n === 10) return '第十幕';
+  if (n < 20) return `第十${CN_DIGITS[n - 10]}幕`;
+  if (n < 100) {
+    const tens = Math.floor(n / 10);
+    const ones = n % 10;
+    return `第${CN_DIGITS[tens]}十${ones ? CN_DIGITS[ones] : ''}幕`;
+  }
+  return `第${n}幕`;
+}
+
+export function nextDefaultActTitle(script) {
+  ensureScriptActs(script);
+  const used = new Set((script.acts || []).map(a => String(a.title || '').trim()));
+  let n = (script.acts?.length || 0) + 1;
+  while (used.has(formatActTitle(n))) {
+    n++;
+  }
+  return formatActTitle(n);
+}
+
+export function ensureScriptActs(script) {
+  if (!script || typeof script !== 'object') return script;
+  if (!Array.isArray(script.acts) || script.acts.length === 0) {
+    const firstAct = {
+      id: 'act-1',
+      title: '第一幕',
+      scene: String(script.currentScene || ''),
+      messages: Array.isArray(script.messages) ? script.messages : [],
+      snapshots: Array.isArray(script.snapshots) ? script.snapshots : []
+    };
+    script.acts = [firstAct];
+    script.activeActId = 'act-1';
+  } else {
+    const seenIds = new Set();
+    script.acts = script.acts
+      .filter(a => a && typeof a === 'object')
+      .map((a, idx) => {
+        let id = typeof a.id === 'string' && a.id.trim() ? a.id.trim() : `act-${idx + 1}`;
+        while (seenIds.has(id)) id = uid('act');
+        seenIds.add(id);
+        return {
+          id,
+          title: String(a.title || '').trim().slice(0, 60) || formatActTitle(idx + 1),
+          scene: String(a.scene || '').slice(0, 200),
+          messages: Array.isArray(a.messages) ? a.messages : [],
+          snapshots: Array.isArray(a.snapshots) ? a.snapshots : []
+        };
+      });
+    if (script.acts.length === 0) {
+      return ensureScriptActs({ ...script, acts: undefined });
+    }
+  }
+  const active = script.acts.find(a => a.id === script.activeActId) || script.acts[0];
+  script.activeActId = active.id;
+  script.currentScene = active.scene;
+  script.messages = active.messages;
+  script.snapshots = active.snapshots;
+  return script;
+}
+
+export function syncActiveActFromScript(script) {
+  if (!script || typeof script !== 'object') return null;
+  if (!Array.isArray(script.acts) || script.acts.length === 0) {
+    ensureScriptActs(script);
+    return script.acts[0];
+  }
+  const active = script.acts.find(a => a.id === script.activeActId) || script.acts[0];
+  script.activeActId = active.id;
+  active.scene = String(script.currentScene || '').slice(0, 200);
+  active.messages = Array.isArray(script.messages) ? script.messages : [];
+  active.snapshots = Array.isArray(script.snapshots) ? script.snapshots : [];
+  script.messages = active.messages;
+  script.snapshots = active.snapshots;
+  return active;
+}
+
+export function getActiveAct(script) {
+  return syncActiveActFromScript(script);
+}
+
+export function switchAct(script, actId) {
+  if (!script || typeof script !== 'object') return null;
+  syncActiveActFromScript(script);
+  const target = (script.acts || []).find(a => a.id === actId);
+  if (!target) return null;
+  script.activeActId = target.id;
+  script.currentScene = target.scene || '';
+  script.messages = Array.isArray(target.messages) ? target.messages : (target.messages = []);
+  script.snapshots = Array.isArray(target.snapshots) ? target.snapshots : (target.snapshots = []);
+  return target;
+}
+
+export function createNewAct(script, { title = '', scene = '' } = {}) {
+  if (!script || typeof script !== 'object') return null;
+  syncActiveActFromScript(script);
+  const nextTitle = String(title || '').trim().slice(0, 60) || nextDefaultActTitle(script);
+  const nextScene = String(scene ?? script.currentScene ?? '').trim().slice(0, 200);
+  const newAct = {
+    id: uid('act'),
+    title: nextTitle,
+    scene: nextScene,
+    messages: [],
+    snapshots: []
+  };
+  script.acts.push(newAct);
+  script.activeActId = newAct.id;
+  script.currentScene = newAct.scene;
+  script.messages = newAct.messages;
+  script.snapshots = newAct.snapshots;
+  return newAct;
+}
+
+export function renameAct(script, actId, newTitle) {
+  if (!script || typeof script !== 'object') return null;
+  ensureScriptActs(script);
+  const clean = String(newTitle || '').trim().slice(0, 60);
+  if (!clean) return null;
+  const act = (script.acts || []).find(a => a.id === actId);
+  if (!act) return null;
+  act.title = clean;
+  return act;
+}
+
+appState.scripts.forEach(s => ensureScriptActs(s));
+
