@@ -354,11 +354,12 @@ function renderActsBar() {
     return `
       <div class="act-pill-wrap ${isActive ? 'is-active' : ''}">
         <button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" data-switch-act="${escapeHtml(act.id)}" class="act-pill-btn" title="${escapeHtml(act.title)}${act.scene ? ' · ' + escapeHtml(act.scene) : ''}（${msgCount} 則紀錄，雙擊重新命名）">
-          ${escapeHtml(act.title)}
+          ${isActive ? '<i data-lucide="map-pin" class="act-pin-icon w-3.5 h-3.5 text-amber-500 shrink-0"></i>' : ''}
+          <span>${escapeHtml(act.title)}</span>
         </button>
         ${isActive ? `
           <button type="button" data-rename-act="${escapeHtml(act.id)}" class="act-edit-btn" title="重新命名此幕" aria-label="重新命名此幕">
-            <i data-lucide="pencil" class="w-2.5 h-2.5"></i>
+            <i data-lucide="pencil" class="w-3 h-3"></i>
           </button>
         ` : ''}
       </div>
@@ -379,7 +380,6 @@ function renderPlotTab() {
   if (sumEl) sumEl.value = s.storySummary || '';
 
   document.getElementById('stageGenreBadge').textContent = s.genre || '未分類';
-  document.getElementById('stageSceneText').textContent = s.currentScene || '未設定場景';
   renderActsBar();
   const autoClueEl = document.getElementById('toggleAutoClues');
   if (autoClueEl) autoClueEl.checked = appState.aiConfig.autoUpdateClues !== false;
@@ -1724,7 +1724,8 @@ function bindEvents() {
   });
   bindPlotField('inputCurrentScene', 'currentScene', (s) => {
     syncActiveActFromScript(s);
-    document.getElementById('stageSceneText').textContent = s.currentScene || '未設定場景';
+    renderActsBar();
+    lucide.createIcons();
   });
   bindPlotField('inputWorldview', 'worldview');
   bindPlotField('inputStyleRules', 'styleRules');

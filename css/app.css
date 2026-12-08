@@ -613,8 +613,8 @@ details.plot-fold[open] > summary .fold-chevron {
   display: inline-flex;
   align-items: center;
   border-radius: 0.5rem;
-  border: 1px solid var(--ui-border);
-  background-color: var(--ui-input);
+  border: 1px solid transparent;
+  background-color: transparent;
   color: var(--ui-text-muted);
   transition: background-color 0.15s, color 0.15s, border-color 0.15s;
   flex-shrink: 0;
@@ -622,22 +622,26 @@ details.plot-fold[open] > summary .fold-chevron {
 
 .act-pill-wrap:hover {
   color: var(--ui-text);
-  border-color: var(--ui-accent-border);
+  background-color: var(--ui-input);
+  border-color: var(--ui-border);
 }
 
 .act-pill-wrap.is-active {
-  background-color: var(--ui-accent);
-  border-color: var(--ui-accent);
-  color: #ffffff;
+  background-color: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.38);
+  color: var(--ui-text);
 }
 
 .act-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   padding: 0.1875rem 0.5rem;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.35;
   white-space: nowrap;
-  max-width: 9.5rem;
+  max-width: 10.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
   background: transparent;
@@ -646,7 +650,16 @@ details.plot-fold[open] > summary .fold-chevron {
 }
 
 .act-pill-wrap.is-active .act-pill-btn {
-  padding-right: 0.25rem;
+  font-weight: 600;
+  padding-right: 0.2rem;
+}
+
+.act-pin-icon,
+.act-pill-btn svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: #f59e0b;
+  flex-shrink: 0;
 }
 
 .act-edit-btn {
@@ -654,14 +667,24 @@ details.plot-fold[open] > summary .fold-chevron {
   align-items: center;
   justify-content: center;
   padding: 0.1875rem 0.375rem 0.1875rem 0.125rem;
-  color: rgba(255, 255, 255, 0.85);
+  color: #d97706;
+  opacity: 0.72;
   cursor: pointer;
   background: transparent;
-  transition: color 0.15s, transform 0.12s;
+  transition: opacity 0.15s, transform 0.12s;
+}
+
+html.dark .act-edit-btn {
+  color: #fbbf24;
+}
+
+.act-edit-btn svg {
+  width: 0.7rem;
+  height: 0.7rem;
 }
 
 .act-edit-btn:hover {
-  color: #ffffff;
+  opacity: 1;
   transform: scale(1.08);
 }
 
@@ -671,20 +694,30 @@ details.plot-fold[open] > summary .fold-chevron {
   gap: 0.2rem;
   padding: 0.1875rem 0.5rem;
   border-radius: 0.5rem;
-  border: 1px dashed var(--ui-accent-border);
-  background-color: var(--ui-accent-soft);
-  color: var(--ui-accent);
+  border: 1px dashed rgba(245, 158, 11, 0.45);
+  background-color: rgba(245, 158, 11, 0.08);
+  color: #d97706;
   font-size: 11px;
   font-weight: 500;
   line-height: 1.35;
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
-  transition: filter 0.15s, background-color 0.15s;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+html.dark .act-add-btn {
+  color: #fbbf24;
+}
+
+.act-add-btn svg {
+  width: 0.75rem;
+  height: 0.75rem;
 }
 
 .act-add-btn:hover {
-  filter: brightness(1.08);
+  background-color: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.65);
 }
 
 /* Character Drag-and-Drop Reordering (Desktop + Touch) */
