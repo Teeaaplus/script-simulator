@@ -275,9 +275,21 @@ export function sanitizeImportedScript(raw) {
   if (!title || !Array.isArray(raw.characters) || !Array.isArray(raw.messages)) {
     throw new Error('JSON 結構不符劇本格式');
   }
+  const safeUsage = (u) => {
+    if (!u || typeof u !== 'object') return undefined;
+    const inputTokens = Math.max(0, Math.min(10000000, Math.round(Number(u.inputTokens) || 0)));
+    const outputTokens = Math.max(0, Math.min(10000000, Math.round(Number(u.outputTokens) || 0)));
+    if (!inputTokens && !outputTokens) return undefined;
+    return {
+      inputTokens,
+      outputTokens,
+      estimated: Boolean(u.estimated)
+    };
+  };
   const safeMsg = (m) => {
     if (!m || typeof m !== 'object') return null;
     const role = m.role === 'ai' || m.role === 'director' ? m.role : 'user';
+    const usage = safeUsage(m.usage);
     return {
       id: uid('m'),
       role,
@@ -286,6 +298,7 @@ export function sanitizeImportedScript(raw) {
       suggestions: Array.isArray(m.suggestions) ? m.suggestions.slice(0, 3).map(s => String(s || '').slice(0, 200)) : [],
       directorIdeas: Array.isArray(m.directorIdeas) ? m.directorIdeas.slice(0, 3).map(s => String(s || '').slice(0, 200)) : [],
       usedModel: m.usedModel ? String(m.usedModel).slice(0, 80) : '',
+      ...(usage ? { usage } : {}),
       isError: Boolean(m.isError),
       errorDetail: m.errorDetail ? String(m.errorDetail).slice(0, 10000) : '',
       timestamp: String(m.timestamp || '').slice(0, 20)

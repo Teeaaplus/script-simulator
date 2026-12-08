@@ -27,9 +27,18 @@ test('sanitizeImportedScript rejects invalid input and sanitizes valid script sa
       { name: '' }
     ],
     messages: [
-      { role: 'ai', content: '第一幕開始' },
-      { role: 'unknown_role', content: '將被正規化為 user' },
-      { role: 'user', content: '' }
+      { role: 'ai', content: '第一幕開始', usedModel: 'gemini-3.5-flash-lite', usage: { inputTokens: 1200, outputTokens: 340, estimated: false } },
+      { role: 'unknown_role', content: '將被正規化為 user', usage: { inputTokens: 0, outputTokens: 0 } },
+      { role: 'user', content: '', usage: 'invalid' }
+    ],
+    snapshots: [
+      {
+        label: '備份節點',
+        createdAt: '12:00',
+        messages: [
+          { role: 'ai', content: '存檔內容', usage: { inputTokens: 500, outputTokens: 120, estimated: true } }
+        ]
+      }
     ]
   });
 
@@ -41,6 +50,10 @@ test('sanitizeImportedScript rejects invalid input and sanitizes valid script sa
   assert.equal(cleaned.characters[0].name, '主角');
   assert.equal(cleaned.messages.length, 3);
   assert.equal(cleaned.messages[1].role, 'user');
+  assert.deepEqual(cleaned.messages[0].usage, { inputTokens: 1200, outputTokens: 340, estimated: false });
+  assert.equal(cleaned.messages[1].usage, undefined);
+  assert.equal(cleaned.messages[2].usage, undefined);
+  assert.deepEqual(cleaned.snapshots[0].messages[0].usage, { inputTokens: 500, outputTokens: 120, estimated: true });
 });
 
 test('saveState & loadState isolate API keys in sessionStorage by default and never leak to localStorage', () => {

@@ -63,7 +63,7 @@ export function classifyApiErrorReason(status, rawTextOrSummary = '') {
 
   if (
     status === 401 ||
-    /invalid[_ ]?api[_ ]?key|api[_ ]?key not valid|unauthorized|authentication[_ ]?error|incorrect api key/i.test(text)
+    /invalid[_ ]?api[_ ]?key|api[_ ]?key not valid|api[_ ]?key.*expired|API_KEY_INVALID|API_KEY_EXPIRED|API_KEY_SERVICE_BLOCKED|API_KEY_HTTP_REFERRER_BLOCKED|API_KEY_IP_ADDRESS_BLOCKED|unauthorized|authentication[_ ]?error|incorrect api key/i.test(text)
   ) {
     return { label: '金鑰無效', message: 'API Key 無效或已過期，請檢查「AI 設定」中的金鑰' };
   }

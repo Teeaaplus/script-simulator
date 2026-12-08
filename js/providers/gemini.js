@@ -6,14 +6,22 @@ import { createApiError, parseApiErrorBody, classifyApiErrorReason } from './err
 let cachedDiscoveredGeminiModels = null;
 let cachedModelsKeyHash = '';
 
-export async function discoverLatestGeminiModels(apiKey) {
+export async function discoverLatestGeminiModels(apiKey, externalSignal = null) {
+  if (externalSignal?.aborted) return [];
   const keySig = apiKey.slice(0, 10) + ':' + apiKey.length;
   if (cachedDiscoveredGeminiModels && cachedModelsKeyHash === keySig) {
     return cachedDiscoveredGeminiModels;
   }
+  const ctrl = new AbortController();
+  const timeoutId = setTimeout(() => ctrl.abort(), 5000);
+  const onAbort = () => ctrl.abort();
+  if (externalSignal) {
+    externalSignal.addEventListener('abort', onAbort, { once: true });
+  }
   try {
     const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
-      headers: { 'x-goog-api-key': apiKey }
+      headers: { 'x-goog-api-key': apiKey },
+      signal: ctrl.signal
     });
     if (!res.ok) return [];
     const data = await res.json();
@@ -49,6 +57,11 @@ export async function discoverLatestGeminiModels(apiKey) {
     return models;
   } catch (e) {
     return [];
+  } finally {
+    clearTimeout(timeoutId);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onAbort);
+    }
   }
 }
 
@@ -94,43 +107,42 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
     const generationConfig = {
       temperature: Number(cfg.temperature) || 0.8
     };
-    if (useThinkingConfig && cfg.thinkingLevel && cfg.thinkingLevel !== 'auto' && /^gemini-(?:[3-9]|flash-latest)/i.test(model)) {
+    const sentThinking = Boolean(
+      useThinkingConfig &&
+      cfg.thinkingLevel &&
+      cfg.thinkingLevel !== 'auto' &&
+      /^gemini-(?:[3-9]|flash-latest)/i.test(model)
+    );
+    if (sentThinking) {
       generationConfig.thinkingConfig = { thinkingLevel: cfg.thinkingLevel };
     }
-    return JSON.stringify({
-      system_instruction: { parts: [{ text: systemPrompt }] },
-      contents: historyContents,
-      generationConfig
-    });
+    return {
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: systemPrompt }] },
+        contents: historyContents,
+        generationConfig
+      }),
+      sentThinking
+    };
   };
 
-  // Build ordered candidate queue: primary -> live-discovered latest -> curated latest fallbacks
-  const candidateQueue = [primaryModel];
-  if (cfg.autoFallback !== false) {
-    const discovered = await discoverLatestGeminiModels(apiKey);
-    const curatedFallbacks = [
-      'gemini-3.5-flash-lite',
-      'gemini-3.1-flash-lite',
-      'gemini-3.8-flash',
-      'gemini-3.6-flash',
-      'gemini-4-hydrogen',
-      'gemini-flash-latest',
-      'gemini-3.1-flash-lite'
-    ];
-    for (const m of [...curatedFallbacks, ...discovered]) {
-      if (m && !candidateQueue.includes(m)) {
-        candidateQueue.push(m);
-      }
-    }
-  }
-
-  // Limit total distinct models tried to keep total wait reasonable
-  const modelsToTry = candidateQueue.slice(0, 6);
+  // Start with primary model only; run lazy discovery & build fallback queue only if primary fails
+  const curatedFallbacks = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-4-hydrogen',
+    'gemini-flash-latest'
+  ];
+  const modelsToTry = [primaryModel];
+  let fallbacksLoaded = false;
   const failureSummary = [];
   const failureDetails = [];
   const failureReasons = [];
 
-  for (const model of modelsToTry) {
+  for (let modelIdx = 0; modelIdx < modelsToTry.length; modelIdx++) {
+    const model = modelsToTry[modelIdx];
     if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted) {
       throw new Error('已手動停止推演');
     }
@@ -167,6 +179,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
       };
       resetChunkTimeout();
 
+      const { body: payloadBody, sentThinking } = buildGeminiPayload(model, useThinkingConfig);
       let res;
       try {
         res = await fetch(url, {
@@ -175,7 +188,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
             'Content-Type': 'application/json',
             'x-goog-api-key': apiKey
           },
-          body: buildGeminiPayload(model, useThinkingConfig),
+          body: payloadBody,
           signal: reqController.signal
         });
       } catch (netErr) {
@@ -328,11 +341,27 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
         throw createApiError('Gemini API 錯誤', res.status, errText, { model });
       }
 
-      // Retry once without thinkingConfig if a model rejects thinkingConfig with 400
-      if (res.status === 400 && useThinkingConfig) {
-        useThinkingConfig = false;
-        attempt--;
-        continue;
+      // Inspect 400 body: stop immediately on invalid key/location/context errors; only retry if thinkingConfig caused it
+      if (res.status === 400) {
+        const errText = await res.text().catch(() => '');
+        if (/api[_ ]?key|API_KEY_|BILLING_DISABLED|location is not supported|not available in your country/i.test(errText)) {
+          throw createApiError('Gemini API 錯誤', 400, errText, { model });
+        }
+        if (/token|context[_ ]?length|too large|exceeds the maximum/i.test(errText)) {
+          throw createApiError('Gemini API 錯誤', 400, errText, { model });
+        }
+        if (sentThinking && useThinkingConfig && /thinking|unknown name|invalid json payload|unsupported/i.test(errText)) {
+          useThinkingConfig = false;
+          attempt--;
+          continue;
+        }
+        const parsed = parseApiErrorBody(errText, res.status);
+        if (parsed.rawDetail) {
+          failureDetails.push(`HTTP ${res.status} · Model: ${model}\n${parsed.rawDetail}`);
+        }
+        failureSummary.push(parsed.summary && parsed.summary !== '無詳細錯誤訊息' ? `${model}(400：${parsed.summary})` : `${model}(400)`);
+        failureReasons.push(classifyApiErrorReason(400, `${parsed.summary} ${errText}`));
+        break;
       }
 
       if (res.status === 404) {
@@ -361,6 +390,24 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
       failureSummary.push(parsed.summary && parsed.summary !== '無詳細錯誤訊息' ? `${model}(${res.status}：${parsed.summary})` : `${model}(${res.status})`);
       failureReasons.push(classifyApiErrorReason(res.status, `${parsed.summary} ${errText}`));
       break;
+    }
+
+    if (modelIdx === 0 && cfg.autoFallback !== false && !fallbacksLoaded) {
+      fallbacksLoaded = true;
+      if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted) {
+        throw new Error('已手動停止推演');
+      }
+      const discovered = await discoverLatestGeminiModels(apiKey, runtime.activeAbortController?.signal);
+      if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted) {
+        throw new Error('已手動停止推演');
+      }
+      const novelDiscovered = discovered.filter(m => m && m !== primaryModel && !curatedFallbacks.includes(m)).slice(0, 2);
+      const topDiscovered = discovered.filter(m => m && m !== primaryModel && !novelDiscovered.includes(m)).slice(0, 1);
+      for (const m of [...novelDiscovered, ...topDiscovered, ...curatedFallbacks]) {
+        if (m && !modelsToTry.includes(m) && modelsToTry.length < 6) {
+          modelsToTry.push(m);
+        }
+      }
     }
   }
 

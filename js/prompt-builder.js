@@ -51,7 +51,7 @@ export function buildSystemPrompt(script, options = {}) {
       if (autoClues) {
         formatRules.push('若本輪劇情發現了新的關鍵線索／證物，或既有「關鍵線索 / 劇情變數」的狀態發生實質改變（例如物品已取得、謎團已解開），請在正文後附加 <clue_updates>{"add":["新線索（20字內）"],"update":[{"from":"舊線索文字","to":"更新後的線索文字"}]}</clue_updates>（必須為合法 JSON；僅記錄真正關鍵的進展，若無新增或變化則省略此標籤）。');
       }
-      formatRules.push('最後「務必」附上以下兩組最新靈感標籤（緊扣本輪剛發生的劇情與人物，不可重複舊選項）：\n   - <suggestions>玩家行動選項一 | 玩家行動選項二 | 玩家行動選項三</suggestions>\n   - <director_ideas>導演幕後轉折靈感一 | 導演節奏或新事件靈感二 | 導演角色互動或伏筆靈感三</director_ideas>');
+      formatRules.push('最後「務必」附上以下兩組最新靈感標籤（緊扣本輪剛發生的劇情與人物，不可重複舊選項；每項只輸出 12～25 字具體內容，嚴格用 | 分隔三項，嚴禁輸出「選項一：」「靈感一：」等前綴）：\n   - <suggestions>具體行動A | 具體行動B | 具體行動C</suggestions>\n   - <director_ideas>具體轉折A | 具體新事件B | 具體伏筆C</director_ideas>');
       const rulesBlock = formatRules.map((rule, i) => `${i + 1}. ${rule}`).join('\n');
 
       const messages = Array.isArray(script.messages) ? script.messages : [];
@@ -103,9 +103,38 @@ ${rulesBlock}${handoffBlock}`;
     }
 
 export function splitSuggestionItems(raw) {
-      return String(raw || '')
-        .split(/[|｜\n]+/)
-        .map(s => s.replace(/^[\s\-*•✦🎬\d.、)]+/, '').trim())
+      const text = String(raw || '').trim();
+      if (!text) return [];
+
+      let parts = text.split(/[|｜\n]+/).map(s => s.trim()).filter(Boolean);
+
+      if (parts.length <= 1) {
+        const single = parts[0] || text;
+        const fallbackSplitters = [
+          /(?:^|[。！？!?;；\s]+)(?=(?:玩家|導演|幕後|行動|選項|靈感)[^：:\n。！？]{0,16}[：:])/,
+          /(?=(?:^|(?<!\d))\s*(?:[1-3][.、)）]|[①②③]))/,
+          /[；;]+/
+        ];
+        for (const splitter of fallbackSplitters) {
+          const candidate = single.split(splitter).map(s => s.trim()).filter(Boolean);
+          if (candidate.length > 1) {
+            parts = candidate;
+            break;
+          }
+        }
+      }
+
+      return parts
+        .map(s =>
+          s
+            .replace(/^[\s\-*•✦🎬①②③]+/, '')
+            .replace(/^\d+[.、)）]\s*/, '')
+            .replace(/^(?:玩家|導演|幕後|行動|選項|靈感)[^：:\n。！？]{0,16}[：:]\s*/, '')
+            .replace(/^[\s\-*•✦🎬①②③]+/, '')
+            .replace(/^\d+[.、)）]\s*/, '')
+            .replace(/[。；;，,、\s]+$/, '')
+            .trim()
+        )
         .filter(Boolean)
         .slice(0, 3);
     }

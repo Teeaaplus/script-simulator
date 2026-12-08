@@ -16,6 +16,30 @@ test('splitSuggestionItems handles pipes, full-width pipes, newlines, and bullet
   assert.deepEqual(res, ['檢查懷錶', '追問線索', '觀察窗外']);
 });
 
+test('splitSuggestionItems falls back to label-prefix, inline numbering, and semicolon splitting without pipes', () => {
+  const copiedPrefixes =
+    '導演節奏或新事件靈感一：停電十秒讓閣樓陷入漆黑。導演角色互動或伏筆靈感二：蘇晚晴下意識護住手腕燙傷。導演幕後轉折靈感三：門外傳來霍克警長的急促敲門聲。';
+  assert.deepEqual(splitSuggestionItems(copiedPrefixes), [
+    '停電十秒讓閣樓陷入漆黑',
+    '蘇晚晴下意識護住手腕燙傷',
+    '門外傳來霍克警長的急促敲門聲'
+  ]);
+
+  const inlineNumbered = '1. 試探蘇晚晴對 12.5 號檔案室的反應 2. 用放大鏡檢查焦黑懷錶 3. 推開百葉窗觀察街角';
+  assert.deepEqual(splitSuggestionItems(inlineNumbered), [
+    '試探蘇晚晴對 12.5 號檔案室的反應',
+    '用放大鏡檢查焦黑懷錶',
+    '推開百葉窗觀察街角'
+  ]);
+
+  const semicolons = '先按兵不動觀察對方表情；詢問兄長最後出現的地點；遞出熱咖啡緩和氣氛。';
+  assert.deepEqual(splitSuggestionItems(semicolons), [
+    '先按兵不動觀察對方表情',
+    '詢問兄長最後出現的地點',
+    '遞出熱咖啡緩和氣氛'
+  ]);
+});
+
 test('extractLiveStreamPreview hides incomplete trailing metadata tags while streaming', () => {
   const raw = '<thinking>角色正在猶豫</thinking>雨水拍打著窗戶。<new_characters>[{"name":"夜鶯"';
   const live = extractLiveStreamPreview(raw, '');
