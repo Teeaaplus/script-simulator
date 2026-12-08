@@ -53,6 +53,24 @@ export function setEngineHooks(hooks = {}) {
   Object.assign(engineHooks, hooks);
 }
 
+const formatRecentTranscript = (validMsgs, limit = 25) => validMsgs.slice(-limit).map((m, i) => {
+  const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
+  const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+  return `${i + 1}. [${roleLabel}] ${clean}`;
+}).join('\n');
+
+const extractSceneHint = (scene, fallback = '現場') =>
+  String(scene || fallback).split(/[・·（(]/)[0].trim().slice(0, 8) || fallback;
+
+export function getCurrentSuggestionItems(script, mode) {
+  const activeAct = getActiveAct(script);
+  const lastAi = getLatestAiMessage(script);
+  const key = mode === 'director' ? 'directorIdeas' : 'suggestions';
+  if (lastAi && Array.isArray(lastAi[key]) && lastAi[key].length > 0) return lastAi[key];
+  if (activeAct && Array.isArray(activeAct[key]) && activeAct[key].length > 0) return activeAct[key];
+  return buildContextualFallbacks(script)[key];
+}
+
 async function requestSingleTurnPrompt(prompt, errPrefix, temperature = 0.4) {
   const cfg = appState.aiConfig;
   if (cfg.provider === 'gemini') {
@@ -61,21 +79,11 @@ async function requestSingleTurnPrompt(prompt, errPrefix, temperature = 0.4) {
     const model = (cfg.model || 'gemini-3.5-flash-lite').trim().replace(/^models\//, '');
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey
-      },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature }
-      })
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature } })
     });
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      throw createApiError(`Gemini ${errPrefix}失敗`, res.status, errText, { model });
-    }
-    const data = await res.json();
-    const parts = data?.candidates?.[0]?.content?.parts || [];
+    if (!res.ok) throw createApiError(`Gemini ${errPrefix}失敗`, res.status, await res.text().catch(() => ''), { model });
+    const parts = (await res.json())?.candidates?.[0]?.content?.parts || [];
     return parts.filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
   }
   if (cfg.provider === 'claude') {
@@ -90,17 +98,9 @@ async function requestSingleTurnPrompt(prompt, errPrefix, temperature = 0.4) {
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true'
       },
-      body: JSON.stringify({
-        model,
-        max_tokens: 1536,
-        messages: [{ role: 'user', content: prompt }],
-        stream: false
-      })
+      body: JSON.stringify({ model, max_tokens: 1536, messages: [{ role: 'user', content: prompt }], stream: false })
     });
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      throw createApiError(`Claude ${errPrefix}失敗`, res.status, errText, { model });
-    }
+    if (!res.ok) throw createApiError(`Claude ${errPrefix}失敗`, res.status, await res.text().catch(() => ''), { model });
     const data = await res.json();
     const blocks = Array.isArray(data?.content) ? data.content : [];
     return blocks.filter(b => b?.type === 'text' && b.text).map(b => b.text).join('').trim();
@@ -116,23 +116,11 @@ async function requestSingleTurnPrompt(prompt, errPrefix, temperature = 0.4) {
   const model = (cfg.model || (cfg.provider === 'xai' ? 'grok-4.3' : defaultModelForBaseUrl(baseUrl))).trim();
   const res = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`
-    },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: 'user', content: prompt }],
-      temperature,
-      stream: false
-    })
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature, stream: false })
   });
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw createApiError(`API ${errPrefix}失敗`, res.status, errText, { model });
-  }
-  const data = await res.json();
-  return (data?.choices?.[0]?.message?.content || '').trim();
+  if (!res.ok) throw createApiError(`API ${errPrefix}失敗`, res.status, await res.text().catch(() => ''), { model });
+  return ((await res.json())?.choices?.[0]?.message?.content || '').trim();
 }
 
 function startButtonSpinnerTimer(btn, label, { compact = false } = {}) {
@@ -140,16 +128,11 @@ function startButtonSpinnerTimer(btn, label, { compact = false } = {}) {
   const prevHtml = btn.innerHTML;
   let elapsed = 0;
   const render = () => {
-    btn.innerHTML = compact
-      ? `<span class="inline-flex items-center gap-1"><span class="ui-spinner"></span><span>${label}</span></span>`
-      : `<span class="inline-flex items-center gap-1"><span class="ui-spinner"></span><span>${label} (${elapsed}s)...</span></span>`;
+    btn.innerHTML = `<span class="inline-flex items-center gap-1"><span class="ui-spinner"></span><span>${compact ? label : `${label} (${elapsed}s)...`}</span></span>`;
   };
   btn.disabled = true;
   render();
-  const timerId = compact ? null : setInterval(() => {
-    elapsed += 1;
-    render();
-  }, 1000);
+  const timerId = compact ? null : setInterval(() => { elapsed += 1; render(); }, 1000);
   return () => {
     if (timerId !== null) clearInterval(timerId);
     btn.disabled = false;
@@ -168,26 +151,19 @@ export async function handleAutoSummarize() {
   const stopBtnTimer = startButtonSpinnerTimer(document.getElementById('btnAutoSummarize'), '整理摘要中');
 
   try {
-    const cfg = appState.aiConfig;
-    const recentTranscript = validMsgs.slice(-40).map((m, i) => {
-      const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
-      const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, 220);
-      return `${i + 1}. [${roleLabel}] ${clean}`;
-    }).join('\n');
-
     let summaryText = '';
-    if (cfg.provider === 'mock') {
-      const bullets = validMsgs.slice(-8).map(m => {
+    if (appState.aiConfig.provider === 'mock') {
+      summaryText = validMsgs.slice(-8).map(m => {
         const roleLabel = m.role === 'ai' ? '劇情' : (m.role === 'director' ? '導演' : '行動');
-        const firstLine = String(m.content || '').split(/\n+/)[0].replace(/\s+/g, ' ').trim().slice(0, 56);
-        return `• [${roleLabel}] ${firstLine}${String(m.content || '').length > 56 ? '…' : ''}`;
-      });
-      summaryText = bullets.join('\n');
+        const raw = String(m.content || '');
+        const firstLine = raw.split(/\n+/)[0].replace(/\s+/g, ' ').trim().slice(0, 56);
+        return `• [${roleLabel}] ${firstLine}${raw.length > 56 ? '…' : ''}`;
+      }).join('\n');
     } else {
       const cluesSummary = Array.isArray(script.clues) && script.clues.length > 0
         ? script.clues.map((c, i) => `${i + 1}. ${c}`).join('；')
         : '（無）';
-      const prompt = `請將以下互動劇本的既有前情提要、關鍵線索與對話紀錄，整理成繁體中文「分層長期記憶」（200～340 字，不要輸出任何 XML 標籤或客套語），固定分為兩段：\n【永久核心事實】（2～3 條：不可逆的真相、關鍵物件、人物秘密與關係定局）\n【近期章節進展】（2～3 條：近期行動脈絡、關鍵線索現況、剛發生的轉折與未解懸念）\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【既有摘要】${script.storySummary || '（無）'}\n【近期紀錄】\n${recentTranscript}`;
+      const prompt = `請將以下互動劇本的既有前情提要、關鍵線索與對話紀錄，整理成繁體中文「分層長期記憶」（200～340 字，不要輸出任何 XML 標籤或客套語），固定分為兩段：\n【永久核心事實】（2～3 條：不可逆的真相、關鍵物件、人物秘密與關係定局）\n【近期章節進展】（2～3 條：近期行動脈絡、關鍵線索現況、剛發生的轉折與未解懸念）\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【既有摘要】${script.storySummary || '（無）'}\n【近期紀錄】\n${formatRecentTranscript(validMsgs, 40)}`;
       summaryText = await requestSingleTurnPrompt(prompt, '摘要', 0.4);
     }
 
@@ -207,13 +183,12 @@ export async function handleAutoSummarize() {
 
 function getRecentValidMessagesAcrossActs(script) {
   const current = getValidStoryMessages(script);
-  if (current.length > 0 || !Array.isArray(script?.acts) || script.acts.length === 0) {
-    return current;
-  }
+  if (current.length > 0 || !Array.isArray(script?.acts) || script.acts.length === 0) return current;
   const activeIdx = script.acts.findIndex(a => a.id === script.activeActId);
-  const orderedActs = [];
-  for (let i = activeIdx - 1; i >= 0; i--) orderedActs.push(script.acts[i]);
-  for (let i = script.acts.length - 1; i > activeIdx; i--) orderedActs.push(script.acts[i]);
+  const orderedActs = [
+    ...(activeIdx > 0 ? script.acts.slice(0, activeIdx).reverse() : []),
+    ...script.acts.slice(activeIdx + 1).reverse()
+  ];
   for (const act of orderedActs) {
     const msgs = Array.isArray(act?.messages) ? act.messages.filter(m => m && !m.isError) : [];
     if (msgs.length > 0) return msgs;
@@ -236,31 +211,23 @@ export async function syncCharactersForNewAct({ nextScene = '' } = {}) {
   if (validMsgs.length === 0) return 0;
 
   try {
-    const cfg = appState.aiConfig;
     const prevScene = script.currentScene || '（未設定）';
     const targetScene = String(nextScene || script.currentScene || '').trim() || '（未設定）';
     let updates;
 
-    if (cfg.provider === 'mock') {
+    if (appState.aiConfig.provider === 'mock') {
       const recentText = validMsgs.slice(-4).map(m => String(m.content || '')).join('\n');
-      const sceneHint = targetScene.split(/[・·（(]/)[0].trim().slice(0, 8) || '新場景';
+      const sceneHint = extractSceneHint(targetScene, '新場景');
       updates = script.characters.map((c, idx) => {
-        const mentioned = isCharacterMentionedInText(c, recentText);
-        const isActive = idx === 0 ? true : mentioned;
-        const nextStatus = isActive ? `前往「${sceneHint}」展開新一幕` : (c.status || '暫離現場');
+        const isActive = idx === 0 ? true : isCharacterMentionedInText(c, recentText);
         return {
           name: c.name,
-          status: nextStatus.slice(0, 15),
+          status: (isActive ? `前往「${sceneHint}」展開新一幕` : (c.status || '暫離現場')).slice(0, 15),
           active: isActive,
           motivationNote: ''
         };
       });
     } else {
-      const recentTranscript = validMsgs.slice(-25).map((m, i) => {
-        const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
-        const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, 220);
-        return `${i + 1}. [${roleLabel}] ${clean}`;
-      }).join('\n');
       const charLines = script.characters.map((c, idx) =>
         `- ${c.name}${idx === 0 ? '（主角）' : ''}（${c.role || '未定'}）| 目前狀態：${c.status || '未設定'} | 目前在場：${c.active !== false ? 'true' : 'false'}`
       ).join('\n');
@@ -281,21 +248,25 @@ export async function syncCharactersForNewAct({ nextScene = '' } = {}) {
 ${charLines}
 
 【上一幕近期對話】
-${recentTranscript}`;
-      const rawReply = await requestSingleTurnPrompt(prompt, '同步新一幕在場人物', 0.3);
-      updates = parseCharacterSyncJson(rawReply);
+${formatRecentTranscript(validMsgs, 25)}`;
+      updates = parseCharacterSyncJson(await requestSingleTurnPrompt(prompt, '同步新一幕在場人物', 0.3));
     }
 
     const changes = applyCharacterStateSync(script, updates, { respectLock: true });
     if (changes.length > 0) saveState(true);
     return changes.length;
-  } catch (err) {
+  } catch {
     return 0;
   }
 }
 
-function formatCharacterSyncPreviewLines(changes) {
-  return changes.map(ch => {
+function confirmAndApplyCharacterSync(script, updates, { emptyMsg, confirmTitle, successMsg }) {
+  const changes = previewCharacterStateSync(script, updates);
+  if (changes.length === 0) {
+    engineHooks.showToast(emptyMsg, 'info');
+    return;
+  }
+  const previewLines = changes.map(ch => {
     const parts = [`• ${ch.name}`];
     if (ch.statusChanged) parts.push(`  狀態：「${ch.prevStatus || '未設定'}」→「${ch.nextStatus}」`);
     if (ch.outfitChanged) parts.push(`  服裝：「${ch.prevOutfit || '未設定'}」→「${ch.nextOutfit}」`);
@@ -303,6 +274,13 @@ function formatCharacterSyncPreviewLines(changes) {
     if (ch.motivationChanged) parts.push(`  動機補充：${ch.motivationNote}`);
     return parts.join('\n');
   }).join('\n');
+
+  engineHooks.openConfirm(confirmTitle(changes.length), previewLines, () => {
+    applyCharacterStateSync(script, updates);
+    saveState(true);
+    engineHooks.renderCharactersTab();
+    engineHooks.showToast(successMsg(changes.length), 'success');
+  });
 }
 
 export async function handleSyncCharacterStatus() {
@@ -318,32 +296,20 @@ export async function handleSyncCharacterStatus() {
   }
 
   const stopBtnTimer = startButtonSpinnerTimer(document.getElementById('btnSyncCharStatus'), '整理中');
-
   try {
-    const cfg = appState.aiConfig;
     let updates;
-    if (cfg.provider === 'mock') {
+    if (appState.aiConfig.provider === 'mock') {
       const recentText = validMsgs.slice(-4).map(m => String(m.content || '')).join('\n');
-      const sceneHint = (script.currentScene || '現場').split(/[・·（(]/)[0].trim().slice(0, 8) || '現場';
+      const sceneHint = extractSceneHint(script.currentScene);
       updates = script.characters.map((c, idx) => {
         const mentioned = isCharacterMentionedInText(c, recentText);
         const isActive = idx === 0 ? true : mentioned;
         const nextStatus = mentioned
           ? `剛參與「${sceneHint}」關鍵互動`
           : (isActive ? `於「${sceneHint}」戒備觀望` : c.status || '暫離現場待命');
-        return {
-          name: c.name,
-          status: nextStatus.slice(0, 15),
-          active: isActive,
-          motivationNote: ''
-        };
+        return { name: c.name, status: nextStatus.slice(0, 15), active: isActive, motivationNote: '' };
       });
     } else {
-      const recentTranscript = validMsgs.slice(-25).map((m, i) => {
-        const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
-        const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, 220);
-        return `${i + 1}. [${roleLabel}] ${clean}`;
-      }).join('\n');
       const charLines = script.characters.map(c =>
         `- ${c.name}（${c.role || '未定'}）| 目前狀態：${c.status || '未設定'} | 目前在場：${c.active !== false ? 'true' : 'false'} | 動機：${c.motivation || '無'}`
       ).join('\n');
@@ -363,29 +329,15 @@ export async function handleSyncCharacterStatus() {
 ${charLines}
 
 【近期對話紀錄】
-${recentTranscript}`;
-      const rawReply = await requestSingleTurnPrompt(prompt, '人物狀態整理', 0.3);
-      updates = parseCharacterSyncJson(rawReply);
+${formatRecentTranscript(validMsgs, 25)}`;
+      updates = parseCharacterSyncJson(await requestSingleTurnPrompt(prompt, '人物狀態整理', 0.3));
     }
 
-    const changes = previewCharacterStateSync(script, updates);
-    if (changes.length === 0) {
-      engineHooks.showToast('所有人物狀態皆與最新劇情一致，無需變更', 'info');
-      return;
-    }
-
-    const previewLines = formatCharacterSyncPreviewLines(changes);
-
-    engineHooks.openConfirm(
-      `確認套用 ${changes.length} 位人物的最新狀態？`,
-      previewLines,
-      () => {
-        applyCharacterStateSync(script, updates);
-        saveState(true);
-        engineHooks.renderCharactersTab();
-        engineHooks.showToast(`已同步更新 ${changes.length} 位人物狀態`, 'success');
-      }
-    );
+    confirmAndApplyCharacterSync(script, updates, {
+      emptyMsg: '所有人物狀態皆與最新劇情一致，無需變更',
+      confirmTitle: n => `確認套用 ${n} 位人物的最新狀態？`,
+      successMsg: n => `已同步更新 ${n} 位人物狀態`
+    });
   } catch (err) {
     engineHooks.showToast(err.message || '整理人物狀態失敗', 'error');
   } finally {
@@ -404,33 +356,20 @@ export async function handleSyncSingleCharacterStatus(charId, triggerBtn = null)
   }
 
   const stopBtn = startButtonSpinnerTimer(triggerBtn, '整理中', { compact: true });
-
   try {
-    const cfg = appState.aiConfig;
     const isProtag = script.characters[0]?.id === targetChar.id;
     let updates;
 
-    if (cfg.provider === 'mock') {
+    if (appState.aiConfig.provider === 'mock') {
       const recentText = validMsgs.slice(-4).map(m => String(m.content || '')).join('\n');
       const mentioned = isCharacterMentionedInText(targetChar, recentText);
       const isActive = isProtag ? true : mentioned;
-      const sceneHint = (script.currentScene || '現場').split(/[・·（(]/)[0].trim().slice(0, 8) || '現場';
+      const sceneHint = extractSceneHint(script.currentScene);
       const nextStatus = mentioned
         ? `於「${sceneHint}」剛完成互動`
         : (isActive ? `於「${sceneHint}」留意局勢` : '暫離現場待命');
-      updates = [{
-        name: targetChar.name,
-        status: nextStatus.slice(0, 24),
-        outfit: '',
-        active: isActive,
-        motivationNote: ''
-      }];
+      updates = [{ name: targetChar.name, status: nextStatus.slice(0, 24), outfit: '', active: isActive, motivationNote: '' }];
     } else {
-      const recentTranscript = validMsgs.slice(-25).map((m, i) => {
-        const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
-        const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, 220);
-        return `${i + 1}. [${roleLabel}] ${clean}`;
-      }).join('\n');
       const prompt = `請根據以下劇本最近對話紀錄，專門推斷角色「${targetChar.name}」此刻的最新個人狀態，並「僅輸出純 JSON 物件」（不要輸出任何解釋文字或 Markdown 標記）：
 {
   "name": "${targetChar.name}",
@@ -450,30 +389,16 @@ export async function handleSyncSingleCharacterStatus(charId, triggerBtn = null)
 - 性格與動機：${[targetChar.traits, targetChar.motivation].filter(Boolean).join('｜') || '無'}
 
 【近期對話紀錄】
-${recentTranscript}`;
-      const rawReply = await requestSingleTurnPrompt(prompt, `整理「${targetChar.name}」狀態`, 0.3);
-      const parsedList = parseCharacterSyncJson(rawReply);
-      const item = parsedList[0] && typeof parsedList[0] === 'object' ? { ...parsedList[0], name: targetChar.name } : null;
-      updates = item ? [item] : [];
+${formatRecentTranscript(validMsgs, 25)}`;
+      const parsedList = parseCharacterSyncJson(await requestSingleTurnPrompt(prompt, `整理「${targetChar.name}」狀態`, 0.3));
+      updates = parsedList[0] && typeof parsedList[0] === 'object' ? [{ ...parsedList[0], name: targetChar.name }] : [];
     }
 
-    const changes = previewCharacterStateSync(script, updates);
-    if (changes.length === 0) {
-      engineHooks.showToast(`「${targetChar.name}」目前狀態已與最新劇情一致，無需變更`, 'info');
-      return;
-    }
-
-    const previewLines = formatCharacterSyncPreviewLines(changes);
-    engineHooks.openConfirm(
-      `確認更新「${targetChar.name}」的最新狀態？`,
-      previewLines,
-      () => {
-        applyCharacterStateSync(script, updates);
-        saveState(true);
-        engineHooks.renderCharactersTab();
-        engineHooks.showToast(`已更新「${targetChar.name}」的最新狀態`, 'success');
-      }
-    );
+    confirmAndApplyCharacterSync(script, updates, {
+      emptyMsg: `「${targetChar.name}」目前狀態已與最新劇情一致，無需變更`,
+      confirmTitle: () => `確認更新「${targetChar.name}」的最新狀態？`,
+      successMsg: () => `已更新「${targetChar.name}」的最新狀態`
+    });
   } catch (err) {
     engineHooks.showToast(err.message || '整理人物狀態失敗', 'error');
   } finally {
@@ -481,14 +406,12 @@ ${recentTranscript}`;
   }
 }
 
-
 export function updateStreamingDraft(patch) {
   if (!runtime.streamingDraft) {
     runtime.streamingDraft = { thinking: '', content: '', model: '', statusText: 'AI 思考推演中...' };
   }
   runtime.streamingDraft = { ...runtime.streamingDraft, ...patch };
-  const card = document.getElementById('streamingCard');
-  if (!card) {
+  if (!document.getElementById('streamingCard')) {
     engineHooks.renderMessages();
     engineHooks.scrollToBottom();
     return;
@@ -523,19 +446,25 @@ export function updateStreamingDraft(patch) {
 export function updateSendButtonState() {
   const btn = document.getElementById('btnSend');
   if (!btn) return;
+  btn.disabled = false;
   if (runtime.isGenerating) {
-    btn.disabled = false;
     btn.className = 'h-10 px-3 sm:px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition shadow-sm shrink-0';
     btn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i><span class="hidden sm:inline">停止</span>';
     btn.setAttribute('aria-label', '停止生成');
   } else {
-    btn.disabled = false;
     btn.className = 'btn-accent h-10 px-3 sm:px-4 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition shadow-sm shrink-0';
     btn.innerHTML = '<i data-lucide="send" class="w-4 h-4"></i><span class="hidden sm:inline">推演</span>';
     btn.setAttribute('aria-label', '送出推演');
   }
   lucide.createIcons();
 }
+
+const PROVIDER_RUNNERS = {
+  gemini: (script) => callRealGemini(script, { updateStreamingDraft }),
+  claude: (script) => callRealClaude(script, { updateStreamingDraft }),
+  xai: (script) => callRealXai(script, { updateStreamingDraft }),
+  openai: (script) => callRealOpenAI(script, {}, { updateStreamingDraft })
+};
 
 export async function triggerAiResponse() {
   if (runtime.isGenerating) return;
@@ -549,24 +478,20 @@ export async function triggerAiResponse() {
   updateSendButtonState();
   engineHooks.scrollToBottom();
 
-  try {
-    const lastUserMsg = [...getValidStoryMessages(script)].reverse().find(m => m.role !== 'ai');
-    let result;
-    if (appState.aiConfig.provider === 'gemini') {
-      result = await callRealGemini(script, { updateStreamingDraft });
-    } else if (appState.aiConfig.provider === 'claude') {
-      result = await callRealClaude(script, { updateStreamingDraft });
-    } else if (appState.aiConfig.provider === 'xai') {
-      result = await callRealXai(script, { updateStreamingDraft });
-    } else if (appState.aiConfig.provider === 'openai') {
-      result = await callRealOpenAI(script, {}, { updateStreamingDraft });
-    } else {
-      result = await generateMockThinkingAndReply(script, lastUserMsg, { updateStreamingDraft });
-    }
+  const switchedAway = () =>
+    runtime.activeAbortController?.signal.aborted && (appState.activeScriptId !== script.id || script.activeActId !== originActId);
 
-    if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted && (appState.activeScriptId !== script.id || script.activeActId !== originActId)) {
-      return;
-    }
+  try {
+    const runner = PROVIDER_RUNNERS[appState.aiConfig.provider];
+    const result = runner
+      ? await runner(script)
+      : await generateMockThinkingAndReply(
+          script,
+          [...getValidStoryMessages(script)].reverse().find(m => m.role !== 'ai'),
+          { updateStreamingDraft }
+        );
+
+    if (switchedAway()) return;
     const computedUsage = result.usage || {
       inputTokens: estimateTokens(buildSystemPrompt(script) + script.messages.slice(-12).map(m => m.content).join('')),
       outputTokens: estimateTokens((result.thinking || '') + (result.content || '')),
@@ -588,14 +513,9 @@ export async function triggerAiResponse() {
     if (appState.aiConfig.autoUpdateCharacterStatus !== false) {
       updatedChars = applyCharacterStatusUpdates(script, result.characterUpdates);
     } else {
-      script.characters.forEach(c => {
-        delete c.statusUpdated;
-        delete c.outfitUpdated;
-      });
+      script.characters.forEach(c => { delete c.statusUpdated; delete c.outfitUpdated; });
     }
-    if (addedChars.length > 0 || updatedChars.length > 0) {
-      engineHooks.renderCharactersTab();
-    }
+    if (addedChars.length > 0 || updatedChars.length > 0) engineHooks.renderCharactersTab();
     if (addedChars.length > 0) {
       engineHooks.showToast(`✨ 新角色「${addedChars.map(c => c.name).join('、')}」已自動加入人物檔案（主角下方）`, 'success');
     }
@@ -605,8 +525,8 @@ export async function triggerAiResponse() {
       if (totalClueChanges > 0) {
         engineHooks.renderPlotTab();
         if (totalClueChanges === 1 && clueRes.added.length === 1) {
-          const preview = clueRes.added[0].text.slice(0, 24);
-          engineHooks.showToast(`🔍 已自動收錄線索：${preview}${clueRes.added[0].text.length > 24 ? '…' : ''}`, 'success');
+          const t = clueRes.added[0].text;
+          engineHooks.showToast(`🔍 已自動收錄線索：${t.slice(0, 24)}${t.length > 24 ? '…' : ''}`, 'success');
         } else {
           engineHooks.showToast(`🔍 已隨劇情更新 ${totalClueChanges} 項關鍵線索／變數`, 'success');
         }
@@ -614,20 +534,17 @@ export async function triggerAiResponse() {
     }
     saveState();
   } catch (err) {
-    if (err && err.message === '已手動停止推演') {
+    if (err?.message === '已手動停止推演') {
       engineHooks.showToast('已停止本次推演', 'info');
     } else {
       let friendlyMsg = err?.message || '無法連線至指定 API';
       let debugDetail = err?.debugDetail || '';
       if (!err?.reasonLabel && !debugDetail && err?.message && !/[\u4e00-\u9fff]/.test(err.message)) {
-        const classified = classifyApiErrorReason(err?.status ?? null, err.message);
-        friendlyMsg = classified.message;
+        friendlyMsg = classifyApiErrorReason(err?.status ?? null, err.message).message;
         debugDetail = err.message;
       }
       engineHooks.showToast(friendlyMsg, 'error');
-      if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted && (appState.activeScriptId !== script.id || script.activeActId !== originActId)) {
-        return;
-      }
+      if (switchedAway()) return;
       script.messages.push({
         id: uid('m'),
         role: 'ai',
@@ -680,15 +597,12 @@ export function abortActiveGeneration() {
   }
 }
 
-
 export async function regenerateMessage(msgId) {
   if (runtime.isGenerating) return;
   const script = getActiveScript();
   const idx = script.messages.findIndex(m => m.id === msgId);
   if (idx === -1) return;
-  if (!script.messages[idx]?.isError) {
-    createSnapshot(`重生成前備份（第 ${idx + 1} 則）`);
-  }
+  if (!script.messages[idx]?.isError) createSnapshot(`重生成前備份（第 ${idx + 1} 則）`);
   script.messages = script.messages.slice(0, idx);
   saveState();
   await triggerAiResponse();
@@ -700,9 +614,7 @@ export async function handleRefreshSuggestions(mode = appState.inputMode) {
     engineHooks.showToast('劇情推演中，請稍後再刷新選項', 'info');
     return false;
   }
-  if (runtime.refreshingSuggestionsMode) {
-    return false;
-  }
+  if (runtime.refreshingSuggestionsMode) return false;
 
   appState.inputMode = targetMode;
   if (!appState.uiPrefs.showSuggestions) {
@@ -714,16 +626,9 @@ export async function handleRefreshSuggestions(mode = appState.inputMode) {
   if (!script) return false;
   const originScriptId = script.id;
   const originActId = script.activeActId;
-  const activeAct = getActiveAct(script);
-  const lastAi = getLatestAiMessage(script);
-  const lastAiId = lastAi?.id || null;
+  const lastAiId = getLatestAiMessage(script)?.id || null;
   const key = targetMode === 'director' ? 'directorIdeas' : 'suggestions';
-  const fb = buildContextualFallbacks(script);
-  const currentOptions = (lastAi && Array.isArray(lastAi[key]) && lastAi[key].length > 0)
-    ? lastAi[key]
-    : ((activeAct && Array.isArray(activeAct[key]) && activeAct[key].length > 0)
-        ? activeAct[key]
-        : fb[key]);
+  const currentOptions = getCurrentSuggestionItems(script, targetMode);
 
   runtime.refreshingSuggestionsMode = targetMode;
   engineHooks.renderInputModeButtons();
@@ -734,48 +639,28 @@ export async function handleRefreshSuggestions(mode = appState.inputMode) {
       await new Promise(resolve => setTimeout(resolve, 240));
       nextItems = buildMockRefreshedSuggestions(script, targetMode, currentOptions);
     } else {
-      const recentMsgs = getRecentValidMessagesAcrossActs(script);
-      const prompt = buildRefreshSuggestionsPrompt(script, targetMode, currentOptions, recentMsgs);
+      const prompt = buildRefreshSuggestionsPrompt(script, targetMode, currentOptions, getRecentValidMessagesAcrossActs(script));
       const temp = Math.min(1, Math.max(0.85, Number(appState.aiConfig.temperature) || 0.9));
-      const errLabel = targetMode === 'director' ? '刷新導演靈感' : '刷新行動選項';
-      const rawReply = await requestSingleTurnPrompt(prompt, errLabel, temp);
+      const rawReply = await requestSingleTurnPrompt(prompt, targetMode === 'director' ? '刷新導演靈感' : '刷新行動選項', temp);
       nextItems = parseRefreshedSuggestions(rawReply, targetMode);
     }
 
-    if (nextItems.length === 0) {
-      throw new Error('未能解析到新的選項，請再試一次');
-    }
+    if (nextItems.length === 0) throw new Error('未能解析到新的選項，請再試一次');
     if (nextItems.length < 3) {
-      const padPool = buildMockRefreshedSuggestions(script, targetMode, [...currentOptions, ...nextItems]);
-      for (const item of padPool) {
-        if (!nextItems.includes(item)) {
-          nextItems.push(item);
-          if (nextItems.length >= 3) break;
-        }
+      for (const item of buildMockRefreshedSuggestions(script, targetMode, [...currentOptions, ...nextItems])) {
+        if (!nextItems.includes(item) && nextItems.push(item) >= 3) break;
       }
     }
 
-    const originScript = appState.scripts.find(sc => sc.id === originScriptId);
-    const originAct = originScript?.acts?.find(a => a.id === originActId);
+    const originAct = appState.scripts.find(sc => sc.id === originScriptId)?.acts?.find(a => a.id === originActId);
     if (originAct) {
-      if (lastAiId) {
-        const latestInAct = getLatestAiMessage(originAct);
-        if (latestInAct && latestInAct.id === lastAiId) {
-          latestInAct[key] = nextItems;
-        }
-      } else {
-        const latestInAct = getLatestAiMessage(originAct);
-        if (latestInAct === null) {
-          originAct[key] = nextItems;
-        }
-      }
+      const latestInAct = getLatestAiMessage(originAct);
+      if (lastAiId && latestInAct?.id === lastAiId) latestInAct[key] = nextItems;
+      else if (!lastAiId && latestInAct === null) originAct[key] = nextItems;
     }
 
     saveState(true);
-    engineHooks.showToast(
-      targetMode === 'director' ? '已刷新導演指令選項' : '已刷新行動 / 對話選項',
-      'success'
-    );
+    engineHooks.showToast(targetMode === 'director' ? '已刷新導演指令選項' : '已刷新行動 / 對話選項', 'success');
     return true;
   } catch (err) {
     engineHooks.showToast(err?.message || '刷新選項失敗', 'error');
@@ -785,4 +670,3 @@ export async function handleRefreshSuggestions(mode = appState.inputMode) {
     engineHooks.renderInputModeButtons();
   }
 }
-

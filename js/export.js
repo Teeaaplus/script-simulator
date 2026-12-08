@@ -32,7 +32,7 @@ export function buildScriptMarkdown(script, includeThinking = false) {
     script.worldview || '（無）',
     ''
   ];
-  if (script.storySummary && script.storySummary.trim()) {
+  if (script.storySummary?.trim()) {
     lines.push('## 前情提要', script.storySummary.trim(), '');
   }
   lines.push('## 人物檔案');
@@ -70,9 +70,7 @@ export function buildScriptMarkdown(script, includeThinking = false) {
         }
         lines.push('', m.content || '', '');
       } else if (m.role === 'director') {
-        if (includeThinking) {
-          lines.push(`> 🎬 **導演指令**：${m.content}`, '');
-        }
+        if (includeThinking) lines.push(`> 🎬 **導演指令**：${m.content}`, '');
       } else {
         lines.push(`> **玩家行動**：${m.content}`, '');
       }
@@ -82,24 +80,26 @@ export function buildScriptMarkdown(script, includeThinking = false) {
   return lines.join('\n');
 }
 
-export function exportScriptAsMarkdown(script, includeThinking = false) {
-  const md = buildScriptMarkdown(script, includeThinking);
-  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+export function downloadTextFile(filename, content, mimeType = 'text/plain;charset=utf-8') {
+  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${(script.title || 'story').replace(/[\\/:*?"<>|]/g, '_')}.md`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
 }
 
-
+export function exportScriptAsMarkdown(script, includeThinking = false) {
+  const filename = `${(script.title || 'story').replace(/[\\/:*?"<>|]/g, '_')}.md`;
+  downloadTextFile(filename, buildScriptMarkdown(script, includeThinking), 'text/markdown;charset=utf-8');
+}
 
 export function copyTextToClipboard(text) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(() => {
-      exportHooks.showToast('已複製內容到剪貼簿', 'success');
-    }).catch(() => fallbackCopy(text));
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(text)
+      .then(() => exportHooks.showToast('已複製內容到剪貼簿', 'success'))
+      .catch(() => fallbackCopy(text));
   } else {
     fallbackCopy(text);
   }
@@ -115,20 +115,8 @@ export function fallbackCopy(text) {
   try {
     document.execCommand('copy');
     exportHooks.showToast('已複製內容到剪貼簿', 'success');
-  } catch (e) {
+  } catch {
     exportHooks.showToast('複製失敗，請手動選取', 'error');
   }
   ta.remove();
-}
-
-
-
-export function downloadTextFile(filename, content, mimeType = 'text/plain;charset=utf-8') {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
 }

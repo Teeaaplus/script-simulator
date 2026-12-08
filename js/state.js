@@ -436,12 +436,15 @@ export function hexToRgba(hex, alpha) {
 }
 
 
+export const PROVIDER_DEFAULT_MODELS = {
+  gemini: 'gemini-3.5-flash-lite',
+  openai: 'gpt-4.1-mini',
+  claude: 'claude-sonnet-5-5',
+  xai: 'grok-4.3'
+};
+
 export function defaultModelForProvider(provider) {
-  if (provider === 'gemini') return 'gemini-3.5-flash-lite';
-  if (provider === 'claude') return 'claude-sonnet-5-5';
-  if (provider === 'xai') return 'grok-4.3';
-  if (provider === 'openai') return 'gpt-4.1-mini';
-  return 'gemini-3.5-flash-lite';
+  return Object.hasOwn(PROVIDER_DEFAULT_MODELS, provider) ? PROVIDER_DEFAULT_MODELS[provider] : PROVIDER_DEFAULT_MODELS.gemini;
 }
 
 export function estimateTokens(text) {
@@ -540,12 +543,16 @@ export function ensureScriptActs(script) {
       return ensureScriptActs({ ...script, acts: undefined });
     }
   }
-  const active = script.acts.find(a => a.id === script.activeActId) || script.acts[0];
-  script.activeActId = active.id;
-  script.currentScene = active.scene;
-  script.messages = active.messages;
-  script.snapshots = active.snapshots;
+  bindActiveActToScript(script, script.acts.find(a => a.id === script.activeActId) || script.acts[0]);
   return script;
+}
+
+function bindActiveActToScript(script, act) {
+  script.activeActId = act.id;
+  script.currentScene = act.scene || '';
+  script.messages = Array.isArray(act.messages) ? act.messages : (act.messages = []);
+  script.snapshots = Array.isArray(act.snapshots) ? act.snapshots : (act.snapshots = []);
+  return act;
 }
 
 export function syncActiveActFromScript(script) {
@@ -572,40 +579,28 @@ export function switchAct(script, actId) {
   if (!script || typeof script !== 'object') return null;
   syncActiveActFromScript(script);
   const target = (script.acts || []).find(a => a.id === actId);
-  if (!target) return null;
-  script.activeActId = target.id;
-  script.currentScene = target.scene || '';
-  script.messages = Array.isArray(target.messages) ? target.messages : (target.messages = []);
-  script.snapshots = Array.isArray(target.snapshots) ? target.snapshots : (target.snapshots = []);
-  return target;
+  return target ? bindActiveActToScript(script, target) : null;
 }
 
 export function createNewAct(script, { title = '', scene = '' } = {}) {
   if (!script || typeof script !== 'object') return null;
   syncActiveActFromScript(script);
-  const nextTitle = String(title || '').trim().slice(0, 60) || nextDefaultActTitle(script);
-  const nextScene = String(scene ?? script.currentScene ?? '').trim().slice(0, 200);
   const newAct = {
     id: uid('act'),
-    title: nextTitle,
-    scene: nextScene,
+    title: String(title || '').trim().slice(0, 60) || nextDefaultActTitle(script),
+    scene: String(scene ?? script.currentScene ?? '').trim().slice(0, 200),
     messages: [],
     snapshots: []
   };
   script.acts.push(newAct);
-  script.activeActId = newAct.id;
-  script.currentScene = newAct.scene;
-  script.messages = newAct.messages;
-  script.snapshots = newAct.snapshots;
-  return newAct;
+  return bindActiveActToScript(script, newAct);
 }
 
 export function renameAct(script, actId, newTitle) {
   if (!script || typeof script !== 'object') return null;
   ensureScriptActs(script);
   const clean = String(newTitle || '').trim().slice(0, 60);
-  if (!clean) return null;
-  const act = (script.acts || []).find(a => a.id === actId);
+  const act = clean ? (script.acts || []).find(a => a.id === actId) : null;
   if (!act) return null;
   act.title = clean;
   return act;
@@ -618,14 +613,8 @@ export function deleteAct(script, actId) {
   const idx = script.acts.findIndex(a => a.id === actId);
   if (idx === -1) return null;
   const [deletedAct] = script.acts.splice(idx, 1);
-  let activeAct = script.acts.find(a => a.id === script.activeActId);
-  if (!activeAct) {
-    activeAct = script.acts[Math.max(0, idx - 1)] || script.acts[0];
-  }
-  script.activeActId = activeAct.id;
-  script.currentScene = activeAct.scene || '';
-  script.messages = Array.isArray(activeAct.messages) ? activeAct.messages : (activeAct.messages = []);
-  script.snapshots = Array.isArray(activeAct.snapshots) ? activeAct.snapshots : (activeAct.snapshots = []);
+  const activeAct = script.acts.find(a => a.id === script.activeActId) || script.acts[Math.max(0, idx - 1)] || script.acts[0];
+  bindActiveActToScript(script, activeAct);
   return { deletedAct, activeAct };
 }
 
