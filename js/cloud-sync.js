@@ -1,0 +1,228 @@
+// GitHub Secret Gist lightweight cloud backup & sync (pure frontend, zero secrets in payload)
+import { sanitizeImportedScript } from './storage.js';
+
+export const BACKUP_FILENAME = 'script-simulator-backup.json';
+const GIST_API_BASE = 'https://api.github.com/gists';
+const GIST_DESCRIPTION = '劇本推演工坊 (Script Simulator) 私人雲端備份';
+const SENSITIVE_KEYS = new Set([
+  'apiKey',
+  'apiKeys',
+  'apiKeysByBaseUrl',
+  'token',
+  'githubToken',
+  'persistApiKey',
+  'persistToken'
+]);
+
+function stripSensitiveKeys(node) {
+  if (Array.isArray(node)) {
+    for (const item of node) stripSensitiveKeys(item);
+    return node;
+  }
+  if (node && typeof node === 'object') {
+    for (const key of Object.keys(node)) {
+      if (SENSITIVE_KEYS.has(key)) {
+        delete node[key];
+      } else {
+        stripSensitiveKeys(node[key]);
+      }
+    }
+  }
+  return node;
+}
+
+export function formatSyncTimestamp(isoStr) {
+  const raw = String(isoStr || '').trim();
+  if (!raw) return '尚未同步';
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return '尚未同步';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function buildCloudPayload(state) {
+  if (!state || !Array.isArray(state.scripts) || state.scripts.length === 0) {
+    throw new Error('目前沒有可上傳的劇本資料');
+  }
+  const clonedScripts = stripSensitiveKeys(JSON.parse(JSON.stringify(state.scripts)));
+  return {
+    schemaVersion: 1,
+    updatedAt: new Date().toISOString(),
+    activeScriptId: String(state.activeScriptId || clonedScripts[0].id || ''),
+    scripts: clonedScripts
+  };
+}
+
+export function parseCloudPayload(rawText) {
+  let parsed;
+  try {
+    parsed = JSON.parse(String(rawText || ''));
+  } catch (e) {
+    throw new Error('雲端備份檔案不是合法的 JSON 格式');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray(parsed.scripts) || parsed.scripts.length === 0) {
+    throw new Error('雲端備份格式不符，或未包含任何有效劇本');
+  }
+
+  const seenIds = new Set();
+  const sanitizedList = [];
+  for (const rawScript of parsed.scripts.slice(0, 50)) {
+    const cleaned = sanitizeImportedScript(rawScript);
+    const origId = typeof rawScript?.id === 'string' ? rawScript.id.trim() : '';
+    if (/^[a-zA-Z0-9_-]{1,64}$/.test(origId) && !seenIds.has(origId)) {
+      cleaned.id = origId;
+    }
+    seenIds.add(cleaned.id);
+    sanitizedList.push(cleaned);
+  }
+
+  const wantedActiveId = typeof parsed.activeScriptId === 'string' ? parsed.activeScriptId.trim() : '';
+  const resolvedActiveId = sanitizedList.some(s => s.id === wantedActiveId)
+    ? wantedActiveId
+    : sanitizedList[0].id;
+
+  return {
+    schemaVersion: Number(parsed.schemaVersion) || 1,
+    updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+    activeScriptId: resolvedActiveId,
+    scripts: sanitizedList
+  };
+}
+
+function buildGithubHeaders(token, withBody = false) {
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) {
+    throw new Error('請先填寫 GitHub Personal Access Token');
+  }
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${cleanToken}`,
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+  if (withBody) {
+    headers['Content-Type'] = 'application/json';
+  }
+  return headers;
+}
+
+function validateGistId(gistId) {
+  const clean = String(gistId || '').trim();
+  if (clean && !/^[a-zA-Z0-9_-]{4,64}$/.test(clean)) {
+    throw new Error('Gist ID 格式不正確，請檢查或清空欄位以自動搜尋');
+  }
+  return clean;
+}
+
+async function translateGithubError(res) {
+  if (res.status === 401) {
+    return new Error('GitHub Token 無效或已過期，請重新產生並填寫有效的 Token');
+  }
+  if (res.status === 403) {
+    const errText = await res.text().catch(() => '');
+    if (/rate limit/i.test(errText)) {
+      return new Error('GitHub API 請求次數暫時達上限，請稍後再試');
+    }
+    return new Error('GitHub Token 缺少 gist 權限，請確認建立 Token 時已勾選「gist」權限');
+  }
+  if (res.status === 404) {
+    return new Error('找不到指定的 Gist ID，建議清空 Gist ID 欄位後重新自動搜尋或建立');
+  }
+  return new Error(`GitHub Gist 同步失敗（HTTP ${res.status}），請稍後再試`);
+}
+
+export async function findExistingBackupGist(token) {
+  const res = await fetch(`${GIST_API_BASE}?per_page=30`, {
+    method: 'GET',
+    headers: buildGithubHeaders(token)
+  });
+  if (!res.ok) {
+    throw await translateGithubError(res);
+  }
+  const list = await res.json();
+  if (!Array.isArray(list)) return '';
+  const match = list.find(g => g && g.id && g.files && Object.prototype.hasOwnProperty.call(g.files, BACKUP_FILENAME));
+  return match ? String(match.id) : '';
+}
+
+export async function pushToGist({ token, gistId = '', state }) {
+  const cleanGistId = validateGistId(gistId);
+  const headers = buildGithubHeaders(token, true);
+  const payload = buildCloudPayload(state);
+  const targetId = cleanGistId || (await findExistingBackupGist(token));
+  const contentStr = JSON.stringify(payload, null, 2);
+
+  let res;
+  if (!targetId) {
+    res = await fetch(GIST_API_BASE, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        description: GIST_DESCRIPTION,
+        public: false,
+        files: {
+          [BACKUP_FILENAME]: { content: contentStr }
+        }
+      })
+    });
+  } else {
+    res = await fetch(`${GIST_API_BASE}/${encodeURIComponent(targetId)}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({
+        description: GIST_DESCRIPTION,
+        files: {
+          [BACKUP_FILENAME]: { content: contentStr }
+        }
+      })
+    });
+  }
+
+  if (!res.ok) {
+    throw await translateGithubError(res);
+  }
+  const data = await res.json();
+  return {
+    gistId: String(data?.id || targetId),
+    updatedAt: payload.updatedAt,
+    scriptCount: payload.scripts.length
+  };
+}
+
+export async function pullFromGist({ token, gistId = '' }) {
+  const cleanGistId = validateGistId(gistId);
+  const headers = buildGithubHeaders(token);
+  const targetId = cleanGistId || (await findExistingBackupGist(token));
+  if (!targetId) {
+    throw new Error(`在此 GitHub 帳號下找不到既有的雲端備份（${BACKUP_FILENAME}），請先執行「上傳至雲端」`);
+  }
+
+  const res = await fetch(`${GIST_API_BASE}/${encodeURIComponent(targetId)}`, {
+    method: 'GET',
+    headers
+  });
+  if (!res.ok) {
+    throw await translateGithubError(res);
+  }
+  const data = await res.json();
+  const fileObj = data?.files?.[BACKUP_FILENAME];
+  if (!fileObj) {
+    throw new Error(`此 Gist 中未包含備份檔案（${BACKUP_FILENAME}）`);
+  }
+
+  let rawContent = typeof fileObj.content === 'string' ? fileObj.content : '';
+  if (fileObj.truncated && typeof fileObj.raw_url === 'string' && fileObj.raw_url.startsWith('https://gist.githubusercontent.com/')) {
+    const rawRes = await fetch(fileObj.raw_url, { method: 'GET' });
+    if (!rawRes.ok) {
+      throw new Error(`讀取完整雲端備份檔案失敗（HTTP ${rawRes.status}）`);
+    }
+    rawContent = await rawRes.text();
+  }
+
+  const parsed = parseCloudPayload(rawContent);
+  return {
+    gistId: String(data?.id || targetId),
+    updatedAt: parsed.updatedAt || String(data?.updated_at || ''),
+    activeScriptId: parsed.activeScriptId,
+    scripts: parsed.scripts
+  };
+}

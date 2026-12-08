@@ -206,6 +206,8 @@ export const DEFAULT_SCRIPTS = [
 // =========================================================
 export const STORAGE_KEY = 'script_forge_studio_v1';
 export const SESSION_KEY_STORAGE = 'script_forge_session_apikey_v1';
+export const CLOUD_TOKEN_SESSION_KEY = 'script_forge_session_gist_token_v1';
+export const CLOUD_TOKEN_LOCAL_KEY = 'script_forge_local_gist_token_v1';
 
 export const DEFAULT_UI_PREFS = {
   surfacePreset: 'midnight', // 'midnight' | 'obsidian' | 'sepia-dark' | 'slate-light' | 'parchment'
@@ -320,6 +322,11 @@ export let appState = {
     autoFallback: true,
     autoUpdateCharacterStatus: true,
     autoUpdateClues: true
+  },
+  cloudSync: {
+    gistId: '',
+    lastSyncedAt: '',
+    persistToken: false
   }
 };
 

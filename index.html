@@ -681,6 +681,45 @@
           </label>
         </div>
 
+        <!-- Cloud Sync (GitHub Secret Gist) -->
+        <details open class="plot-fold p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/70 space-y-2.5">
+          <summary class="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300 select-none">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="chevron-right" class="fold-chevron w-3.5 h-3.5"></i>
+              <span>雲端存檔（GitHub Secret Gist）</span>
+            </span>
+            <span class="text-[10px] font-normal text-slate-400">私人加密空間・不含任何 API Key</span>
+          </summary>
+          <div class="pt-1 space-y-2.5">
+            <div>
+              <label for="inputCloudToken" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">GitHub Personal Access Token（僅需勾選 gist 權限）</label>
+              <div class="flex items-center gap-1.5">
+                <input id="inputCloudToken" type="password" autocomplete="off" placeholder="ghp_... 或 github_pat_..." class="flex-1 bg-white dark:bg-[#151925] border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+                <button type="button" id="btnClearCloudToken" class="px-2.5 py-1.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-300/70 dark:hover:bg-slate-700 text-xs text-slate-600 dark:text-slate-300 transition shrink-0">清除</button>
+              </div>
+              <label class="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">
+                <input id="togglePersistCloudToken" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600 cursor-pointer" />
+                <span>長期記住於本機（共用或公用電腦請勿勾選，預設關閉分頁即清除）</span>
+              </label>
+            </div>
+            <div>
+              <label for="inputCloudGistId" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Gist ID（選填）</label>
+              <input id="inputCloudGistId" type="text" autocomplete="off" placeholder="留空將自動搜尋或建立私人備份 Gist" class="w-full bg-white dark:bg-[#151925] border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btnCloudPush" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-medium transition">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>上傳至雲端</span>
+              </button>
+              <button type="button" id="btnCloudPull" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300/80 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-700 dark:text-slate-200 text-xs font-medium transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>從雲端拉回</span>
+              </button>
+            </div>
+            <div id="cloudLastSyncText" class="text-[11px] text-slate-500 dark:text-slate-400 font-mono">上次同步時間：尚未同步</div>
+          </div>
+        </details>
+
         <div id="scriptManagerList" class="space-y-2"></div>
       </div>
     </div>
@@ -872,7 +911,7 @@
   <div id="modalConfirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
     <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-sm shadow-2xl p-5 space-y-4 fade-in">
       <h4 id="confirmTitle" class="font-semibold text-base">確認操作</h4>
-      <p id="confirmMessage" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+      <p id="confirmMessage" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap"></p>
       <div class="flex justify-end gap-2">
         <button id="btnConfirmCancel" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">取消</button>
         <button id="btnConfirmOk" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-amber-600 hover:bg-amber-500 text-white transition">確認</button>

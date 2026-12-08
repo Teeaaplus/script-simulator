@@ -3,6 +3,8 @@ import {
   DEFAULT_SCRIPTS,
   STORAGE_KEY,
   SESSION_KEY_STORAGE,
+  CLOUD_TOKEN_SESSION_KEY,
+  CLOUD_TOKEN_LOCAL_KEY,
   DEFAULT_UI_PREFS,
   SURFACE_PRESETS,
   appState,
@@ -159,6 +161,20 @@ export function loadState() {
         appState.aiConfig.autoUpdateCharacterStatus = appState.aiConfig.autoUpdateCharacterStatus !== false;
         appState.aiConfig.autoUpdateClues = appState.aiConfig.autoUpdateClues !== false;
       }
+      if (parsed.cloudSync && typeof parsed.cloudSync === 'object') {
+        appState.cloudSync = {
+          gistId: String(parsed.cloudSync.gistId || '').trim().slice(0, 80),
+          lastSyncedAt: String(parsed.cloudSync.lastSyncedAt || '').slice(0, 40),
+          persistToken: Boolean(parsed.cloudSync.persistToken)
+        };
+      } else {
+        appState.cloudSync = { gistId: '', lastSyncedAt: '', persistToken: false };
+      }
+    }
+    if (!appState.cloudSync?.persistToken) {
+      try {
+        localStorage.removeItem(CLOUD_TOKEN_LOCAL_KEY);
+      } catch (e) {}
     }
     if (!appState.aiConfig.persistApiKey) {
       try {
@@ -229,13 +245,19 @@ export function saveState(showIndicator = false) {
       apiKeys: persistKey ? currentKeys : emptyKeys,
       apiKeysByBaseUrl: persistKey ? currentBaseUrlKeys : {}
     };
+    const storedCloudSync = {
+      gistId: String(appState.cloudSync?.gistId || '').trim().slice(0, 80),
+      lastSyncedAt: String(appState.cloudSync?.lastSyncedAt || '').slice(0, 40),
+      persistToken: Boolean(appState.cloudSync?.persistToken)
+    };
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       scripts: appState.scripts,
       activeScriptId: appState.activeScriptId,
       fontSize: appState.fontSize,
       theme: appState.theme,
       uiPrefs: appState.uiPrefs,
-      aiConfig: storedAiConfig
+      aiConfig: storedAiConfig,
+      cloudSync: storedCloudSync
     }));
     try {
       const hasAnySessionKey = Object.values(currentKeys).some(v => Boolean(v)) ||
@@ -366,5 +388,60 @@ export function updateStorageUsageMeter() {
   barEl.className = `h-full rounded-full transition-all duration-300 ${
     pct >= 88 ? 'bg-rose-500' : pct >= 70 ? 'bg-amber-500' : 'bg-indigo-500'
   }`;
+}
+
+export function getCloudSyncToken() {
+  const persist = Boolean(appState.cloudSync?.persistToken);
+  if (persist) {
+    try {
+      const localTok = localStorage.getItem(CLOUD_TOKEN_LOCAL_KEY);
+      if (localTok) return localTok.trim();
+    } catch (e) {}
+  }
+  try {
+    return (sessionStorage.getItem(CLOUD_TOKEN_SESSION_KEY) || '').trim();
+  } catch (e) {
+    return '';
+  }
+}
+
+export function setCloudSyncToken(token, persist = false) {
+  const cleanToken = String(token || '').trim();
+  const shouldPersist = Boolean(persist);
+  if (!appState.cloudSync || typeof appState.cloudSync !== 'object') {
+    appState.cloudSync = { gistId: '', lastSyncedAt: '', persistToken: shouldPersist };
+  } else {
+    appState.cloudSync.persistToken = shouldPersist;
+  }
+
+  if (!cleanToken) {
+    clearCloudSyncToken();
+    return;
+  }
+
+  if (shouldPersist) {
+    try {
+      localStorage.setItem(CLOUD_TOKEN_LOCAL_KEY, cleanToken);
+    } catch (e) {}
+    try {
+      sessionStorage.removeItem(CLOUD_TOKEN_SESSION_KEY);
+    } catch (e) {}
+  } else {
+    try {
+      sessionStorage.setItem(CLOUD_TOKEN_SESSION_KEY, cleanToken);
+    } catch (e) {}
+    try {
+      localStorage.removeItem(CLOUD_TOKEN_LOCAL_KEY);
+    } catch (e) {}
+  }
+}
+
+export function clearCloudSyncToken() {
+  try {
+    sessionStorage.removeItem(CLOUD_TOKEN_SESSION_KEY);
+  } catch (e) {}
+  try {
+    localStorage.removeItem(CLOUD_TOKEN_LOCAL_KEY);
+  } catch (e) {}
 }
 

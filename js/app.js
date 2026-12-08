@@ -21,8 +21,16 @@ import {
   loadState,
   saveState,
   sanitizeImportedScript,
-  updateStorageUsageMeter
+  updateStorageUsageMeter,
+  getCloudSyncToken,
+  setCloudSyncToken,
+  clearCloudSyncToken
 } from './storage.js';
+import {
+  pushToGist,
+  pullFromGist,
+  formatSyncTimestamp
+} from './cloud-sync.js';
 import {
   buildSystemPrompt,
   buildContextualFallbacks
@@ -1350,8 +1358,22 @@ function selectProviderInModal(provider, opts = {}) {
   }
 }
 
+function renderCloudSyncSection() {
+  const tokenEl = document.getElementById('inputCloudToken');
+  const persistEl = document.getElementById('togglePersistCloudToken');
+  const gistIdEl = document.getElementById('inputCloudGistId');
+  const syncTextEl = document.getElementById('cloudLastSyncText');
+  if (tokenEl) tokenEl.value = getCloudSyncToken();
+  if (persistEl) persistEl.checked = Boolean(appState.cloudSync?.persistToken);
+  if (gistIdEl) gistIdEl.value = appState.cloudSync?.gistId || '';
+  if (syncTextEl) {
+    syncTextEl.textContent = `上次同步時間：${formatSyncTimestamp(appState.cloudSync?.lastSyncedAt)}`;
+  }
+}
+
 function renderScriptManagerList() {
   updateStorageUsageMeter();
+  renderCloudSyncSection();
   const container = document.getElementById('scriptManagerList');
   container.innerHTML = appState.scripts.map(s => {
     const isActive = s.id === appState.activeScriptId;
@@ -2289,6 +2311,86 @@ function bindEvents() {
     reader.readAsText(file);
   });
 
+  // Cloud Sync (GitHub Secret Gist)
+  const syncCloudInputsToState = () => {
+    const tokenEl = document.getElementById('inputCloudToken');
+    const persistEl = document.getElementById('togglePersistCloudToken');
+    const gistIdEl = document.getElementById('inputCloudGistId');
+    const token = tokenEl ? tokenEl.value.trim() : '';
+    const persist = Boolean(persistEl?.checked);
+    const gistId = gistIdEl ? gistIdEl.value.trim().slice(0, 80) : '';
+    if (!appState.cloudSync || typeof appState.cloudSync !== 'object') {
+      appState.cloudSync = { gistId: '', lastSyncedAt: '', persistToken: false };
+    }
+    appState.cloudSync.gistId = gistId;
+    setCloudSyncToken(token, persist);
+    saveState();
+    return { token, gistId };
+  };
+
+  document.getElementById('inputCloudToken')?.addEventListener('change', syncCloudInputsToState);
+  document.getElementById('togglePersistCloudToken')?.addEventListener('change', syncCloudInputsToState);
+  document.getElementById('inputCloudGistId')?.addEventListener('change', syncCloudInputsToState);
+
+  document.getElementById('btnClearCloudToken')?.addEventListener('click', () => {
+    const tokenEl = document.getElementById('inputCloudToken');
+    if (tokenEl) tokenEl.value = '';
+    clearCloudSyncToken();
+    saveState();
+    showToast('已清除 GitHub Token', 'info');
+  });
+
+  const setCloudButtonsBusy = (busy) => {
+    const pushBtn = document.getElementById('btnCloudPush');
+    const pullBtn = document.getElementById('btnCloudPull');
+    if (pushBtn) pushBtn.disabled = busy;
+    if (pullBtn) pullBtn.disabled = busy;
+  };
+
+  document.getElementById('btnCloudPush')?.addEventListener('click', async () => {
+    const { token, gistId } = syncCloudInputsToState();
+    setCloudButtonsBusy(true);
+    try {
+      const res = await pushToGist({ token, gistId, state: appState });
+      appState.cloudSync.gistId = res.gistId;
+      appState.cloudSync.lastSyncedAt = res.updatedAt;
+      saveState();
+      renderCloudSyncSection();
+      showToast(`已上傳 ${res.scriptCount} 部劇本至私人 GitHub Gist`, 'success');
+    } catch (err) {
+      showToast(err.message || '上傳至雲端失敗', 'error');
+    } finally {
+      setCloudButtonsBusy(false);
+    }
+  });
+
+  document.getElementById('btnCloudPull')?.addEventListener('click', async () => {
+    const { token, gistId } = syncCloudInputsToState();
+    setCloudButtonsBusy(true);
+    try {
+      const pulled = await pullFromGist({ token, gistId });
+      openConfirm(
+        '確認從雲端覆蓋本機進度？',
+        `雲端備份時間：${formatSyncTimestamp(pulled.updatedAt)}\n包含劇本數量：${pulled.scripts.length} 部\n\n確認後將以雲端備份取代目前本機劇本清單。`,
+        () => {
+          abortActiveGeneration();
+          appState.scripts = pulled.scripts;
+          appState.activeScriptId = pulled.activeScriptId;
+          appState.cloudSync.gistId = pulled.gistId;
+          appState.cloudSync.lastSyncedAt = pulled.updatedAt || new Date().toISOString();
+          saveState();
+          renderAll();
+          renderScriptManagerList();
+          showToast(`已從雲端還原 ${pulled.scripts.length} 部劇本`, 'success');
+        }
+      );
+    } catch (err) {
+      showToast(err.message || '從雲端拉回失敗', 'error');
+    } finally {
+      setCloudButtonsBusy(false);
+    }
+  });
+
   const commitQuickClue = () => {
     const input = document.getElementById('inputQuickClueText');
     const text = (input ? input.value : '').trim();
@@ -2359,6 +2461,11 @@ function bindEvents() {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    const confirmEl = document.getElementById('modalConfirm');
+    if (confirmEl && !confirmEl.classList.contains('hidden')) {
+      closeConfirm();
+      return;
+    }
     const guidePop = document.getElementById('modelGuidePopover');
     if (guidePop && !guidePop.classList.contains('hidden')) return;
     for (let i = closableModals.length - 1; i >= 0; i--) {
