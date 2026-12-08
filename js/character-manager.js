@@ -41,10 +41,17 @@ export function findMatchingCharacter(characters, rawName) {
   return baseMatches.length === 1 ? baseMatches[0] : null;
 }
 
-export function previewCharacterStateSync(script, updates, { respectLock = false, includeMotivation = true } = {}) {
+export function previewCharacterStateSync(script, updates, { respectLock = false, includeMotivation = true, includeProfile = false } = {}) {
   if (!script || !Array.isArray(script.characters) || !Array.isArray(updates) || updates.length === 0) {
     return [];
   }
+
+  const pickProfileDiff = (u, target, key, maxLen) => {
+    const prev = target[key] || '';
+    const raw = includeProfile && typeof u[key] === 'string' ? u[key].trim().slice(0, maxLen) : '';
+    const next = raw || prev;
+    return { prev, next, changed: Boolean(raw && next !== prev) };
+  };
 
   const seenIds = new Set();
   const changes = [];
@@ -69,15 +76,32 @@ export function previewCharacterStateSync(script, updates, { respectLock = false
     const nextActive = typeof parsedActive === 'boolean' ? parsedActive : prevActive;
     const activeChanged = typeof parsedActive === 'boolean' && nextActive !== prevActive;
 
+    const roleDiff = pickProfileDiff(u, target, 'role', 120);
+    const appDiff = pickProfileDiff(u, target, 'appearance', 400);
+    const phyDiff = pickProfileDiff(u, target, 'physique', 200);
+    const traitsDiff = pickProfileDiff(u, target, 'traits', 400);
+
     const prevMotivation = target.motivation || '';
-    const note = includeMotivation && typeof u.motivationNote === 'string' ? u.motivationNote.trim().slice(0, 300) : '';
+    const directMot = includeProfile && includeMotivation && typeof u.motivation === 'string'
+      ? u.motivation.trim().slice(0, 800)
+      : '';
+    const note = !directMot && includeMotivation && typeof u.motivationNote === 'string'
+      ? u.motivationNote.trim().slice(0, 300)
+      : '';
     let nextMotivation = prevMotivation;
-    if (note && !prevMotivation.includes(note)) {
+    if (directMot) {
+      nextMotivation = directMot;
+    } else if (note && !prevMotivation.includes(note)) {
       nextMotivation = (prevMotivation.trim() ? `${prevMotivation.trim()}（轉折：${note}）` : note).slice(0, 800);
     }
     const motivationChanged = nextMotivation !== prevMotivation;
 
-    if (!statusChanged && !outfitChanged && !activeChanged && !motivationChanged) continue;
+    if (
+      !statusChanged && !outfitChanged && !activeChanged && !motivationChanged &&
+      !roleDiff.changed && !appDiff.changed && !phyDiff.changed && !traitsDiff.changed
+    ) {
+      continue;
+    }
     seenIds.add(target.id);
     changes.push({
       id: target.id,
@@ -85,6 +109,10 @@ export function previewCharacterStateSync(script, updates, { respectLock = false
       prevStatus, nextStatus, statusChanged,
       prevOutfit, nextOutfit, outfitChanged,
       prevActive, nextActive, activeChanged,
+      prevRole: roleDiff.prev, nextRole: roleDiff.next, roleChanged: roleDiff.changed,
+      prevAppearance: appDiff.prev, nextAppearance: appDiff.next, appearanceChanged: appDiff.changed,
+      prevPhysique: phyDiff.prev, nextPhysique: phyDiff.next, physiqueChanged: phyDiff.changed,
+      prevTraits: traitsDiff.prev, nextTraits: traitsDiff.next, traitsChanged: traitsDiff.changed,
       prevMotivation, nextMotivation, motivationNote: note, motivationChanged
     });
   }
@@ -107,6 +135,10 @@ export function applyCharacterStateSync(script, updates, options = {}) {
       target.outfitUpdated = true;
     }
     if (ch.activeChanged) target.active = ch.nextActive;
+    if (ch.roleChanged) target.role = ch.nextRole;
+    if (ch.appearanceChanged) target.appearance = ch.nextAppearance;
+    if (ch.physiqueChanged) target.physique = ch.nextPhysique;
+    if (ch.traitsChanged) target.traits = ch.nextTraits;
     if (ch.motivationChanged) target.motivation = ch.nextMotivation;
   }
   return changes;

@@ -62,10 +62,11 @@ export function setEngineHooks(hooks = {}) {
   Object.assign(engineHooks, hooks);
 }
 
-const formatRecentTranscript = (validMsgs, limit = 25) => validMsgs.slice(-limit).map((m, i) => {
+const formatRecentTranscript = (validMsgs, limit = 25, maxChars = 220) => validMsgs.slice(-limit).map((m, i) => {
   const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
-  const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, 220);
-  return `${i + 1}. [${roleLabel}] ${clean}`;
+  const actPrefix = m._actTitle ? `${m._actTitle}·` : '';
+  const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, maxChars);
+  return `${i + 1}. [${actPrefix}${roleLabel}] ${clean}`;
 }).join('\n');
 
 const extractSceneHint = (scene, fallback = '現場') =>
@@ -404,23 +405,67 @@ ${formatRecentTranscript(validMsgs, 25)}`;
   }
 }
 
-function confirmAndApplyCharacterSync(script, updates, { emptyMsg, confirmTitle, successMsg }) {
-  const changes = previewCharacterStateSync(script, updates);
+function collectCharacterRelevantMessages(script, targetChar, { maxTotal = 20, maxRecent = 12 } = {}) {
+  const acts = Array.isArray(script?.acts) && script.acts.length > 0
+    ? script.acts
+    : [{ id: 'act-1', title: '第一幕', messages: Array.isArray(script?.messages) ? script.messages : [] }];
+  const multiAct = acts.length > 1;
+  const isProtag = script?.characters?.[0]?.id === targetChar?.id;
+
+  const allEntries = [];
+  acts.forEach((act) => {
+    const msgs = Array.isArray(act?.messages) ? act.messages : [];
+    msgs.forEach((m) => {
+      if (!m || m.isError || !String(m.content || '').trim()) return;
+      allEntries.push({
+        msg: multiAct ? { ...m, _actTitle: act.title || '' } : m,
+        actId: act.id
+      });
+    });
+  });
+  if (allEntries.length === 0) return [];
+
+  const activeEntries = allEntries.filter(e => e.actId === script.activeActId);
+  const recentSource = activeEntries.length > 0 ? activeEntries : allEntries;
+  const recentSet = new Set(recentSource.slice(-maxRecent));
+
+  const earlierCap = Math.max(0, maxTotal - recentSet.size);
+  const earlierMatches = [];
+  for (let i = allEntries.length - 1; i >= 0 && earlierMatches.length < earlierCap; i--) {
+    const entry = allEntries[i];
+    if (recentSet.has(entry)) continue;
+    const hit = isCharacterMentionedInText(targetChar, entry.msg.content) || (isProtag && entry.msg.role === 'ai');
+    if (hit) earlierMatches.push(entry);
+  }
+  const pickedSet = new Set([...earlierMatches, ...recentSet]);
+  return allEntries.filter(e => pickedSet.has(e)).map(e => e.msg);
+}
+
+function confirmAndApplyCharacterSync(script, updates, { emptyMsg, confirmTitle, successMsg, syncOptions = {} }) {
+  const changes = previewCharacterStateSync(script, updates, syncOptions);
   if (changes.length === 0) {
     engineHooks.showToast(emptyMsg, 'info');
     return;
   }
   const previewLines = changes.map(ch => {
     const parts = [`• ${ch.name}`];
+    if (ch.roleChanged) parts.push(`  身分：「${ch.prevRole || '未設定'}」→「${ch.nextRole}」`);
+    if (ch.activeChanged) parts.push(`  出場：${ch.prevActive ? '在場' : '離場'} → ${ch.nextActive ? '在場' : '離場'}`);
     if (ch.statusChanged) parts.push(`  狀態：「${ch.prevStatus || '未設定'}」→「${ch.nextStatus}」`);
     if (ch.outfitChanged) parts.push(`  服裝：「${ch.prevOutfit || '未設定'}」→「${ch.nextOutfit}」`);
-    if (ch.activeChanged) parts.push(`  出場：${ch.prevActive ? '在場' : '離場'} → ${ch.nextActive ? '在場' : '離場'}`);
-    if (ch.motivationChanged) parts.push(`  動機補充：${ch.motivationNote}`);
+    if (ch.appearanceChanged) parts.push(`  外表：「${ch.prevAppearance || '未設定'}」→「${ch.nextAppearance}」`);
+    if (ch.physiqueChanged) parts.push(`  身材：「${ch.prevPhysique || '未設定'}」→「${ch.nextPhysique}」`);
+    if (ch.traitsChanged) parts.push(`  性格：「${ch.prevTraits || '未設定'}」→「${ch.nextTraits}」`);
+    if (ch.motivationChanged) {
+      parts.push(ch.motivationNote
+        ? `  動機補充：${ch.motivationNote}`
+        : `  動機：「${ch.prevMotivation || '未設定'}」→「${ch.nextMotivation}」`);
+    }
     return parts.join('\n');
   }).join('\n');
 
   engineHooks.openConfirm(confirmTitle(changes.length), previewLines, () => {
-    applyCharacterStateSync(script, updates);
+    applyCharacterStateSync(script, updates, syncOptions);
     saveState(true);
     engineHooks.renderCharactersTab();
     engineHooks.showToast(successMsg(changes.length), 'success');
@@ -493,9 +538,10 @@ export async function handleSyncSingleCharacterStatus(charId, triggerBtn = null)
   const script = getActiveScript();
   const targetChar = script?.characters?.find(c => c.id === charId);
   if (!targetChar) return;
-  const validMsgs = getRecentValidMessagesAcrossActs(script);
-  if (validMsgs.length === 0) {
-    engineHooks.showToast('目前尚無對話紀錄可供推斷人物狀態', 'warn');
+  const summaryText = getCompiledStorySummary(script);
+  const relevantMsgs = collectCharacterRelevantMessages(script, targetChar);
+  if (relevantMsgs.length === 0 && !summaryText) {
+    engineHooks.showToast('目前尚無對話紀錄或前情提要可供整理人物檔案', 'warn');
     return;
   }
 
@@ -505,46 +551,71 @@ export async function handleSyncSingleCharacterStatus(charId, triggerBtn = null)
     let updates;
 
     if (appState.aiConfig.provider === 'mock') {
-      const recentText = validMsgs.slice(-4).map(m => String(m.content || '')).join('\n');
+      const recentText = relevantMsgs.slice(-4).map(m => String(m.content || '')).join('\n');
       const mentioned = isCharacterMentionedInText(targetChar, recentText);
       const isActive = isProtag ? true : mentioned;
       const sceneHint = extractSceneHint(script.currentScene);
       const nextStatus = mentioned
         ? `於「${sceneHint}」剛完成互動`
         : (isActive ? `於「${sceneHint}」留意局勢` : '暫離現場待命');
-      updates = [{ name: targetChar.name, status: nextStatus.slice(0, 24), outfit: '', active: isActive, motivationNote: '' }];
+      updates = [{ name: targetChar.name, status: nextStatus.slice(0, 24), outfit: '', active: isActive, motivation: '' }];
     } else {
-      const prompt = `請根據以下劇本最近對話紀錄，專門推斷角色「${targetChar.name}」此刻的最新個人狀態，並「僅輸出純 JSON 物件」（不要輸出任何解釋文字或 Markdown 標記）：
+      const cluesBlock = Array.isArray(script.clues) && script.clues.length > 0
+        ? script.clues.map((c, i) => `${i + 1}. ${c}`).join('；')
+        : '（無）';
+      const transcriptBlock = relevantMsgs.length > 0
+        ? formatRecentTranscript(relevantMsgs, 20, 550)
+        : '（暫無對話紀錄，請依前情提要推斷）';
+
+      const prompt = `請根據以下劇本的【前情提要】、【關鍵線索】與【相關劇情對話】，專門為角色「${targetChar.name}」進行完整個人檔案整理與同步，並「僅輸出純 JSON 物件」（不要輸出任何解釋文字或 Markdown 標記）：
 {
   "name": "${targetChar.name}",
-  "status": "最新狀態、姿勢與情緒（24字內）",
-  "outfit": "若近期劇情中服裝或穿戴有變化請填最新服裝，若無變化請留空字串",
-  "active": true,
-  "motivationNote": "僅在該角色對主角的態度、立場或目標有重大轉折時填寫，否則留空字串"
+  "role": "若劇情揭露了新身分或目前定位有空白可補充請填寫，無變化請留空字串",
+  "appearance": "若欄位空白且劇情曾描寫外表特徵，或近期外貌有明顯變化（如受傷、變裝）請整理填寫，無變化請留空字串",
+  "physique": "若欄位空白且劇情曾描寫身材體態請補全，無變化請留空字串",
+  "outfit": "若近期劇情中服裝、配飾或衣物狀態（換裝、破損、淋濕等）有變化或目前空白有據可填，請填最新服裝，無變化請留空字串",
+  "status": "最新即時狀態、位置與情緒（25字內；無變化請留空字串）",
+  "traits": "若劇情展現了新性格側面或目前空白請補全整合，無變化請留空字串",
+  "motivation": "若角色對主角態度、關係親疏、秘密或目標有進展或轉折，請整併舊動機寫出完整新版（80字內），無變化請留空字串",
+  "active": true
 }
+
+【重要規則】
+1. 僅依據提供的劇情與摘要事實填寫，嚴禁憑空捏造劇情沒提到的設定。
+2. 某欄位若與「目標角色現況」完全一致、沒有新細節或轉折，請務必輸出空字串 ""（不要原封不動照抄舊文字）。
+3. 若舊設定已有完整細節、劇情只是補充新進展（如關係深化、秘密揭露），請在保留重要舊脈絡的前提下整併改寫，不要洗掉關鍵設定。
 
 【劇本】${script.title}
 【當前場景】${script.currentScene || '（未設定）'}
-【目標角色現況】
-- 姓名：${targetChar.name}${isProtag ? '（主角）' : ''}（${targetChar.role || '未定'}）
-- 目前在場：${targetChar.active !== false ? 'true' : 'false'}
-- 目前狀態：${targetChar.status || '未設定'}
-- 目前服裝：${targetChar.outfit || '未設定'}
-- 性格與動機：${[targetChar.traits, targetChar.motivation].filter(Boolean).join('｜') || '無'}
+【前情提要】
+${summaryText || '（無）'}
+【關鍵線索 / 劇情變數】${cluesBlock}
 
-【近期對話紀錄】
-${formatRecentTranscript(validMsgs, 25)}`;
-      const parsedList = parseCharacterSyncJson(await requestSingleTurnPrompt(prompt, `整理「${targetChar.name}」狀態`, 0.3));
+【目標角色現況】
+- 姓名：${targetChar.name}${isProtag ? '（主角）' : ''}
+- 身分 / 定位：${targetChar.role || '（空白）'}
+- 目前在場：${targetChar.active !== false ? 'true' : 'false'}
+- 目前狀態：${targetChar.status || '（空白）'}
+- 目前服裝：${targetChar.outfit || '（空白）'}
+- 外表特徵：${targetChar.appearance || '（空白）'}
+- 身材體態：${targetChar.physique || '（空白）'}
+- 性格特徵：${targetChar.traits || '（空白）'}
+- 動機與關係：${targetChar.motivation || '（空白）'}
+
+【相關劇情與近期對話】
+${transcriptBlock}`;
+      const parsedList = parseCharacterSyncJson(await requestSingleTurnPrompt(prompt, `整理「${targetChar.name}」檔案`, 0.3));
       updates = parsedList[0] && typeof parsedList[0] === 'object' ? [{ ...parsedList[0], name: targetChar.name }] : [];
     }
 
     confirmAndApplyCharacterSync(script, updates, {
-      emptyMsg: `「${targetChar.name}」目前狀態已與最新劇情一致，無需變更`,
-      confirmTitle: () => `確認更新「${targetChar.name}」的最新狀態？`,
-      successMsg: () => `已更新「${targetChar.name}」的最新狀態`
+      emptyMsg: `「${targetChar.name}」的個人檔案已與最新劇情一致，無需變更`,
+      confirmTitle: () => `確認更新「${targetChar.name}」的個人檔案？`,
+      successMsg: () => `已更新「${targetChar.name}」的個人檔案`,
+      syncOptions: { includeProfile: true }
     });
   } catch (err) {
-    engineHooks.showToast(err.message || '整理人物狀態失敗', 'error');
+    engineHooks.showToast(err.message || '整理人物檔案失敗', 'error');
   } finally {
     stopBtn();
   }

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { appState, DEFAULT_SCRIPTS } from '../js/state.js';
 import {
   reorderCharacters,
   parseCharacterSyncJson,
@@ -7,6 +8,7 @@ import {
   applyCharacterStatusUpdates,
   insertNewCharactersBelowProtagonist
 } from '../js/character-manager.js';
+import { setEngineHooks, handleSyncSingleCharacterStatus } from '../js/story-engine.js';
 
 function makeCharsScript() {
   return {
@@ -160,4 +162,190 @@ test('parseCharacterSyncJson handles single object and applyCharacterStateSync u
   assert.equal(script.characters[0].status, '警戒中');
   assert.equal(script.characters[0].outfit, '黑風衣');
   assert.equal(script.characters[0].active, true);
+});
+
+test('applyCharacterStateSync supports includeProfile fields and preserves empty strings', () => {
+  const script = {
+    characters: [
+      {
+        id: 'c2',
+        name: '希爾薇婭',
+        role: '魔女',
+        appearance: '',
+        physique: '纖細修長',
+        outfit: '紫袍',
+        status: '冷靜觀察',
+        traits: '外冷內熱',
+        motivation: '守護永夜之塔秘密',
+        active: true
+      }
+    ]
+  };
+
+  // Without includeProfile -> profile fields are ignored
+  applyCharacterStateSync(script, [
+    { name: '希爾薇婭', role: '不應更新', appearance: '不應更新', status: '微微笑著' }
+  ]);
+  assert.equal(script.characters[0].role, '魔女');
+  assert.equal(script.characters[0].appearance, '');
+  assert.equal(script.characters[0].status, '微微笑著');
+
+  // With includeProfile: true -> updates non-empty profile fields & integrates motivation, preserves empty physique
+  const changes = applyCharacterStateSync(script, [
+    {
+      name: '希爾薇婭',
+      role: '永夜之塔守護者（暗中庇護主角）',
+      appearance: '銀白長髮、左眼角有淚痣',
+      physique: '',
+      outfit: '暗紫色貼身禮服',
+      status: '',
+      traits: '外冷內熱、在主角面前格外溫柔依戀',
+      motivation: '守護永夜之塔秘密並暗中保護主角免受議會追查'
+    }
+  ], { includeProfile: true });
+
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].roleChanged, true);
+  assert.equal(changes[0].appearanceChanged, true);
+  assert.equal(changes[0].physiqueChanged, false);
+  assert.equal(changes[0].outfitChanged, true);
+  assert.equal(changes[0].traitsChanged, true);
+  assert.equal(changes[0].motivationChanged, true);
+
+  assert.equal(script.characters[0].role, '永夜之塔守護者（暗中庇護主角）');
+  assert.equal(script.characters[0].appearance, '銀白長髮、左眼角有淚痣');
+  assert.equal(script.characters[0].physique, '纖細修長');
+  assert.equal(script.characters[0].outfit, '暗紫色貼身禮服');
+  assert.equal(script.characters[0].status, '微微笑著');
+  assert.equal(script.characters[0].traits, '外冷內熱、在主角面前格外溫柔依戀');
+  assert.equal(script.characters[0].motivation, '守護永夜之塔秘密並暗中保護主角免受議會追查');
+});
+
+test('handleSyncSingleCharacterStatus collects cross-act mentions, summary, clues, >220 chars, and updates dossier', async () => {
+  const origFetch = globalThis.fetch;
+  const prevConfig = structuredClone(appState.aiConfig);
+  const prevScripts = appState.scripts;
+  const prevActiveId = appState.activeScriptId;
+
+  const longPrefix = '開場環境描寫與氣氛鋪陳。'.repeat(22); // > 240 chars before target character details
+  const script = structuredClone(DEFAULT_SCRIPTS[0]);
+  script.summaryPages = [
+    { id: 'sum-1', title: '第 1 頁', content: '議會特使突襲時，希爾薇婭在書桌下庇護了主角。', enabled: true }
+  ];
+  script.activeSummaryPageId = 'sum-1';
+  script.storySummary = script.summaryPages[0].content;
+  script.clues = ['希爾薇婭交給主角的銀色塔鑰'];
+  script.characters = [
+    { id: 'c1', name: '主角', role: '旅人', status: '觀察中', active: true },
+    {
+      id: 'c2',
+      name: '希爾薇婭',
+      role: '神秘女主人',
+      appearance: '',
+      physique: '',
+      outfit: '居家睡袍',
+      status: '神色莫測',
+      traits: '',
+      motivation: '試探主角來歷',
+      active: true
+    }
+  ];
+  script.acts = [
+    {
+      id: 'act-1',
+      title: '第一幕',
+      scene: '永夜之塔書房',
+      messages: [
+        {
+          id: 'm1',
+          role: 'ai',
+          content: `${longPrefix}此時希爾薇婭換上了銀線刺繡的暗紅晚禮服，右肩留下一道淺淺傷痕。`
+        }
+      ],
+      snapshots: []
+    },
+    {
+      id: 'act-2',
+      title: '第二幕',
+      scene: '鐘樓頂層',
+      messages: [
+        { id: 'm2', role: 'user', content: '我望向窗外夜色，思索下一步行動。' }
+      ],
+      snapshots: []
+    }
+  ];
+  script.activeActId = 'act-2';
+  script.messages = script.acts[1].messages;
+
+  let capturedPrompt = '';
+  let confirmPreview = '';
+  let renderCount = 0;
+  setEngineHooks({
+    openConfirm: (_title, msg, onOk) => {
+      confirmPreview = msg;
+      onOk();
+    },
+    renderCharactersTab: () => { renderCount++; },
+    showToast: () => {}
+  });
+
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    capturedPrompt = body.messages[0].content;
+    return new Response(
+      JSON.stringify({
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              name: '希爾薇婭',
+              role: '永夜之塔主宰（主角秘密盟友）',
+              appearance: '右肩帶有淺淺傷痕',
+              physique: '',
+              outfit: '銀線刺繡暗紅晚禮服',
+              status: '暫留書房掩護主角行動',
+              traits: '冷靜果斷、暗中護短',
+              motivation: '保護主角避開議會耳目並共探塔頂秘密',
+              active: false
+            })
+          }
+        }]
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  try {
+    appState.scripts = [script];
+    appState.activeScriptId = script.id;
+    appState.aiConfig.provider = 'openai';
+    appState.aiConfig.baseUrl = 'https://api.openai.com/v1';
+    appState.aiConfig.apiKeysByBaseUrl['https://api.openai.com/v1'] = 'sk-test-char-dossier';
+
+    await handleSyncSingleCharacterStatus('c2', null);
+
+    // Verify prompt got summary, clues, cross-act mention from act-1, and details past 220 chars
+    assert.match(capturedPrompt, /議會特使突襲時，希爾薇婭在書桌下庇護了主角/);
+    assert.match(capturedPrompt, /希爾薇婭交給主角的銀色塔鑰/);
+    assert.match(capturedPrompt, /第一幕·GM/);
+    assert.match(capturedPrompt, /銀線刺繡的暗紅晚禮服，右肩留下一道淺淺傷痕/);
+
+    // Verify preview & applied dossier fields
+    assert.match(confirmPreview, /身分：「神秘女主人」→「永夜之塔主宰（主角秘密盟友）」/);
+    assert.match(confirmPreview, /外表：「未設定」→「右肩帶有淺淺傷痕」/);
+    assert.match(confirmPreview, /性格：「未設定」→「冷靜果斷、暗中護短」/);
+
+    const updated = script.characters[1];
+    assert.equal(updated.role, '永夜之塔主宰（主角秘密盟友）');
+    assert.equal(updated.appearance, '右肩帶有淺淺傷痕');
+    assert.equal(updated.outfit, '銀線刺繡暗紅晚禮服');
+    assert.equal(updated.traits, '冷靜果斷、暗中護短');
+    assert.equal(updated.motivation, '保護主角避開議會耳目並共探塔頂秘密');
+    assert.equal(updated.active, false);
+    assert.equal(renderCount, 1);
+  } finally {
+    globalThis.fetch = origFetch;
+    appState.aiConfig = prevConfig;
+    appState.scripts = prevScripts;
+    appState.activeScriptId = prevActiveId;
+  }
 });

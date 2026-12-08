@@ -560,7 +560,7 @@ function renderCharactersTab() {
               </div>
             </div>
             <div class="flex items-center gap-0.5 shrink-0">
-              <button type="button" data-sync-one-char="${escapeHtml(c.id)}" class="char-sync-one-btn" title="依近期劇情單獨整理「${escapeHtml(c.name)}」的在場、狀態與服裝" aria-label="整理${escapeHtml(c.name)}狀態">
+              <button type="button" data-sync-one-char="${escapeHtml(c.id)}" class="char-sync-one-btn" title="依全劇劇情與前情提要，深度整理「${escapeHtml(c.name)}」的完整個人檔案（先預覽再套用）" aria-label="整理${escapeHtml(c.name)}個人檔案">
                 <i data-lucide="sparkles" class="w-3 h-3"></i>
                 <span>整理</span>
               </button>
