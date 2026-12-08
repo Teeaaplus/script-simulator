@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   reorderCharacters,
   parseCharacterSyncJson,
-  applyCharacterStateSync
+  applyCharacterStateSync,
+  applyCharacterStatusUpdates,
+  insertNewCharactersBelowProtagonist
 } from '../js/character-manager.js';
 
 function makeCharsScript() {
@@ -87,4 +89,43 @@ test('applyCharacterStateSync updates status/active/motivationNote safely, ignor
   // 霍克警長 updated active only, status preserved
   assert.equal(script.characters[2].active, true);
   assert.equal(script.characters[2].status, '巡邏中');
+});
+
+test('applyCharacterStatusUpdates matches parenthetical names, syncs active presence even when statusLocked, and prevents duplicate insert', () => {
+  const script = {
+    characters: [
+      { id: 'c1', name: '主角', role: '主角', status: '清醒', outfit: '黑衣', active: true, statusLocked: false },
+      { id: 'c2', name: '法蘭西絲卡（夜之女王）', role: '女王', status: '審視眾人', outfit: '黑紗禮服', active: true, statusLocked: true },
+      { id: 'c3', name: '希爾薇婭', role: '魔女', status: '在外候命', outfit: '紫袍', active: false, statusLocked: false }
+    ]
+  };
+
+  // AI refers to 法蘭西絲卡 without parenthetical suffix and leaves statusLocked character's status/outfit untouched while updating active
+  const updated = applyCharacterStatusUpdates(script, [
+    { name: '法蘭西絲卡', active: false, status: '不應被覆蓋', outfit: '不應換裝' },
+    { name: '希爾薇婭', active: 'true', status: '推門入內' }
+  ]);
+
+  assert.equal(updated.length, 2);
+  assert.equal(script.characters[1].active, false);
+  assert.equal(script.characters[1].status, '審視眾人');
+  assert.equal(script.characters[1].outfit, '黑紗禮服');
+  assert.equal(script.characters[2].active, true);
+  assert.equal(script.characters[2].status, '推門入內');
+
+  // applyCharacterStateSync also matches parenthetical names and respects respectLock
+  const synced = applyCharacterStateSync(script, [
+    { name: '法蘭西絲卡', active: true, status: '鎖定狀態不可改' }
+  ], { respectLock: true });
+  assert.equal(synced.length, 1);
+  assert.equal(script.characters[1].active, true);
+  assert.equal(script.characters[1].status, '審視眾人');
+
+  // Prevents inserting duplicate character when base name already exists with parenthetical suffix
+  const added = insertNewCharactersBelowProtagonist(script, [
+    { name: '法蘭西絲卡', role: '重複體' },
+    { name: '新角色艾琳', role: '侍女' }
+  ]);
+  assert.equal(added.length, 1);
+  assert.equal(added[0].name, '新角色艾琳');
 });

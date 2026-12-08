@@ -586,5 +586,23 @@ export function renameAct(script, actId, newTitle) {
   return act;
 }
 
+export function deleteAct(script, actId) {
+  if (!script || typeof script !== 'object') return null;
+  syncActiveActFromScript(script);
+  if (!Array.isArray(script.acts) || script.acts.length <= 1) return null;
+  const idx = script.acts.findIndex(a => a.id === actId);
+  if (idx === -1) return null;
+  const [deletedAct] = script.acts.splice(idx, 1);
+  let activeAct = script.acts.find(a => a.id === script.activeActId);
+  if (!activeAct) {
+    activeAct = script.acts[Math.max(0, idx - 1)] || script.acts[0];
+  }
+  script.activeActId = activeAct.id;
+  script.currentScene = activeAct.scene || '';
+  script.messages = Array.isArray(activeAct.messages) ? activeAct.messages : (activeAct.messages = []);
+  script.snapshots = Array.isArray(activeAct.snapshots) ? activeAct.snapshots : (activeAct.snapshots = []);
+  return { deletedAct, activeAct };
+}
+
 appState.scripts.forEach(s => ensureScriptActs(s));
 

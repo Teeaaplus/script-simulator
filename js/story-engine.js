@@ -18,7 +18,8 @@ import {
   applyCharacterStatusUpdates,
   parseCharacterSyncJson,
   previewCharacterStateSync,
-  applyCharacterStateSync
+  applyCharacterStateSync,
+  stripParentheticalName
 } from './character-manager.js';
 import { createSnapshot } from './timeline.js';
 import { callRealGemini } from './providers/gemini.js';
@@ -192,15 +193,104 @@ export async function handleAutoSummarize() {
   }
 }
 
+function getRecentValidMessagesAcrossActs(script) {
+  const current = getValidStoryMessages(script);
+  if (current.length > 0 || !Array.isArray(script?.acts) || script.acts.length === 0) {
+    return current;
+  }
+  const activeIdx = script.acts.findIndex(a => a.id === script.activeActId);
+  const orderedActs = [];
+  for (let i = activeIdx - 1; i >= 0; i--) orderedActs.push(script.acts[i]);
+  for (let i = script.acts.length - 1; i > activeIdx; i--) orderedActs.push(script.acts[i]);
+  for (const act of orderedActs) {
+    const msgs = Array.isArray(act?.messages) ? act.messages.filter(m => m && !m.isError) : [];
+    if (msgs.length > 0) return msgs;
+  }
+  return [];
+}
+
+function isCharacterMentionedInText(charObj, text) {
+  const lowerText = String(text || '').toLowerCase();
+  const full = String(charObj?.name || '').trim().toLowerCase();
+  if (full && lowerText.includes(full)) return true;
+  const base = stripParentheticalName(charObj?.name);
+  return Boolean(base && base.length >= 2 && lowerText.includes(base));
+}
+
+export async function syncCharactersForNewAct({ nextScene = '' } = {}) {
+  const script = getActiveScript();
+  if (!script || !Array.isArray(script.characters) || script.characters.length === 0) return 0;
+  const validMsgs = getValidStoryMessages(script);
+  if (validMsgs.length === 0) return 0;
+
+  try {
+    const cfg = appState.aiConfig;
+    const prevScene = script.currentScene || '（未設定）';
+    const targetScene = String(nextScene || script.currentScene || '').trim() || '（未設定）';
+    let updates;
+
+    if (cfg.provider === 'mock') {
+      const recentText = validMsgs.slice(-4).map(m => String(m.content || '')).join('\n');
+      const sceneHint = targetScene.split(/[・·（(]/)[0].trim().slice(0, 8) || '新場景';
+      updates = script.characters.map((c, idx) => {
+        const mentioned = isCharacterMentionedInText(c, recentText);
+        const isActive = idx === 0 ? true : mentioned;
+        const nextStatus = isActive ? `前往「${sceneHint}」展開新一幕` : (c.status || '暫離現場');
+        return {
+          name: c.name,
+          status: nextStatus.slice(0, 15),
+          active: isActive,
+          motivationNote: ''
+        };
+      });
+    } else {
+      const recentTranscript = validMsgs.slice(-25).map((m, i) => {
+        const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
+        const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+        return `${i + 1}. [${roleLabel}] ${clean}`;
+      }).join('\n');
+      const charLines = script.characters.map((c, idx) =>
+        `- ${c.name}${idx === 0 ? '（主角）' : ''}（${c.role || '未定'}）| 目前狀態：${c.status || '未設定'} | 目前在場：${c.active !== false ? 'true' : 'false'}`
+      ).join('\n');
+      const prompt = `劇本即將從上一幕切換至新一幕，請根據上一幕尾聲對話與新一幕初始場景，推斷每位現有角色在新一幕開場時是否在場（active）以及最新狀態（status，15字內）。主角原則上保持 active: true（除非劇情明確離開或昏迷失蹤）；已在上一幕離開或未隨行前往新場景的角色請設為 active: false。請「僅輸出純 JSON 陣列」（不要輸出任何解釋文字或 Markdown 標記）：
+[
+  {
+    "name": "現有角色姓名",
+    "active": true,
+    "status": "新一幕開場狀態（15字內）"
+  }
+]
+
+【劇本】${script.title}
+【上一幕最終場景】${prevScene}
+【新一幕初始場景】${targetScene}
+【前情提要】${script.storySummary || '（無）'}
+【現有角色清單】
+${charLines}
+
+【上一幕近期對話】
+${recentTranscript}`;
+      const rawReply = await requestSingleTurnPrompt(prompt, '同步新一幕在場人物', 0.3);
+      updates = parseCharacterSyncJson(rawReply);
+    }
+
+    const changes = applyCharacterStateSync(script, updates, { respectLock: true });
+    if (changes.length > 0) saveState(true);
+    return changes.length;
+  } catch (err) {
+    return 0;
+  }
+}
+
 export async function handleSyncCharacterStatus() {
   const script = getActiveScript();
   if (!script || !Array.isArray(script.characters) || script.characters.length === 0) {
     engineHooks.showToast('目前尚無人物可整理', 'warn');
     return;
   }
-  const validMsgs = getValidStoryMessages(script);
+  const validMsgs = getRecentValidMessagesAcrossActs(script);
   if (validMsgs.length === 0) {
-    engineHooks.showToast('目前幕次尚無對話紀錄可供推斷人物狀態', 'warn');
+    engineHooks.showToast('目前尚無對話紀錄可供推斷人物狀態', 'warn');
     return;
   }
 
@@ -212,9 +302,9 @@ export async function handleSyncCharacterStatus() {
     if (cfg.provider === 'mock') {
       const recentText = validMsgs.slice(-4).map(m => String(m.content || '')).join('\n');
       const sceneHint = (script.currentScene || '現場').split(/[・·（(]/)[0].trim().slice(0, 8) || '現場';
-      updates = script.characters.map(c => {
-        const mentioned = recentText.includes(c.name);
-        const isActive = mentioned || c.active !== false;
+      updates = script.characters.map((c, idx) => {
+        const mentioned = isCharacterMentionedInText(c, recentText);
+        const isActive = idx === 0 ? true : mentioned;
         const nextStatus = mentioned
           ? `剛參與「${sceneHint}」關鍵互動`
           : (isActive ? `於「${sceneHint}」戒備觀望` : c.status || '暫離現場待命');

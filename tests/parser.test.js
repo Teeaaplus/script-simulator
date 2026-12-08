@@ -344,3 +344,17 @@ test('normalizeGeminiContents merges consecutive same-role turns and ensures lea
   assert.match(normalized[2].parts[0].text, /\[導演指令\] 讓他突然回頭/);
   assert.equal(normalized[3].role, 'model');
 });
+
+test('parseAiOutput extracts active presence booleans from character_updates including active-only entries', () => {
+  const sampleScript = structuredClone(DEFAULT_SCRIPTS[0]);
+  const raw = `門扉合上，眾人各自散去。
+<character_updates>[{"name":"法蘭西絲卡","active":false},{"name":"希爾薇婭","active":"true","status":"悄然現身"}]</character_updates>
+<suggestions>A | B | C</suggestions>
+<director_ideas>D | E | F</director_ideas>`;
+
+  const parsed = parseAiOutput(raw, '', sampleScript);
+  assert.deepEqual(parsed.characterUpdates, [
+    { name: '法蘭西絲卡', active: false },
+    { name: '希爾薇婭', active: true, status: '悄然現身' }
+  ]);
+});

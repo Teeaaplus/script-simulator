@@ -56,25 +56,33 @@ export function generateMockThinkingAndReply(script, latestMsg, { updateStreamin
         }
       }
 
-      // Mock engine: simulate dynamic status / emotion shift for active NPC when enabled
+      // Mock engine: simulate dynamic status / emotion shift & presence changes when enabled
       let characterUpdates = [];
-      if (appState.aiConfig?.autoUpdateCharacterStatus !== false && npc && npc.id && !npc.statusLocked) {
-        const statusPool = [
-          '神情微變，戒備中透出一絲動搖',
-          '壓低嗓音，神色比剛才更為凝重',
-          '目光微閃，似乎正在暗自權衡利弊',
-          '呼吸略顯緊促，對眼前的線索格外在意'
-        ];
-        let idx = (Array.isArray(script.messages) ? script.messages.length : 0) % statusPool.length;
-        if (statusPool[idx] === npc.status) {
-          idx = (idx + 1) % statusPool.length;
+      if (appState.aiConfig?.autoUpdateCharacterStatus !== false) {
+        if (npc && npc.id && !npc.statusLocked) {
+          const statusPool = [
+            '神情微變，戒備中透出一絲動搖',
+            '壓低嗓音，神色比剛才更為凝重',
+            '目光微閃，似乎正在暗自權衡利弊',
+            '呼吸略顯緊促，對眼前的線索格外在意'
+          ];
+          let idx = (Array.isArray(script.messages) ? script.messages.length : 0) % statusPool.length;
+          if (statusPool[idx] === npc.status) {
+            idx = (idx + 1) % statusPool.length;
+          }
+          const updateItem = { name: npc.name, status: statusPool[idx] };
+          const msgCount = Array.isArray(script.messages) ? script.messages.length : 0;
+          if (msgCount % 2 === 0 && npc.outfit && !/略顯凌亂|沾染雨氣/.test(npc.outfit)) {
+            updateItem.outfit = `${npc.outfit}（衣角略顯凌亂）`;
+          }
+          if (activeChars.length > 1 && /(?:離開|離場|退下|告辭)/.test(inputText)) {
+            updateItem.active = false;
+          }
+          characterUpdates.push(updateItem);
         }
-        const updateItem = { name: npc.name, status: statusPool[idx] };
-        const msgCount = Array.isArray(script.messages) ? script.messages.length : 0;
-        if (msgCount % 2 === 0 && npc.outfit && !/略顯凌亂|沾染雨氣/.test(npc.outfit)) {
-          updateItem.outfit = `${npc.outfit}（衣角略顯凌亂）`;
+        if (offstage && inputText.includes(offstage.name)) {
+          characterUpdates.push({ name: offstage.name, active: true, status: '剛踏入現場、神情莫測' });
         }
-        characterUpdates.push(updateItem);
       }
 
       // Mock engine: simulate dynamic clue / plot variable update when enabled

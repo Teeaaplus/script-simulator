@@ -7,7 +7,8 @@ import {
   ensureScriptActs,
   createNewAct,
   switchAct,
-  renameAct
+  renameAct,
+  deleteAct
 } from '../js/state.js';
 import { loadState, saveState, sanitizeImportedScript } from '../js/storage.js';
 import { buildScriptMarkdown } from '../js/export.js';
@@ -112,4 +113,34 @@ test('createNewAct isolates context and switchAct preserves 第一幕 messages a
   assert.equal(reimported.acts.length, 2);
   assert.equal(reimported.acts[0].title, '第一幕：暴雨偵探社');
   assert.equal(reimported.acts[1].messages[0].content, '第二幕全新開場');
+});
+
+test('deleteAct deletes target act, falls back activeAct cleanly, and keeps at least one act', () => {
+  const script = structuredClone(DEFAULT_SCRIPTS[0]);
+  ensureScriptActs(script);
+  const act1 = script.acts[0];
+  const act2 = createNewAct(script, { title: '第二幕', scene: '鐘樓頂端' });
+  script.messages.push({ id: 'm-a2', role: 'ai', content: '第二幕內容' });
+  const act3 = createNewAct(script, { title: '第三幕', scene: '地下墓穴' });
+  script.messages.push({ id: 'm-a3', role: 'ai', content: '第三幕內容' });
+
+  // Switch to act2 and delete active act2 -> falls back to preceding act1
+  switchAct(script, act2.id);
+  const res1 = deleteAct(script, act2.id);
+  assert.ok(res1);
+  assert.equal(res1.deletedAct.id, act2.id);
+  assert.equal(res1.activeAct.id, act1.id);
+  assert.equal(script.activeActId, act1.id);
+  assert.equal(script.acts.length, 2);
+
+  // Delete non-active act3 -> keeps act1 active
+  const res2 = deleteAct(script, act3.id);
+  assert.ok(res2);
+  assert.equal(script.activeActId, act1.id);
+  assert.equal(script.acts.length, 1);
+
+  // Refuses deleting the last remaining act
+  const res3 = deleteAct(script, act1.id);
+  assert.equal(res3, null);
+  assert.equal(script.acts.length, 1);
 });

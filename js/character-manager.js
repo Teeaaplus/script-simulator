@@ -24,6 +24,36 @@ export const AVATAR_PRESET_CATEGORIES = [
   }
 ];
 
+function parseOptionalActive(val) {
+  if (typeof val === 'boolean') return val;
+  if (typeof val === 'string') {
+    const v = val.trim().toLowerCase();
+    if (v === 'true' || v === '在場') return true;
+    if (v === 'false' || v === '離場') return false;
+  }
+  return undefined;
+}
+
+export function stripParentheticalName(raw) {
+  return String(raw || '')
+    .replace(/\s*[（(][^）)]*[）)]\s*/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+export function findMatchingCharacter(characters, rawName) {
+  if (!Array.isArray(characters) || characters.length === 0) return null;
+  const exactKey = String(rawName || '').trim().toLowerCase();
+  if (!exactKey) return null;
+  for (const c of characters) {
+    if (String(c?.name || '').trim().toLowerCase() === exactKey) return c;
+  }
+  const baseKey = stripParentheticalName(rawName);
+  if (!baseKey) return null;
+  const baseMatches = characters.filter(c => stripParentheticalName(c?.name) === baseKey);
+  return baseMatches.length === 1 ? baseMatches[0] : null;
+}
+
 export function applyCharacterStatusUpdates(script, updates) {
   if (!script || !Array.isArray(script.characters)) return [];
   script.characters.forEach(c => {
@@ -32,25 +62,21 @@ export function applyCharacterStatusUpdates(script, updates) {
   });
   if (!Array.isArray(updates) || updates.length === 0) return [];
 
-  const byName = new Map();
-  for (const c of script.characters) {
-    const key = String(c?.name || '').trim().toLowerCase();
-    if (key && !byName.has(key)) byName.set(key, c);
-  }
-
   const seenIds = new Set();
   const updated = [];
   for (const u of updates) {
-    const key = String(u?.name || '').trim().toLowerCase();
-    const target = byName.get(key);
-    if (!target || seenIds.has(target.id) || target.statusLocked) {
+    const target = findMatchingCharacter(script.characters, u?.name);
+    if (!target || seenIds.has(target.id)) {
       continue;
     }
-    const nextStatus = String(u?.status || '').trim().slice(0, 120);
-    const nextOutfit = String(u?.outfit || '').trim().slice(0, 300);
+    const nextStatus = target.statusLocked ? '' : String(u?.status || '').trim().slice(0, 120);
+    const nextOutfit = target.statusLocked ? '' : String(u?.outfit || '').trim().slice(0, 300);
     const statusChanged = Boolean(nextStatus && target.status !== nextStatus);
     const outfitChanged = Boolean(nextOutfit && target.outfit !== nextOutfit);
-    if (!statusChanged && !outfitChanged) {
+    const prevActive = target.active !== false;
+    const parsedActive = parseOptionalActive(u?.active);
+    const activeChanged = typeof parsedActive === 'boolean' && parsedActive !== prevActive;
+    if (!statusChanged && !outfitChanged && !activeChanged) {
       continue;
     }
     seenIds.add(target.id);
@@ -64,13 +90,19 @@ export function applyCharacterStatusUpdates(script, updates) {
       target.outfit = nextOutfit;
       target.outfitUpdated = true;
     }
+    if (activeChanged) {
+      target.active = parsedActive;
+    }
     updated.push({
       id: target.id,
       name: target.name,
       prevStatus,
       status: target.status || '',
       prevOutfit,
-      outfit: target.outfit || ''
+      outfit: target.outfit || '',
+      prevActive,
+      active: target.active !== false,
+      activeChanged
     });
   }
   return updated;
@@ -87,7 +119,7 @@ export function insertNewCharactersBelowProtagonist(script, newCharacters) {
   let insertIndex = script.characters.length > 0 ? 1 : 0;
   for (const nc of newCharacters) {
     const key = nc.name.trim().toLowerCase();
-    if (!key || existingNames.has(key)) continue;
+    if (!key || existingNames.has(key) || findMatchingCharacter(script.characters, nc.name)) continue;
     existingNames.add(key);
     const charObj = {
       id: uid('c'),
@@ -185,33 +217,30 @@ export function parseCharacterSyncJson(rawText) {
   return parsed;
 }
 
-export function previewCharacterStateSync(script, updates) {
+export function previewCharacterStateSync(script, updates, { respectLock = false } = {}) {
   if (!script || !Array.isArray(script.characters) || !Array.isArray(updates) || updates.length === 0) {
     return [];
-  }
-  const byName = new Map();
-  for (const c of script.characters) {
-    const key = String(c?.name || '').trim().toLowerCase();
-    if (key && !byName.has(key)) byName.set(key, c);
   }
 
   const seenIds = new Set();
   const changes = [];
   for (const u of updates) {
     if (!u || typeof u !== 'object') continue;
-    const key = String(u.name || '').trim().toLowerCase();
-    const target = byName.get(key);
+    const target = findMatchingCharacter(script.characters, u.name);
     if (!target || seenIds.has(target.id)) continue;
     seenIds.add(target.id);
 
     const prevStatus = target.status || '';
-    const rawStatus = typeof u.status === 'string' ? u.status.trim().slice(0, 120) : '';
+    const rawStatus = (respectLock && target.statusLocked)
+      ? ''
+      : (typeof u.status === 'string' ? u.status.trim().slice(0, 120) : '');
     const nextStatus = rawStatus || prevStatus;
     const statusChanged = Boolean(rawStatus && nextStatus !== prevStatus);
 
     const prevActive = target.active !== false;
-    const nextActive = typeof u.active === 'boolean' ? u.active : prevActive;
-    const activeChanged = typeof u.active === 'boolean' && nextActive !== prevActive;
+    const parsedActive = parseOptionalActive(u.active);
+    const nextActive = typeof parsedActive === 'boolean' ? parsedActive : prevActive;
+    const activeChanged = typeof parsedActive === 'boolean' && nextActive !== prevActive;
 
     const prevMotivation = target.motivation || '';
     const note = typeof u.motivationNote === 'string' ? u.motivationNote.trim().slice(0, 300) : '';
@@ -240,8 +269,8 @@ export function previewCharacterStateSync(script, updates) {
   return changes;
 }
 
-export function applyCharacterStateSync(script, updates) {
-  const changes = previewCharacterStateSync(script, updates);
+export function applyCharacterStateSync(script, updates, options = {}) {
+  const changes = previewCharacterStateSync(script, updates, options);
   if (changes.length === 0) return [];
   const byId = new Map(script.characters.map(c => [c.id, c]));
   for (const ch of changes) {

@@ -15,6 +15,7 @@ import {
   switchAct,
   createNewAct,
   renameAct,
+  deleteAct,
   nextDefaultActTitle,
   uid,
   sanitizeHexColor,
@@ -63,7 +64,8 @@ import {
   handleSendMessage,
   regenerateMessage,
   handleAutoSummarize,
-  handleSyncCharacterStatus
+  handleSyncCharacterStatus,
+  syncCharactersForNewAct
 } from './story-engine.js';
 import { AVATAR_PRESET_CATEGORIES, reorderCharacters } from './character-manager.js';
 
@@ -348,6 +350,7 @@ function renderActsBar() {
   if (!s || !bar) return;
   ensureScriptActs(s);
   const acts = s.acts || [];
+  const canDelete = acts.length > 1;
   const pillsHtml = acts.map(act => {
     const isActive = act.id === s.activeActId;
     const msgCount = (act.messages || []).filter(m => m && !m.isError).length;
@@ -361,6 +364,11 @@ function renderActsBar() {
           <button type="button" data-rename-act="${escapeHtml(act.id)}" class="act-edit-btn" title="重新命名此幕" aria-label="重新命名此幕">
             <i data-lucide="pencil" class="w-3 h-3"></i>
           </button>
+          ${canDelete ? `
+            <button type="button" data-delete-act="${escapeHtml(act.id)}" class="act-del-btn" title="刪除此幕" aria-label="刪除此幕">
+              <i data-lucide="x" class="w-3 h-3"></i>
+            </button>
+          ` : ''}
         ` : ''}
       </div>
     `;
@@ -1764,7 +1772,7 @@ function bindEvents() {
     }
   });
 
-  // Multi-Act Chapter Switching, New Act & Rename Act
+  // Multi-Act Chapter Switching, New Act, Rename Act & Delete Act
   const openRenameActModal = (actId) => {
     const s = getActiveScript();
     ensureScriptActs(s);
@@ -1773,8 +1781,38 @@ function bindEvents() {
     document.getElementById('inputRenameActId').value = act.id;
     const inp = document.getElementById('inputRenameActTitle');
     inp.value = act.title;
+    document.getElementById('btnDeleteActInModal')?.classList.toggle('hidden', (s.acts || []).length <= 1);
     openModal('modalRenameAct');
     setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  };
+
+  const promptDeleteAct = (actId) => {
+    const s = getActiveScript();
+    ensureScriptActs(s);
+    if ((s.acts || []).length <= 1) {
+      showToast('至少需保留一幕，無法刪除最後一幕', 'warn');
+      return;
+    }
+    const act = (s.acts || []).find(a => a.id === actId);
+    if (!act) return;
+    const msgCount = (act.messages || []).filter(m => m && !m.isError).length;
+    openConfirm(
+      '刪除此幕？',
+      `確定要刪除「${act.title}」${msgCount > 0 ? `（含 ${msgCount} 則對話紀錄與存檔點）` : '（目前無對話紀錄）'}嗎？此操作無法復原。`,
+      () => {
+        abortActiveGeneration();
+        const res = deleteAct(s, actId);
+        if (!res) return;
+        runtime.editingMessageId = null;
+        editingSnapshotId = null;
+        comparingSnapshotId = null;
+        closeModal('modalRenameAct');
+        saveState(true);
+        renderAll();
+        scrollToBottom();
+        showToast(`已刪除「${res.deletedAct.title}」，目前位於「${res.activeAct.title}」`, 'info');
+      }
+    );
   };
 
   const commitRenameAct = () => {
@@ -1815,6 +1853,11 @@ function bindEvents() {
       openRenameActModal(renameBtn.dataset.renameAct);
       return;
     }
+    const delBtn = e.target.closest('[data-delete-act]');
+    if (delBtn) {
+      promptDeleteAct(delBtn.dataset.deleteAct);
+      return;
+    }
     const swBtn = e.target.closest('[data-switch-act]');
     if (swBtn) {
       const s = getActiveScript();
@@ -1841,6 +1884,9 @@ function bindEvents() {
   });
 
   document.getElementById('btnSaveRenameAct')?.addEventListener('click', commitRenameAct);
+  document.getElementById('btnDeleteActInModal')?.addEventListener('click', () => {
+    promptDeleteAct(document.getElementById('inputRenameActId').value);
+  });
   document.getElementById('inputRenameActTitle')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
@@ -1903,6 +1949,12 @@ function bindEvents() {
       let ok = false;
       try {
         ok = await handleAutoSummarize();
+        if (ok) {
+          btn.innerHTML = '<span class="ui-spinner"></span><span>同步在場人物中...</span>';
+          if (progTitle) progTitle.textContent = '正在同步最新在場人物與角色狀態...';
+          if (progHint) progHint.textContent = '正在根據上一幕尾聲動向與新幕場景更新右上角在場清單...';
+          await syncCharactersForNewAct({ nextScene: scene });
+        }
       } finally {
         clearInterval(timerId);
         setNewActModalBusy(false);
