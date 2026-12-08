@@ -870,7 +870,10 @@ function openModal(id) {
   }
 }
 
+let isCreatingNewAct = false;
+
 function closeModal(id) {
+  if (id === 'modalNewAct' && isCreatingNewAct) return;
   const m = document.getElementById(id);
   if (m) {
     m.classList.add('hidden');
@@ -1798,6 +1801,7 @@ function bindEvents() {
       document.getElementById('inputNewActTitle').value = nextDefaultActTitle(s);
       document.getElementById('inputNewActScene').value = s.currentScene || '';
       document.getElementById('toggleSummarizeBeforeNewAct').checked = true;
+      document.getElementById('newActProgressBox')?.classList.add('hidden');
       openModal('modalNewAct');
       setTimeout(() => {
         const inp = document.getElementById('inputNewActTitle');
@@ -1844,7 +1848,21 @@ function bindEvents() {
     }
   });
 
+  const setNewActModalBusy = (busy) => {
+    isCreatingNewAct = busy;
+    ['inputNewActTitle', 'inputNewActScene', 'toggleSummarizeBeforeNewAct', 'btnConfirmNewAct'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = busy;
+    });
+    document.querySelectorAll('[data-close-modal="modalNewAct"]').forEach(el => {
+      el.disabled = busy;
+      el.classList.toggle('opacity-50', busy);
+      el.classList.toggle('pointer-events-none', busy);
+    });
+  };
+
   const commitCreateNewAct = async () => {
+    if (isCreatingNewAct) return;
     const btn = document.getElementById('btnConfirmNewAct');
     const title = document.getElementById('inputNewActTitle').value;
     const scene = document.getElementById('inputNewActScene').value;
@@ -1853,14 +1871,48 @@ function bindEvents() {
     ensureScriptActs(s);
     abortActiveGeneration();
 
-    const prevText = btn.textContent;
-    if (shouldSummarize && getValidStoryMessages(s).length >= 2) {
-      btn.disabled = true;
-      btn.textContent = '濃縮記憶並建立中...';
-      const ok = await handleAutoSummarize();
-      btn.disabled = false;
-      btn.textContent = prevText;
-      if (!ok) return;
+    const validMsgs = getValidStoryMessages(s);
+    if (shouldSummarize && validMsgs.length >= 2) {
+      const curAct = (s.acts || []).find(a => a.id === s.activeActId) || s.acts[0];
+      const progBox = document.getElementById('newActProgressBox');
+      const progTitle = document.getElementById('newActProgressTitle');
+      const progTimer = document.getElementById('newActProgressTimer');
+      const progHint = document.getElementById('newActProgressHint');
+      const prevBtnHtml = btn.innerHTML;
+
+      setNewActModalBusy(true);
+      btn.innerHTML = '<span class="ui-spinner"></span><span>AI 濃縮記憶中...</span>';
+      if (progTitle) progTitle.textContent = `正在濃縮「${curAct?.title || '上一幕'}」（取最近 ${Math.min(40, validMsgs.length)} 則對話）...`;
+      if (progTimer) progTimer.textContent = '0s';
+      if (progHint) progHint.textContent = '正在分析對話脈絡與關鍵事件，請稍候...';
+      if (progBox) progBox.classList.remove('hidden');
+
+      let elapsed = 0;
+      const timerId = setInterval(() => {
+        elapsed += 1;
+        if (progTimer) progTimer.textContent = `${elapsed}s`;
+        if (progHint) {
+          if (elapsed >= 8) {
+            progHint.textContent = '對話內容較豐富，AI 正在細部整理伏筆與核心真相，請再稍候片刻...';
+          } else if (elapsed >= 4) {
+            progHint.textContent = '正在提煉「永久核心事實」與「近期章節進展」兩層記憶...';
+          }
+        }
+      }, 1000);
+
+      let ok = false;
+      try {
+        ok = await handleAutoSummarize();
+      } finally {
+        clearInterval(timerId);
+        setNewActModalBusy(false);
+        btn.innerHTML = prevBtnHtml;
+      }
+      if (!ok) {
+        if (progBox) progBox.classList.add('hidden');
+        return;
+      }
+      if (progBox) progBox.classList.add('hidden');
     }
 
     const created = createNewAct(s, { title, scene });

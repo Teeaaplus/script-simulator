@@ -942,10 +942,23 @@
           <input id="toggleSummarizeBeforeNewAct" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-indigo-600 cursor-pointer shrink-0" />
           <span class="leading-relaxed">先將上一幕自動濃縮更新至「前情提要（分層長期記憶）」再開啟新一幕</span>
         </label>
+        <div id="newActProgressBox" role="status" aria-live="polite" class="act-progress-box hidden fade-in">
+          <div class="flex items-center justify-between gap-2 text-xs font-medium text-indigo-600 dark:text-indigo-300">
+            <span class="flex items-center gap-1.5 min-w-0">
+              <span class="ui-spinner"></span>
+              <span id="newActProgressTitle" class="truncate">正在濃縮上一幕劇情記憶...</span>
+            </span>
+            <span id="newActProgressTimer" class="font-mono text-[11px] opacity-80 shrink-0">0s</span>
+          </div>
+          <p id="newActProgressHint" class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">正在分析對話脈絡與關鍵事件，請稍候...</p>
+          <div class="act-progress-track">
+            <div class="act-progress-bar"></div>
+          </div>
+        </div>
       </div>
       <div class="flex justify-end gap-2">
         <button data-close-modal="modalNewAct" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">取消</button>
-        <button id="btnConfirmNewAct" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition">開啟新一幕</button>
+        <button id="btnConfirmNewAct" class="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-75 disabled:cursor-wait transition">開啟新一幕</button>
       </div>
     </div>
   </div>

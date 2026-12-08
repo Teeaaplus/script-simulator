@@ -124,6 +124,27 @@ async function requestSingleTurnPrompt(prompt, errPrefix, temperature = 0.4) {
   return (data?.choices?.[0]?.message?.content || '').trim();
 }
 
+function startButtonSpinnerTimer(btn, label) {
+  if (!btn) return () => {};
+  const prevHtml = btn.innerHTML;
+  let elapsed = 0;
+  const render = () => {
+    btn.innerHTML = `<span class="inline-flex items-center gap-1"><span class="ui-spinner"></span><span>${label} (${elapsed}s)...</span></span>`;
+  };
+  btn.disabled = true;
+  render();
+  const timerId = setInterval(() => {
+    elapsed += 1;
+    render();
+  }, 1000);
+  return () => {
+    clearInterval(timerId);
+    btn.disabled = false;
+    btn.innerHTML = prevHtml;
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  };
+}
+
 export async function handleAutoSummarize() {
   const script = getActiveScript();
   const validMsgs = getValidStoryMessages(script);
@@ -131,12 +152,7 @@ export async function handleAutoSummarize() {
     engineHooks.showToast('有效對話紀錄至少需要 2 則才能整理摘要', 'warn');
     return false;
   }
-  const btn = document.getElementById('btnAutoSummarize');
-  const prevHtml = btn ? btn.innerHTML : '';
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = '<span>整理摘要中...</span>';
-  }
+  const stopBtnTimer = startButtonSpinnerTimer(document.getElementById('btnAutoSummarize'), '整理摘要中');
 
   try {
     const cfg = appState.aiConfig;
@@ -172,11 +188,7 @@ export async function handleAutoSummarize() {
     engineHooks.showToast(err.message || '摘要失敗', 'error');
     return false;
   } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = prevHtml;
-      if (typeof lucide !== 'undefined') lucide.createIcons();
-    }
+    stopBtnTimer();
   }
 }
 
@@ -192,12 +204,7 @@ export async function handleSyncCharacterStatus() {
     return;
   }
 
-  const btn = document.getElementById('btnSyncCharStatus');
-  const prevHtml = btn ? btn.innerHTML : '';
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = '<span>整理中...</span>';
-  }
+  const stopBtnTimer = startButtonSpinnerTimer(document.getElementById('btnSyncCharStatus'), '整理中');
 
   try {
     const cfg = appState.aiConfig;
@@ -275,11 +282,7 @@ ${recentTranscript}`;
   } catch (err) {
     engineHooks.showToast(err.message || '整理人物狀態失敗', 'error');
   } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = prevHtml;
-      if (typeof lucide !== 'undefined') lucide.createIcons();
-    }
+    stopBtnTimer();
   }
 }
 
