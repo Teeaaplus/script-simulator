@@ -167,6 +167,165 @@ export function buildContextualFallbacks(script) {
       return { suggestions, directorIdeas };
     }
 
+export function buildRefreshSuggestionsPrompt(script, mode, currentOptions = [], recentMsgs = []) {
+      const isDirector = mode === 'director';
+      const chars = Array.isArray(script?.characters) ? script.characters : [];
+      const activeChars = chars.filter(c => c && c.active !== false);
+      const offstageChars = chars.filter(c => c && c.active === false);
+
+      const charBlock = activeChars.length > 0
+        ? activeChars.map(c => {
+            const parts = [`- ${c.name}（${c.role || '角色'}）`];
+            if (c.status && c.status.trim()) parts.push(`狀態：${c.status.trim()}`);
+            if (c.outfit && c.outfit.trim()) parts.push(`服裝：${c.outfit.trim()}`);
+            if (c.traits && c.traits.trim()) parts.push(`性格：${c.traits.trim()}`);
+            return parts.join(' | ');
+          }).join('\n')
+        : '（目前無指定在場人物）';
+
+      const offstageBlock = offstageChars.length > 0
+        ? `\n【場外人物】\n` + offstageChars.map(c => `- ${c.name}（${c.role || '角色'}）：${c.motivation || '無'}`).join('\n')
+        : '';
+
+      const clues = Array.isArray(script?.clues) ? script.clues : [];
+      const cluesBlock = clues.length > 0
+        ? clues.map((c, i) => `${i + 1}. ${c}`).join('\n')
+        : '（暫無）';
+
+      const sourceMsgs = Array.isArray(recentMsgs) && recentMsgs.length > 0
+        ? recentMsgs
+        : (Array.isArray(script?.messages) ? script.messages.filter(m => m && !m.isError) : []);
+      const tailMsgs = sourceMsgs.slice(-6);
+      let latestAiIndex = -1;
+      for (let i = tailMsgs.length - 1; i >= 0; i--) {
+        if (tailMsgs[i]?.role === 'ai') {
+          latestAiIndex = i;
+          break;
+        }
+      }
+      const transcriptBlock = tailMsgs.length > 0
+        ? tailMsgs.map((m, i) => {
+            const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
+            const limit = i === latestAiIndex ? 600 : 220;
+            const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, limit);
+            return `${i + 1}. [${roleLabel}] ${clean}`;
+          }).join('\n')
+        : '（尚無對話紀錄，請依據劇本設定發想開場選項）';
+
+      const normalizedExisting = (Array.isArray(currentOptions) ? currentOptions : [])
+        .map(s => String(s || '').trim())
+        .filter(Boolean);
+      const excludeBlock = normalizedExisting.length > 0
+        ? `\n【目前已有選項（請避開重複，改提供 3 個全新角度的選項）】\n${normalizedExisting.map((opt, idx) => `${idx + 1}. ${opt}`).join('\n')}\n`
+        : '';
+
+      const tagName = isDirector ? 'director_ideas' : 'suggestions';
+      const roleDesc = isDirector
+        ? '請站在「幕後導演 / OOC 編劇」視角，發想 3 個全新且具體的劇情推動指令（分別涵蓋：1. 突發事件或節奏切換、2. 角色反應或伏筆揭露、3. 劇情轉折或場外變數介入）。'
+        : '請站在「玩家角色」視角，發想 3 個全新且具體的下一步行動或對話選項（分別涵蓋：1. 主動行動或交互、2. 對話試探或質問、3. 細節觀察或戰術轉向）。';
+
+      return `你是一位互動文字劇本策劃助手。請根據以下劇本現況與最新劇情節奏，重新構思 3 個繁體中文選項。
+${roleDesc}
+
+【輸出格式規定】
+- 嚴格只輸出 3 個全新選項，每項 12～25 字，具體有畫面感，不可與已有選項重複或僅微調用字。
+- 嚴禁輸出「選項一：」「靈感一：」「1.」等編號前綴，也不要寫任何正文劇情或解釋。
+- 請用 | 分隔三項，並嚴格包覆在 <${tagName}>...</${tagName}> 標籤中：
+  <${tagName}>${isDirector ? '指令A | 指令B | 指令C' : '選項A | 選項B | 選項C'}</${tagName}>
+
+【劇本名稱】${script?.title || '未命名劇本'}（${script?.genre || '自由題材'}）
+【當前場景】${script?.currentScene || '（未設定）'}
+【前情提要】${script?.storySummary && script.storySummary.trim() ? script.storySummary.trim() : '（無）'}
+【在場人物】
+${charBlock}${offstageBlock}
+【關鍵線索 / 劇情變數】
+${cluesBlock}
+【近期對話紀錄】
+${transcriptBlock}${excludeBlock}`;
+    }
+
+export function parseRefreshedSuggestions(rawText, mode) {
+      let text = String(rawText || '').replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').trim();
+      if (!text) return [];
+      const tagRegex = mode === 'director'
+        ? /<director_ideas>([\s\S]*?)<\/director_ideas>/i
+        : /<suggestions>([\s\S]*?)<\/suggestions>/i;
+      const match = text.match(tagRegex);
+      if (match) {
+        return splitSuggestionItems(match[1]);
+      }
+      text = text
+        .replace(/```[a-z]*\s*/gi, '')
+        .replace(/```/g, '')
+        .replace(/<\/?[a-z_]+[^>]*>/gi, '')
+        .trim();
+      return splitSuggestionItems(text);
+    }
+
+export function buildMockRefreshedSuggestions(script, mode, currentOptions = []) {
+      const chars = Array.isArray(script?.characters) ? script.characters : [];
+      const active = chars.filter(c => c && c.active !== false);
+      const offstage = chars.filter(c => c && c.active === false);
+      const protag = active[0] || chars[0] || { name: '主角' };
+      const npc = active[1] || active[0] || { name: '眼前人物' };
+      const sceneRaw = String(script?.currentScene || '目前場景').split(/[・·（(]/)[0].trim() || '目前場景';
+      const scene = sceneRaw.slice(0, 12);
+      const clues = Array.isArray(script?.clues) ? script.clues : [];
+      const clue = (clues[clues.length - 1] || '眼前的異常線索').slice(0, 12);
+      const isDirector = mode === 'director';
+
+      const pool = isDirector
+        ? [
+            offstage[0] ? `讓場外的「${offstage[0].name}」突然傳來緊急訊息或現身` : `讓「${scene}」的照明或通訊突然中斷數秒`,
+            `讓 ${npc.name} 在對話中不小心說溜嘴，洩漏關鍵矛盾`,
+            `讓「${clue}」在此刻產生意料之外的新異變`,
+            `安排一名意想不到的第三者敲響「${scene}」的門`,
+            `讓 ${npc.name} 突然改變態度，反過來向 ${protag.name} 提出交換條件`,
+            `在「${scene}」角落暴露出一個剛被動過手腳的細節`,
+            `把時間壓力瞬間拉緊，現場倒數計時或危機迫近`,
+            `讓 ${protag.name} 想起一段與「${clue}」有關的舊日記憶`,
+            `讓原本看似無關的配角舉動，暗示幕後另有主使者`
+          ]
+        : [
+            `刻意放慢語氣，試探 ${npc.name} 對「${clue}」的真實反應`,
+            `環顧「${scene}」四周死角，檢查是否有人暗中窺伺`,
+            `直接點破眼前話語中的矛盾，逼問 ${npc.name} 真正隱情`,
+            `不動聲色地靠近桌邊或物件，暗中確認細節真偽`,
+            `主動拋出一個假情報，觀察 ${npc.name} 眼神是否出現動搖`,
+            `順著 ${npc.name} 的話鋒追問下去，引導對方說出更多線索`,
+            `暫時退後半步拉開距離，同時準備應對突發狀況`,
+            `「既然如此，關於「${clue}」你打算隱瞞到什麼時候？」`,
+            `檢查隨身攜帶的證物或工具，思考下一步切入點`
+          ];
+
+      const existingSet = new Set(
+        (Array.isArray(currentOptions) ? currentOptions : [])
+          .map(s => String(s || '').trim().toLowerCase())
+          .filter(Boolean)
+      );
+
+      const shuffle = (arr) => {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      };
+
+      const fresh = shuffle(pool.filter(item => !existingSet.has(item.trim().toLowerCase())));
+      const result = [];
+      const seen = new Set();
+      for (const item of [...fresh, ...shuffle(pool)]) {
+        const key = item.trim().toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        result.push(item);
+        if (result.length >= 3) break;
+      }
+      return result;
+    }
+
 export function extractLiveStreamPreview(rawText, externalReasoning = '') {
       let thinking = externalReasoning || '';
       let visible = rawText || '';

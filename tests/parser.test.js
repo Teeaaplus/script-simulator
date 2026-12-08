@@ -5,6 +5,9 @@ import {
   extractLiveStreamPreview,
   parseAiOutput,
   buildSystemPrompt,
+  buildRefreshSuggestionsPrompt,
+  parseRefreshedSuggestions,
+  buildMockRefreshedSuggestions,
   applyClueUpdates
 } from '../js/prompt-builder.js';
 import { normalizeClaudeMessages } from '../js/providers/claude.js';
@@ -357,4 +360,72 @@ test('parseAiOutput extracts active presence booleans from character_updates inc
     { name: '法蘭西絲卡', active: false },
     { name: '希爾薇婭', active: true, status: '悄然現身' }
   ]);
+});
+
+test('buildRefreshSuggestionsPrompt builds distinct action and director prompts with exclusion list', () => {
+  const script = structuredClone(DEFAULT_SCRIPTS[0]);
+  const actionPrompt = buildRefreshSuggestionsPrompt(
+    script,
+    'action',
+    ['用放大鏡檢視焦黑的黃銅懷錶背面是否有刻字', '先走到窗邊確認樓下街角是否有人跟蹤蘇晚晴']
+  );
+  assert.match(actionPrompt, /雨夜檔案：霧都偵探社/);
+  assert.match(actionPrompt, /玩家角色/);
+  assert.match(actionPrompt, /<suggestions>/);
+  assert.match(actionPrompt, /目前已有選項（請避開重複/);
+  assert.match(actionPrompt, /用放大鏡檢視焦黑的黃銅懷錶背面是否有刻字/);
+
+  const directorPrompt = buildRefreshSuggestionsPrompt(
+    script,
+    'director',
+    ['讓閣樓外的煤氣街燈突然熄滅']
+  );
+  assert.match(directorPrompt, /幕後導演/);
+  assert.match(directorPrompt, /<director_ideas>/);
+  assert.match(directorPrompt, /讓閣樓外的煤氣街燈突然熄滅/);
+});
+
+test('parseRefreshedSuggestions handles tagged output with thinking and untagged fallback', () => {
+  const tagged = `<thinking>避免重複舊選項，改從證物與心理試探切入</thinking>
+<suggestions>故意把懷錶推回她面前試探反應 | 詢問焚化爐密室的門禁鑰匙去向 | 觀察她手套邊緣是否沾有灰燼</suggestions>`;
+  assert.deepEqual(parseRefreshedSuggestions(tagged, 'action'), [
+    '故意把懷錶推回她面前試探反應',
+    '詢問焚化爐密室的門禁鑰匙去向',
+    '觀察她手套邊緣是否沾有灰燼'
+  ]);
+
+  const untaggedDirector = '1. 讓樓下突然傳來警笛聲\n2. 讓蘇晚晴手機亮起未接來電\n3. 讓窗外閃電照亮對面屋頂的人影';
+  assert.deepEqual(parseRefreshedSuggestions(untaggedDirector, 'director'), [
+    '讓樓下突然傳來警笛聲',
+    '讓蘇晚晴手機亮起未接來電',
+    '讓窗外閃電照亮對面屋頂的人影'
+  ]);
+});
+
+test('buildMockRefreshedSuggestions returns 3 unique items avoiding currentOptions for both modes', () => {
+  const script = structuredClone(DEFAULT_SCRIPTS[0]);
+  const existingAction = [
+    '刻意放慢語氣，試探 蘇晚晴 對「停在 12:07 的黃銅」的真實反應',
+    '環顧「23:15」四周死角，檢查是否有人暗中窺伺',
+    '直接點破眼前話語中的矛盾，逼問 蘇晚晴 真正隱情'
+  ];
+  const refreshedAction = buildMockRefreshedSuggestions(script, 'action', existingAction);
+  assert.equal(refreshedAction.length, 3);
+  assert.equal(new Set(refreshedAction).size, 3);
+  refreshedAction.forEach(item => {
+    assert.ok(item.trim().length > 0);
+    assert.ok(!existingAction.includes(item));
+  });
+
+  const existingDirector = [
+    '讓 蘇晚晴 在對話中不小心說溜嘴，洩漏關鍵矛盾',
+    '安排一名意想不到的第三者敲響「23:15」的門'
+  ];
+  const refreshedDirector = buildMockRefreshedSuggestions(script, 'director', existingDirector);
+  assert.equal(refreshedDirector.length, 3);
+  assert.equal(new Set(refreshedDirector).size, 3);
+  refreshedDirector.forEach(item => {
+    assert.ok(item.trim().length > 0);
+    assert.ok(!existingDirector.includes(item));
+  });
 });

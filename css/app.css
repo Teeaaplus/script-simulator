@@ -890,3 +890,112 @@ html.dark .char-sync-one-btn {
   0% { left: -42%; }
   100% { left: 100%; }
 }
+
+/* Composer Input Mode Groups & Inline Refresh Suggestion Buttons */
+.input-mode-group {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.375rem;
+  border: 1px solid transparent;
+  color: var(--ui-text-muted);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.input-mode-group:not(.is-active-action):not(.is-active-director):hover {
+  background-color: rgba(148, 163, 184, 0.12);
+  color: var(--ui-text);
+}
+
+.input-mode-group.is-active-action {
+  background-color: rgba(99, 102, 241, 0.15);
+  border-color: rgba(99, 102, 241, 0.32);
+  color: #4338ca;
+}
+
+html.dark .input-mode-group.is-active-action {
+  color: #a5b4fc;
+}
+
+.input-mode-group.is-active-director {
+  background-color: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #b45309;
+}
+
+html.dark .input-mode-group.is-active-director {
+  color: #fcd34d;
+}
+
+.input-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1875rem 0.25rem 0.1875rem 0.45rem;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 0.375rem 0 0 0.375rem;
+}
+
+.input-mode-btn:focus-visible,
+.input-mode-refresh-btn:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -1px;
+}
+
+.input-mode-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.35rem 0.25rem 0.2rem;
+  border-radius: 0 0.375rem 0.375rem 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.72;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+}
+
+.input-mode-refresh-btn:hover:not(:disabled) {
+  opacity: 1;
+  background-color: rgba(148, 163, 184, 0.16);
+}
+
+.input-mode-refresh-btn:active:not(:disabled) svg {
+  transform: rotate(35deg);
+}
+
+.input-mode-refresh-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.input-mode-refresh-btn.is-refreshing {
+  opacity: 1;
+  cursor: wait;
+}
+
+.input-mode-refresh-btn.is-refreshing svg {
+  animation: uiSpin 0.72s linear infinite;
+}
+
+@media (min-width: 640px) {
+  .input-mode-btn {
+    padding: 0.25rem 0.3rem 0.25rem 0.625rem;
+    font-size: 12px;
+  }
+  .input-mode-refresh-btn {
+    padding: 0.3rem 0.45rem 0.3rem 0.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .input-mode-refresh-btn.is-refreshing svg {
+    animation-duration: 1.6s;
+  }
+}

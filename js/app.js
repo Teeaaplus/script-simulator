@@ -9,7 +9,9 @@ import {
   defaultModelForBaseUrl,
   defaultModelForProvider,
   getActiveScript,
+  getActiveAct,
   getValidStoryMessages,
+  getLatestAiMessage,
   ensureScriptActs,
   syncActiveActFromScript,
   switchAct,
@@ -63,6 +65,7 @@ import {
   abortActiveGeneration,
   handleSendMessage,
   regenerateMessage,
+  handleRefreshSuggestions,
   handleAutoSummarize,
   handleSyncCharacterStatus,
   handleSyncSingleCharacterStatus,
@@ -753,32 +756,33 @@ function renderMessages() {
   requestAnimationFrame(updateScrollEdgeButton);
 }
 
-function getLatestAiMessage(script) {
-  for (let i = script.messages.length - 1; i >= 0; i--) {
-    if (script.messages[i].role === 'ai' && !script.messages[i].isError) {
-      return script.messages[i];
-    }
-  }
-  return null;
-}
-
 function renderSuggestions() {
   const s = getActiveScript();
   const sugContainer = document.getElementById('suggestionsContainer');
+  if (!sugContainer) return;
   if (runtime.isGenerating) {
+    sugContainer.setAttribute('aria-busy', 'false');
     sugContainer.innerHTML = '';
     return;
   }
+  const activeAct = getActiveAct(s);
   const lastAi = getLatestAiMessage(s);
   const fb = buildContextualFallbacks(s);
   const isDirector = appState.inputMode === 'director';
-  const items = isDirector
-    ? ((lastAi && Array.isArray(lastAi.directorIdeas) && lastAi.directorIdeas.length > 0) ? lastAi.directorIdeas : fb.directorIdeas)
-    : ((lastAi && Array.isArray(lastAi.suggestions) && lastAi.suggestions.length > 0) ? lastAi.suggestions : fb.suggestions);
+  const key = isDirector ? 'directorIdeas' : 'suggestions';
+  const items = (lastAi && Array.isArray(lastAi[key]) && lastAi[key].length > 0)
+    ? lastAi[key]
+    : ((activeAct && Array.isArray(activeAct[key]) && activeAct[key].length > 0)
+        ? activeAct[key]
+        : fb[key]);
+  const isRefreshing = runtime.refreshingSuggestionsMode === appState.inputMode;
+  sugContainer.setAttribute('aria-busy', isRefreshing ? 'true' : 'false');
 
   if (items.length > 0) {
     sugContainer.innerHTML = items.map(sug => `
-      <button data-use-suggestion="${escapeHtml(sug)}" class="shrink-0 text-left text-xs px-3 py-1.5 rounded-full transition truncate max-w-[82vw] sm:max-w-full border ${
+      <button data-use-suggestion="${escapeHtml(sug)}" ${isRefreshing ? 'disabled' : ''} class="shrink-0 text-left text-xs px-3 py-1.5 rounded-full transition truncate max-w-[82vw] sm:max-w-full border ${
+        isRefreshing ? 'opacity-50 pointer-events-none ' : ''
+      }${
         isDirector
           ? 'bg-amber-50/80 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 border-amber-200 dark:border-amber-500/40 text-amber-800 dark:text-amber-200'
           : 'bg-white dark:bg-[#161b28] hover:bg-indigo-50 dark:hover:bg-indigo-500/20 border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:border-indigo-300 dark:hover:border-indigo-500/50'
@@ -792,20 +796,32 @@ function renderSuggestions() {
 }
 
 function renderInputModeButtons() {
-  document.querySelectorAll('.input-mode-btn').forEach(btn => {
-    const active = btn.dataset.mode === appState.inputMode;
-    btn.className = `input-mode-btn px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-medium transition ${
-      active
-        ? (appState.inputMode === 'director'
-            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
-            : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30')
-        : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent'
-    }`;
+  document.querySelectorAll('.input-mode-group[data-mode-group]').forEach(group => {
+    const groupMode = group.dataset.modeGroup;
+    group.classList.toggle('is-active-action', groupMode === 'action' && appState.inputMode === 'action');
+    group.classList.toggle('is-active-director', groupMode === 'director' && appState.inputMode === 'director');
   });
+  document.querySelectorAll('.input-mode-btn[data-mode]').forEach(btn => {
+    btn.setAttribute('aria-pressed', btn.dataset.mode === appState.inputMode ? 'true' : 'false');
+  });
+  document.querySelectorAll('.input-mode-refresh-btn[data-refresh-suggestions]').forEach(btn => {
+    const btnMode = btn.dataset.refreshSuggestions;
+    const isThisRefreshing = runtime.refreshingSuggestionsMode === btnMode;
+    btn.classList.toggle('is-refreshing', isThisRefreshing);
+    btn.disabled = Boolean(runtime.isGenerating || runtime.refreshingSuggestionsMode);
+    btn.setAttribute('aria-busy', isThisRefreshing ? 'true' : 'false');
+    const label = isThisRefreshing
+      ? '正在刷新選項...'
+      : (btnMode === 'director' ? '刷新導演指令選項' : '刷新行動 / 對話選項');
+    btn.setAttribute('title', label);
+    btn.setAttribute('aria-label', label);
+  });
+
   const s = getActiveScript();
+  const activeAct = getActiveAct(s);
   const lastAi = getLatestAiMessage(s);
   const fb = buildContextualFallbacks(s);
-  const directorSample = (lastAi && Array.isArray(lastAi.directorIdeas) && lastAi.directorIdeas[0]) || fb.directorIdeas[0];
+  const directorSample = lastAi?.directorIdeas?.[0] || activeAct?.directorIdeas?.[0] || fb.directorIdeas[0];
   const textarea = document.getElementById('userInput');
   textarea.placeholder = appState.inputMode === 'director'
     ? `輸入導演靈感（例如：${directorSample.slice(0, 22)}...）`
@@ -2404,6 +2420,11 @@ function bindEvents() {
       renderInputModeButtons();
     });
   });
+  document.querySelectorAll('[data-refresh-suggestions]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      handleRefreshSuggestions(btn.dataset.refreshSuggestions);
+    });
+  });
 
   const userInputEl = document.getElementById('userInput');
   const autoResizeInput = () => {
@@ -2966,6 +2987,7 @@ window.addEventListener('DOMContentLoaded', () => {
     renderPlotTab,
     renderCharactersTab,
     renderInputModeButtons,
+    applyThemeAndFont,
     scrollToBottom
   });
   syncViewportHeight();

@@ -332,6 +332,7 @@ export let appState = {
 
 export const runtime = {
   isGenerating: false,
+  refreshingSuggestionsMode: null, // 'action' | 'director' | null
   activeAbortController: null,
   streamingDraft: null, // { thinking, content, model, statusText }
   editingMessageId: null,
@@ -370,6 +371,17 @@ export function migrateLegacyModelId(modelId) {
 
 export function getValidStoryMessages(script) {
   return (script && Array.isArray(script.messages) ? script.messages : []).filter(m => m && !m.isError);
+}
+
+export function getLatestAiMessage(container) {
+  const msgs = Array.isArray(container?.messages) ? container.messages : [];
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i];
+    if (m && m.role === 'ai' && !m.isError) {
+      return m;
+    }
+  }
+  return null;
 }
 
 export function getActiveScript() {
@@ -503,13 +515,26 @@ export function ensureScriptActs(script) {
         let id = typeof a.id === 'string' && a.id.trim() ? a.id.trim() : `act-${idx + 1}`;
         while (seenIds.has(id)) id = uid('act');
         seenIds.add(id);
-        return {
+        const normalizeOptList = (arr) => arr
+          .map(item => String(item || '').trim().slice(0, 200))
+          .filter(Boolean)
+          .slice(0, 3);
+        const actObj = {
           id,
           title: String(a.title || '').trim().slice(0, 60) || formatActTitle(idx + 1),
           scene: String(a.scene || '').slice(0, 200),
           messages: Array.isArray(a.messages) ? a.messages : [],
           snapshots: Array.isArray(a.snapshots) ? a.snapshots : []
         };
+        if (Array.isArray(a.suggestions)) {
+          const suggestions = normalizeOptList(a.suggestions);
+          if (suggestions.length > 0) actObj.suggestions = suggestions;
+        }
+        if (Array.isArray(a.directorIdeas)) {
+          const directorIdeas = normalizeOptList(a.directorIdeas);
+          if (directorIdeas.length > 0) actObj.directorIdeas = directorIdeas;
+        }
+        return actObj;
       });
     if (script.acts.length === 0) {
       return ensureScriptActs({ ...script, acts: undefined });

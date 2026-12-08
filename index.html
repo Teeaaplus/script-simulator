@@ -283,8 +283,18 @@
           <!-- Mode selector + Quick tools -->
           <div class="flex items-center justify-between gap-1.5">
             <div class="flex items-center gap-1 shrink-0">
-              <button data-mode="action" class="input-mode-btn px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-medium transition">行動 / 對話</button>
-              <button data-mode="director" class="input-mode-btn px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-medium transition">導演指令 <span class="hidden sm:inline">(OOC)</span></button>
+              <div class="input-mode-group" data-mode-group="action">
+                <button type="button" data-mode="action" class="input-mode-btn">行動 / 對話</button>
+                <button type="button" data-refresh-suggestions="action" class="input-mode-refresh-btn" title="刷新行動 / 對話選項" aria-label="刷新行動 / 對話選項">
+                  <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                </button>
+              </div>
+              <div class="input-mode-group" data-mode-group="director">
+                <button type="button" data-mode="director" class="input-mode-btn">導演指令 <span class="hidden sm:inline">(OOC)</span></button>
+                <button type="button" data-refresh-suggestions="director" class="input-mode-refresh-btn" title="刷新導演指令選項" aria-label="刷新導演指令選項">
+                  <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                </button>
+              </div>
             </div>
             <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
               <button id="btnToggleSuggestions" class="p-1 sm:px-1.5 sm:py-1 rounded-md text-[11px] text-slate-400 hover:bg-slate-500/15 transition" title="顯示 / 隱藏快速靈感列" aria-label="切換靈感列">

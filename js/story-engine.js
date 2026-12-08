@@ -3,7 +3,9 @@ import {
   appState,
   runtime,
   getActiveScript,
+  getActiveAct,
   getValidStoryMessages,
+  getLatestAiMessage,
   normalizeBaseUrlKey,
   defaultModelForBaseUrl,
   uid,
@@ -12,7 +14,14 @@ import {
   estimateTokens
 } from './state.js';
 import { saveState } from './storage.js';
-import { buildSystemPrompt, buildContextualFallbacks, applyClueUpdates } from './prompt-builder.js';
+import {
+  buildSystemPrompt,
+  buildContextualFallbacks,
+  buildRefreshSuggestionsPrompt,
+  parseRefreshedSuggestions,
+  buildMockRefreshedSuggestions,
+  applyClueUpdates
+} from './prompt-builder.js';
 import {
   insertNewCharactersBelowProtagonist,
   applyCharacterStatusUpdates,
@@ -36,6 +45,7 @@ const engineHooks = {
   renderPlotTab: () => {},
   renderCharactersTab: () => {},
   renderInputModeButtons: () => {},
+  applyThemeAndFont: () => {},
   scrollToBottom: () => {}
 };
 
@@ -535,6 +545,7 @@ export async function triggerAiResponse() {
   runtime.activeAbortController = new AbortController();
   runtime.streamingDraft = { thinking: '', content: '', model: '', statusText: 'AI 正在結合劇本設定與人物動機進行思考推演...' };
   engineHooks.renderMessages();
+  engineHooks.renderInputModeButtons();
   updateSendButtonState();
   engineHooks.scrollToBottom();
 
@@ -681,5 +692,97 @@ export async function regenerateMessage(msgId) {
   script.messages = script.messages.slice(0, idx);
   saveState();
   await triggerAiResponse();
+}
+
+export async function handleRefreshSuggestions(mode = appState.inputMode) {
+  const targetMode = mode === 'director' ? 'director' : 'action';
+  if (runtime.isGenerating) {
+    engineHooks.showToast('劇情推演中，請稍後再刷新選項', 'info');
+    return false;
+  }
+  if (runtime.refreshingSuggestionsMode) {
+    return false;
+  }
+
+  appState.inputMode = targetMode;
+  if (!appState.uiPrefs.showSuggestions) {
+    appState.uiPrefs.showSuggestions = true;
+    engineHooks.applyThemeAndFont();
+  }
+
+  const script = getActiveScript();
+  if (!script) return false;
+  const originScriptId = script.id;
+  const originActId = script.activeActId;
+  const activeAct = getActiveAct(script);
+  const lastAi = getLatestAiMessage(script);
+  const lastAiId = lastAi?.id || null;
+  const key = targetMode === 'director' ? 'directorIdeas' : 'suggestions';
+  const fb = buildContextualFallbacks(script);
+  const currentOptions = (lastAi && Array.isArray(lastAi[key]) && lastAi[key].length > 0)
+    ? lastAi[key]
+    : ((activeAct && Array.isArray(activeAct[key]) && activeAct[key].length > 0)
+        ? activeAct[key]
+        : fb[key]);
+
+  runtime.refreshingSuggestionsMode = targetMode;
+  engineHooks.renderInputModeButtons();
+
+  try {
+    let nextItems = [];
+    if (appState.aiConfig.provider === 'mock') {
+      await new Promise(resolve => setTimeout(resolve, 240));
+      nextItems = buildMockRefreshedSuggestions(script, targetMode, currentOptions);
+    } else {
+      const recentMsgs = getRecentValidMessagesAcrossActs(script);
+      const prompt = buildRefreshSuggestionsPrompt(script, targetMode, currentOptions, recentMsgs);
+      const temp = Math.min(1, Math.max(0.85, Number(appState.aiConfig.temperature) || 0.9));
+      const errLabel = targetMode === 'director' ? '刷新導演靈感' : '刷新行動選項';
+      const rawReply = await requestSingleTurnPrompt(prompt, errLabel, temp);
+      nextItems = parseRefreshedSuggestions(rawReply, targetMode);
+    }
+
+    if (nextItems.length === 0) {
+      throw new Error('未能解析到新的選項，請再試一次');
+    }
+    if (nextItems.length < 3) {
+      const padPool = buildMockRefreshedSuggestions(script, targetMode, [...currentOptions, ...nextItems]);
+      for (const item of padPool) {
+        if (!nextItems.includes(item)) {
+          nextItems.push(item);
+          if (nextItems.length >= 3) break;
+        }
+      }
+    }
+
+    const originScript = appState.scripts.find(sc => sc.id === originScriptId);
+    const originAct = originScript?.acts?.find(a => a.id === originActId);
+    if (originAct) {
+      if (lastAiId) {
+        const latestInAct = getLatestAiMessage(originAct);
+        if (latestInAct && latestInAct.id === lastAiId) {
+          latestInAct[key] = nextItems;
+        }
+      } else {
+        const latestInAct = getLatestAiMessage(originAct);
+        if (latestInAct === null) {
+          originAct[key] = nextItems;
+        }
+      }
+    }
+
+    saveState(true);
+    engineHooks.showToast(
+      targetMode === 'director' ? '已刷新導演指令選項' : '已刷新行動 / 對話選項',
+      'success'
+    );
+    return true;
+  } catch (err) {
+    engineHooks.showToast(err?.message || '刷新選項失敗', 'error');
+    return false;
+  } finally {
+    runtime.refreshingSuggestionsMode = null;
+    engineHooks.renderInputModeButtons();
+  }
 }
 
