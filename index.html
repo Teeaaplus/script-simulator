@@ -549,6 +549,15 @@
             <button type="button" data-pick-model="openai/gpt-oss-120b" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">openai/gpt-oss-120b</button>
           </div>
 
+          <div id="groqQuickModels" class="hidden flex-wrap items-center gap-1.5">
+            <span class="text-[11px] text-slate-400">Groq 高能力模型：</span>
+            <div id="groqQuickModelPills" class="flex flex-wrap items-center gap-1.5"></div>
+            <button type="button" id="btnDiscoverGroqModels" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/35 transition inline-flex items-center gap-1" title="使用上方同一把 Groq Key 查詢帳號目前可用模型（自動過濾低階與非對話模型）">
+              <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+              <span>查詢可用模型</span>
+            </button>
+          </div>
+
           <div id="claudeQuickModels" class="hidden flex-wrap items-center gap-1.5">
             <span class="text-[11px] text-slate-400">快速選取：</span>
             <button type="button" data-pick-model="claude-sonnet-5-5" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-orange-50 dark:bg-orange-500/20 hover:bg-orange-100 dark:hover:bg-orange-500/30 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-500/40 transition">claude-sonnet-5-5</button>
@@ -624,7 +633,7 @@
         <div id="autoFallbackFieldWrap" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/70">
           <div>
             <div class="text-xs font-medium">自動追蹤最新模型與失敗備援切換</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400">Gemini 滿載或 404 時自動重試並無縫切換至下一個最新可用模型，全部失敗才提示</div>
+            <div id="autoFallbackDesc" class="text-[11px] text-slate-500 dark:text-slate-400">Gemini 滿載或 404 時自動重試並無縫切換至下一個最新可用模型，全部失敗才提示</div>
           </div>
           <input id="toggleAutoFallback" type="checkbox" checked class="w-4 h-4 accent-indigo-600 cursor-pointer" />
         </div>

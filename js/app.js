@@ -65,6 +65,12 @@ import {
   toggleCharacterActive,
   deleteCharacter
 } from './character-manager.js';
+import {
+  isGroqBaseUrl,
+  discoverGroqModels,
+  resetGroqModelCache,
+  GROQ_CURATED_FALLBACKS
+} from './providers/groq.js';
 
 const $ = (id) => document.getElementById(id);
 const focusAndSelect = (el) => { if (el) setTimeout(() => { el.focus(); el.select(); }, 30); };
@@ -345,6 +351,11 @@ function renderAiStatusPill() {
   if (p === 'mock') {
     dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
     label.textContent = 'AI 模擬模式';
+    return;
+  }
+  if (p === 'openai' && isGroqBaseUrl(appState.aiConfig.baseUrl)) {
+    dot.className = `w-2 h-2 rounded-full ${appState.aiConfig.apiKey ? 'bg-emerald-500' : 'bg-amber-500'}`;
+    label.textContent = `Groq (${appState.aiConfig.model || 'openai/gpt-oss-120b'})`;
     return;
   }
   const meta = PROVIDER_META[p] || PROVIDER_META.openai;
@@ -874,12 +885,13 @@ const MODEL_GUIDES = {
     linkUrl: 'https://openrouter.ai/models'
   },
   groq: {
-    title: 'Groq・免費極速選型攻略',
+    title: 'Groq・高 CP 免費極速選型攻略',
     items: [
-      { tone: 'amber', heading: '1. 免費主力：openai/gpt-oss-120b', model: 'openai/gpt-oss-120b', url: 'https://api.groq.com/openai/v1', desc: 'Groq 免費提供高速推論（~500 tokens/s），適合高頻率互動扮演與複雜指令遵循。' },
-      { tone: 'slate', heading: '2. 極速輕量：openai/gpt-oss-20b', model: 'openai/gpt-oss-20b', url: 'https://api.groq.com/openai/v1', desc: '極致低延遲（~1,000 tokens/s）與高免費配額，適合短回合或快速分支試玩。' }
+      { tone: 'amber', heading: '1. 免費 CP 主力：openai/gpt-oss-120b', model: 'openai/gpt-oss-120b', url: 'https://api.groq.com/openai/v1', desc: '120B MoE 推理模型（~500 tokens/s），繁中指令與 XML 標籤服從度極穩，日常推劇首選。' },
+      { tone: 'emerald', heading: '2. 繁中敘事首選：qwen/qwen3.8-27b', model: 'qwen/qwen3.8-27b', url: 'https://api.groq.com/openai/v1', desc: '新一代 Qwen 3.8 推理模型，中文文筆細膩、角色張力佳，且與 GPT-OSS 分開計算免費額度，最適合當主力或第一備援。' },
+      { tone: 'slate', heading: '3. 極速推理備援：openai/gpt-oss-20b', model: 'openai/gpt-oss-20b', url: 'https://api.groq.com/openai/v1', desc: '20B 推理模型（~1,000 tokens/s）獨立免費配額，主力 429/503 時無縫接手。' }
     ],
-    tip: '請貼上 gsk_ 開頭的 Groq 專屬 API Key（換網址或點套用不會沿用 OpenAI Key）。',
+    tip: '貼上同一把 gsk_ 開頭的 Groq Key 後，可按「查詢可用模型」自動偵測帳號可用高能力模型；開啟下方「自動備援切換」後遇 429/503 會自動切換（自動排除 8B 與舊版 Llama 3 等低階模型）。',
     linkText: '前往 Groq Console →',
     linkUrl: 'https://console.groq.com/'
   },
@@ -1054,6 +1066,55 @@ let tempOpenaiBaseUrl = 'https://api.openai.com/v1';
 let tempModelsByProvider = { ...PROVIDER_DEFAULT_MODELS };
 let tempModelsByBaseUrl = {};
 
+function renderGroqQuickModelPills(models = GROQ_CURATED_FALLBACKS) {
+  const wrap = $('groqQuickModelPills');
+  if (!wrap) return;
+  const list = Array.isArray(models) && models.length > 0 ? models : GROQ_CURATED_FALLBACKS;
+  wrap.innerHTML = list.slice(0, 6).map((m, i) => `
+    <button type="button" data-pick-model="${escapeHtml(m)}" class="px-2 py-0.5 rounded-md text-[11px] font-mono ${
+      i === 0
+        ? 'bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/35'
+        : 'bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+    } transition">${escapeHtml(m)}</button>
+  `).join('');
+}
+
+function syncOpenaiEndpointUi() {
+  const isGroq = tempSelectedProvider === 'openai' && isGroqBaseUrl(tempOpenaiBaseUrl);
+  const toggleFlexWrap = (id, show) => {
+    const el = $(id);
+    if (!el) return;
+    el.classList.toggle('hidden', !show);
+    el.classList.toggle('flex', show);
+  };
+  toggleFlexWrap('openaiQuickModels', tempSelectedProvider === 'openai' && !isGroq);
+  toggleFlexWrap('groqQuickModels', isGroq);
+  if (isGroq && !$('groqQuickModelPills')?.children.length) {
+    renderGroqQuickModelPills(GROQ_CURATED_FALLBACKS);
+  }
+
+  const showFallback = tempSelectedProvider === 'gemini' || isGroq;
+  $('autoFallbackFieldWrap')?.classList.toggle('hidden', !showFallback);
+  const descEl = $('autoFallbackDesc');
+  if (descEl) {
+    descEl.textContent = isGroq
+      ? 'Groq 遇 429 限流、503 忙碌或 404 時，使用同一把 Key 自動查詢並無縫切換至下一個高能力模型'
+      : 'Gemini 滿載或 404 時自動重試並無縫切換至下一個最新可用模型，全部失敗才提示';
+  }
+
+  if (tempSelectedProvider === 'openai') {
+    const keyLabelEl = $('labelApiKeyTitle');
+    const keyInput = $('inputApiKey');
+    if (isGroq) {
+      if (keyLabelEl) keyLabelEl.textContent = 'Groq API Key（gsk_...，同一把金鑰支援自動查詢可用模型與備援切換）';
+      if (keyInput) keyInput.placeholder = '貼上 Groq API Key（gsk_...）';
+    } else {
+      if (keyLabelEl) keyLabelEl.textContent = PROVIDER_META.openai.keyLabel;
+      if (keyInput) keyInput.placeholder = PROVIDER_META.openai.keyPlaceholder;
+    }
+  }
+}
+
 function switchOpenaiBaseUrlInModal(newUrl, forcedModel = null, savePrev = true) {
   const keyInput = $('inputApiKey');
   const modelInput = $('inputApiModel');
@@ -1068,6 +1129,7 @@ function switchOpenaiBaseUrlInModal(newUrl, forcedModel = null, savePrev = true)
   modelInput.value = nextModel;
   modelInput.placeholder = defaultModelForBaseUrl(tempOpenaiBaseUrl);
   if (forcedModel) tempModelsByBaseUrl[tempOpenaiBaseUrl] = forcedModel;
+  syncOpenaiEndpointUi();
 }
 
 function openAiSettingsModal() {
@@ -1142,7 +1204,6 @@ function selectProviderInModal(provider, opts = {}) {
   toggleFlexWrap('xaiQuickModels', provider === 'xai');
 
   $('thinkingLevelFieldWrap')?.classList.toggle('hidden', provider !== 'gemini');
-  $('autoFallbackFieldWrap')?.classList.toggle('hidden', provider !== 'gemini');
   const tuningGrid = $('aiTuningGrid');
   if (tuningGrid) {
     tuningGrid.classList.toggle('sm:grid-cols-3', provider === 'gemini');
@@ -1176,6 +1237,7 @@ function selectProviderInModal(provider, opts = {}) {
     modelInput.placeholder = defaultModelForProvider(provider);
     modelInput.value = tempModelsByProvider[provider] || defaultModelForProvider(provider);
   }
+  syncOpenaiEndpointUi();
   refreshGuidePopoverIfOpen();
 }
 
@@ -1932,11 +1994,39 @@ function bindEvents() {
   document.querySelectorAll('.provider-btn').forEach(btn => {
     btn.addEventListener('click', () => selectProviderInModal(btn.dataset.provider));
   });
-  ['geminiQuickModels', 'openaiQuickModels', 'claudeQuickModels', 'xaiQuickModels'].forEach(wrapId => {
+  ['geminiQuickModels', 'openaiQuickModels', 'groqQuickModels', 'claudeQuickModels', 'xaiQuickModels'].forEach(wrapId => {
     $(wrapId)?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-pick-model]');
       if (btn) $('inputApiModel').value = btn.dataset.pickModel;
     });
+  });
+  $('btnDiscoverGroqModels')?.addEventListener('click', async () => {
+    const key = $('inputApiKey').value.trim();
+    const baseUrl = ($('inputApiBaseUrl').value.trim() || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
+    if (!key) {
+      showToast('請先貼上 Groq API Key 再查詢可用模型', 'warn');
+      return;
+    }
+    const btn = $('btnDiscoverGroqModels');
+    const prevHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span>查詢中...</span>';
+    try {
+      const models = await discoverGroqModels(key, baseUrl, null, { forceRefresh: true, throwOnError: true });
+      if (models.length > 0) {
+        renderGroqQuickModelPills(models);
+        showToast(`已從 Groq 查詢到 ${models.length} 個高能力可用模型（已過濾低階與非對話模型）`, 'success');
+      } else {
+        renderGroqQuickModelPills(GROQ_CURATED_FALLBACKS);
+        showToast('未查到符合 ≥ Gemini 3.5 標準的對話模型，已保留預設推薦清單', 'warn');
+      }
+    } catch (err) {
+      showToast(err.message || '查詢 Groq 可用模型失敗', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml;
+      lucide.createIcons();
+    }
   });
   $('openaiPresetsWrap').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-preset-url]');
@@ -2011,6 +2101,10 @@ function bindEvents() {
       tempApiKeys.openai = '';
       if (appState.aiConfig.apiKeysByBaseUrl) appState.aiConfig.apiKeysByBaseUrl[tempOpenaiBaseUrl] = '';
       if (appState.aiConfig.apiKeys) appState.aiConfig.apiKeys.openai = '';
+      if (isGroqBaseUrl(tempOpenaiBaseUrl)) {
+        resetGroqModelCache();
+        renderGroqQuickModelPills(GROQ_CURATED_FALLBACKS);
+      }
     } else if (tempSelectedProvider !== 'mock') {
       tempApiKeys[tempSelectedProvider] = '';
       if (appState.aiConfig.apiKeys) appState.aiConfig.apiKeys[tempSelectedProvider] = '';

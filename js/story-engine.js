@@ -35,6 +35,7 @@ import { callRealGemini } from './providers/gemini.js';
 import { callRealOpenAI } from './providers/openai.js';
 import { callRealClaude } from './providers/claude.js';
 import { callRealXai } from './providers/xai.js';
+import { isGroqBaseUrl, requestGroqSingleTurn } from './providers/groq.js';
 import { generateMockThinkingAndReply } from './providers/mock.js';
 import { createApiError, classifyApiErrorReason } from './providers/error-utils.js';
 
@@ -114,6 +115,9 @@ async function requestSingleTurnPrompt(prompt, errPrefix, temperature = 0.4) {
   ).trim();
   if (!apiKey) throw new Error('請先在「AI 設定」填寫對應的 API Key');
   const model = (cfg.model || (cfg.provider === 'xai' ? 'grok-4.3' : defaultModelForBaseUrl(baseUrl))).trim();
+  if (cfg.provider !== 'xai' && isGroqBaseUrl(baseUrl)) {
+    return requestGroqSingleTurn(prompt, errPrefix, temperature, { baseUrl, apiKey, model });
+  }
   const res = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },

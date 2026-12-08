@@ -3,6 +3,7 @@ import { appState, normalizeBaseUrlKey, defaultModelForBaseUrl, getValidStoryMes
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
 import { createApiError, createStreamError } from './error-utils.js';
 import { createStreamGuard, readSseStream, recoverAbortedOrThrow } from './stream-utils.js';
+import { isGroqBaseUrl, callRealGroq } from './groq.js';
 
 export async function callRealOpenAI(script, overrides = {}, { updateStreamingDraft = () => {} } = {}) {
   const cfg = appState.aiConfig;
@@ -19,6 +20,9 @@ export async function callRealOpenAI(script, overrides = {}, { updateStreamingDr
 
   const providerLabel = overrides.providerLabel || 'OpenAI 相容';
   const model = (cfg.model || overrides.defaultModel || defaultModelForBaseUrl(baseUrl)).trim();
+  if (!overrides.providerKey && isGroqBaseUrl(baseUrl)) {
+    return callRealGroq(script, { baseUrl, apiKey, model, updateStreamingDraft });
+  }
   const winSize = Math.min(60, Math.max(6, Number(cfg.memoryWindow) || 20));
   const msgs = [
     { role: 'system', content: buildSystemPrompt(script, { targetModel: model }) },
