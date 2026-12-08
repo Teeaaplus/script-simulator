@@ -606,7 +606,7 @@ function renderMessages() {
                   <details class="error-debug-details">
                     <summary class="error-debug-summary">
                       <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
-                      <span>完整除錯回應（點擊展開 / 收合）</span>
+                      <span>查看詳細除錯資訊（點擊展開）</span>
                     </summary>
                     <pre class="error-debug-pre">${escapeHtml(m.errorDetail)}</pre>
                   </details>

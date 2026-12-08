@@ -1,7 +1,7 @@
 // OpenAI & OpenAI-compatible SSE streaming provider (OpenAI / DeepSeek / OpenRouter / Groq)
 import { appState, runtime, normalizeBaseUrlKey, defaultModelForBaseUrl, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
-import { createApiError } from './error-utils.js';
+import { createApiError, createStreamError } from './error-utils.js';
 
 export async function callRealOpenAI(script, overrides = {}, { updateStreamingDraft = () => {} } = {}) {
   const cfg = appState.aiConfig;
@@ -93,9 +93,7 @@ export async function callRealOpenAI(script, overrides = {}, { updateStreamingDr
           return;
         }
         if (chunk?.error) {
-          const streamErr = new Error(`${providerLabel} 錯誤：${chunk.error.message || JSON.stringify(chunk.error)}`);
-          streamErr.debugDetail = `Stream Error · Model: ${model}\n${JSON.stringify(chunk.error, null, 2)}`;
-          throw streamErr;
+          throw createStreamError(`${providerLabel} 串流錯誤`, chunk.error, { model });
         }
         const choice0 = chunk?.choices?.[0];
         const delta = choice0?.delta;

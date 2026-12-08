@@ -1,7 +1,7 @@
 // Google Gemini native SSE streaming provider with dynamic discovery & failover
 import { appState, runtime, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
-import { createApiError, parseApiErrorBody } from './error-utils.js';
+import { createApiError, parseApiErrorBody, classifyApiErrorReason } from './error-utils.js';
 
 let cachedDiscoveredGeminiModels = null;
 let cachedModelsKeyHash = '';
@@ -127,6 +127,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
   const modelsToTry = candidateQueue.slice(0, 6);
   const failureSummary = [];
   const failureDetails = [];
+  const failureReasons = [];
 
   for (const model of modelsToTry) {
     if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted) {
@@ -183,6 +184,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
         }
         if (timedOut) {
           failureSummary.push(`${model}(逾時)`);
+          failureReasons.push(classifyApiErrorReason(null, '逾時'));
           break;
         }
         if (attempt < attemptsForThisModel - 1) {
@@ -190,6 +192,10 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
           continue;
         }
         failureSummary.push(`${model}(網路錯誤)`);
+        failureReasons.push(classifyApiErrorReason(null, '網路錯誤'));
+        if (netErr?.message) {
+          failureDetails.push(`Network Error · Model: ${model}\n${netErr.message}`);
+        }
         break;
       }
 
@@ -213,6 +219,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
           if (chunk?.error) {
             const errMsg = chunk.error.message ? String(chunk.error.message) : JSON.stringify(chunk.error);
             fatalStreamReason = `${model}(${errMsg})`;
+            failureReasons.push(classifyApiErrorReason(null, errMsg));
             failureDetails.push(`Stream Error · Model: ${model}\n${JSON.stringify(chunk.error, null, 2)}`);
             return;
           }
@@ -237,6 +244,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
           if (cand?.finishReason) {
             if (/^(SAFETY|RECITATION|PROHIBITED_CONTENT|BLOCKLIST|SPII)$/i.test(cand.finishReason)) {
               fatalStreamReason = `${model}(${cand.finishReason})`;
+              failureReasons.push(classifyApiErrorReason(null, cand.finishReason));
             } else {
               sawFinish = true;
             }
@@ -286,6 +294,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
             throw new Error('已手動停止推演');
           }
           failureSummary.push(timedOut ? `${model}(串流逾時)` : `${model}(串流中斷)`);
+          failureReasons.push(classifyApiErrorReason(null, timedOut ? '逾時' : '串流中斷'));
           break;
         } finally {
           if (timeoutId) clearTimeout(timeoutId);
@@ -297,6 +306,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
         }
         if (!sawFinish) {
           failureSummary.push(`${model}(串流未完整結束)`);
+          failureReasons.push(classifyApiErrorReason(null, '串流未完整結束'));
           break;
         }
         if (mainText.trim()) {
@@ -306,6 +316,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
           return parsed;
         }
         failureSummary.push(`${model}(空回覆)`);
+        failureReasons.push(classifyApiErrorReason(null, '空回覆'));
         break;
       }
 
@@ -330,6 +341,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
           failureDetails.push(`HTTP ${res.status} · Model: ${model}\n${parsed.rawDetail}`);
         }
         failureSummary.push(parsed.summary && parsed.summary !== '無詳細錯誤訊息' ? `${model}(404：${parsed.summary})` : `${model}(404)`);
+        failureReasons.push(classifyApiErrorReason(404, `${parsed.summary} ${errText}`));
         break;
       }
 
@@ -346,15 +358,40 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
         failureDetails.push(`HTTP ${res.status} · Model: ${model}\n${parsed.rawDetail}`);
       }
       failureSummary.push(parsed.summary && parsed.summary !== '無詳細錯誤訊息' ? `${model}(${res.status}：${parsed.summary})` : `${model}(${res.status})`);
+      failureReasons.push(classifyApiErrorReason(res.status, `${parsed.summary} ${errText}`));
       break;
     }
   }
 
-  const finalErr = cfg.autoFallback === false
-    ? new Error(`模型 ${primaryModel} 呼叫失敗：${failureSummary.join(' → ')}（目前未開啟「自動降級」，建議開啟或切換至 gemini-3.5-flash-lite）`)
-    : new Error(`已自動嘗試 ${modelsToTry.length} 個最新 Gemini 模型仍全部失敗：${failureSummary.join(' → ')}`);
+  const uniqueReasons = [];
+  const seenLabels = new Set();
+  for (const r of failureReasons) {
+    if (r && !seenLabels.has(r.label)) {
+      seenLabels.add(r.label);
+      uniqueReasons.push(r);
+    }
+  }
+  let finalMsg;
+  if (uniqueReasons.length === 1) {
+    finalMsg = cfg.autoFallback === false
+      ? `${uniqueReasons[0].message}（模型 ${primaryModel}）`
+      : `${uniqueReasons[0].message}（已自動嘗試 ${modelsToTry.length} 個備援模型）`;
+  } else if (uniqueReasons.length > 1) {
+    finalMsg = `無法輸出：${uniqueReasons.slice(0, 3).map(r => r.label).join('、')}（已嘗試 ${modelsToTry.length} 個模型），請稍後再試或切換其他引擎`;
+  } else {
+    finalMsg = '模型暫時無法輸出，請稍後再試';
+  }
+  const finalErr = new Error(finalMsg);
+  finalErr.reasonLabel = uniqueReasons[0]?.label || '暫時無法輸出';
+  const debugSections = [];
+  if (failureSummary.length > 0) {
+    debugSections.push(`嘗試紀錄：${failureSummary.join(' → ')}`);
+  }
   if (failureDetails.length > 0) {
-    finalErr.debugDetail = failureDetails.join('\n\n---\n\n');
+    debugSections.push(...failureDetails);
+  }
+  if (debugSections.length > 0) {
+    finalErr.debugDetail = debugSections.join('\n\n---\n\n');
   }
   throw finalErr;
 }

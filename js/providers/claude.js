@@ -1,7 +1,7 @@
 // Anthropic Claude native Messages API SSE streaming provider
 import { appState, runtime, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
-import { createApiError } from './error-utils.js';
+import { createApiError, createStreamError } from './error-utils.js';
 
 export function normalizeClaudeMessages(rawSlice, hasOlderHistory = false) {
   const normalized = [];
@@ -111,9 +111,7 @@ export async function callRealClaude(script, { updateStreamingDraft }) {
           return;
         }
         if (evt?.type === 'error' || evt?.error) {
-          const streamErr = new Error(`Claude 串流錯誤：${evt?.error?.message || evt?.message || JSON.stringify(evt)}`);
-          streamErr.debugDetail = `Stream Error · Model: ${model}\n${JSON.stringify(evt, null, 2)}`;
-          throw streamErr;
+          throw createStreamError('Claude 串流錯誤', evt, { model });
         }
         if (evt?.type === 'message_delta' && evt?.delta?.stop_reason === 'refusal') {
           throw new Error('Claude 因政策限制拒絕此次推演');

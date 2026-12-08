@@ -20,7 +20,7 @@ import { callRealOpenAI } from './providers/openai.js';
 import { callRealClaude } from './providers/claude.js';
 import { callRealXai } from './providers/xai.js';
 import { generateMockThinkingAndReply } from './providers/mock.js';
-import { createApiError } from './providers/error-utils.js';
+import { createApiError, classifyApiErrorReason } from './providers/error-utils.js';
 
 const engineHooks = {
   showToast: () => {},
@@ -301,7 +301,14 @@ export async function triggerAiResponse() {
     if (err && err.message === '已手動停止推演') {
       engineHooks.showToast('已停止本次推演', 'info');
     } else {
-      engineHooks.showToast(err.message || 'AI 請求失敗', 'error');
+      let friendlyMsg = err?.message || '無法連線至指定 API';
+      let debugDetail = err?.debugDetail || '';
+      if (!err?.reasonLabel && !debugDetail && err?.message && !/[\u4e00-\u9fff]/.test(err.message)) {
+        const classified = classifyApiErrorReason(err?.status ?? null, err.message);
+        friendlyMsg = classified.message;
+        debugDetail = err.message;
+      }
+      engineHooks.showToast(friendlyMsg, 'error');
       if (runtime.activeAbortController && runtime.activeAbortController.signal.aborted && appState.activeScriptId !== script.id) {
         return;
       }
@@ -309,9 +316,9 @@ export async function triggerAiResponse() {
         id: uid('m'),
         role: 'ai',
         isError: true,
-        errorDetail: err?.debugDetail || '',
-        thinking: '請求過程發生異常，已保留上下文供您修改設定後重試。',
-        content: `⚠️ **連線失敗**：${err.message || '無法連線至指定 API'}\n\n您可以點擊右上角「AI 設定」檢查 API Key / 模型名稱，或切換回「內建模擬思考」繼續測試。`,
+        errorDetail: debugDetail,
+        thinking: '',
+        content: `⚠️ **無法輸出**：${friendlyMsg}\n\n您可以點擊右上角「重新生成」重試，或至「AI 設定」切換模型／檢查額度。`,
         suggestions: ['點擊此訊息右上角的「重新生成」重試'],
         directorIdeas: buildContextualFallbacks(script).directorIdeas,
         timestamp: nowTimeStr()
