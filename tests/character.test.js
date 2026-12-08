@@ -129,3 +129,35 @@ test('applyCharacterStatusUpdates matches parenthetical names, syncs active pres
   assert.equal(added.length, 1);
   assert.equal(added[0].name, '新角色艾琳');
 });
+
+test('parseCharacterSyncJson handles single object and applyCharacterStateSync updates outfit/status/active for that character only', () => {
+  const script = {
+    characters: [
+      { id: 'c1', name: '主角', status: '警戒中', outfit: '黑風衣', active: true },
+      { id: 'c2', name: '希爾薇婭', status: '剛起床', outfit: '睡袍', active: false }
+    ]
+  };
+  const rawSingle = `\`\`\`json
+{"name":"希爾薇婭","status":"慵懶地靠在沙發上","outfit":"半透明銀白色絲綢長袍","active":true}
+\`\`\``;
+  const parsed = parseCharacterSyncJson(rawSingle);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].name, '希爾薇婭');
+
+  const changes = applyCharacterStateSync(script, parsed);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].outfitChanged, true);
+  assert.equal(changes[0].statusChanged, true);
+  assert.equal(changes[0].activeChanged, true);
+
+  assert.equal(script.characters[1].status, '慵懶地靠在沙發上');
+  assert.equal(script.characters[1].statusUpdated, true);
+  assert.equal(script.characters[1].outfit, '半透明銀白色絲綢長袍');
+  assert.equal(script.characters[1].outfitUpdated, true);
+  assert.equal(script.characters[1].active, true);
+
+  // Other character remains untouched
+  assert.equal(script.characters[0].status, '警戒中');
+  assert.equal(script.characters[0].outfit, '黑風衣');
+  assert.equal(script.characters[0].active, true);
+});

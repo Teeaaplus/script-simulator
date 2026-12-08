@@ -65,6 +65,7 @@ import {
   regenerateMessage,
   handleAutoSummarize,
   handleSyncCharacterStatus,
+  handleSyncSingleCharacterStatus,
   syncCharactersForNewAct
 } from './story-engine.js';
 import { AVATAR_PRESET_CATEGORIES, reorderCharacters } from './character-manager.js';
@@ -491,11 +492,9 @@ function renderCharactersTab() {
               </div>
             </div>
             <div class="flex items-center gap-0.5 shrink-0">
-              <button type="button" data-move-char-dir="up" data-move-char-idx="${idx}" ${idx === 0 ? 'disabled' : ''} class="char-move-btn" title="上移" aria-label="上移">
-                <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
-              </button>
-              <button type="button" data-move-char-dir="down" data-move-char-idx="${idx}" ${idx === s.characters.length - 1 ? 'disabled' : ''} class="char-move-btn" title="下移" aria-label="下移">
-                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+              <button type="button" data-sync-one-char="${escapeHtml(c.id)}" class="char-sync-one-btn" title="依近期劇情單獨整理「${escapeHtml(c.name)}」的在場、狀態與服裝" aria-label="整理${escapeHtml(c.name)}狀態">
+                <i data-lucide="sparkles" class="w-3 h-3"></i>
+                <span>整理</span>
               </button>
               <button data-toggle-char="${escapeHtml(c.id)}" class="px-2 py-0.5 rounded-md text-[10px] font-medium border transition ${c.active ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' : 'bg-slate-200/70 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700'}" title="切換在場/離場狀態">
                 ${c.active ? '在場' : '離場'}
@@ -1988,19 +1987,15 @@ function bindEvents() {
     });
   });
 
-  // Characters actions (Sync Status, Add, Move, Drag & Drop + Mobile Touch Drag)
+  // Characters actions (Sync Status, Single Char Sync, Add, Drag & Drop + Mobile Touch Drag)
   document.getElementById('btnSyncCharStatus')?.addEventListener('click', handleSyncCharacterStatus);
   document.getElementById('btnAddCharacter').addEventListener('click', () => openCharacterModal(null));
   const charListEl = document.getElementById('characterList');
   charListEl.addEventListener('click', (e) => {
-    const moveBtn = e.target.closest('[data-move-char-dir]');
-    if (moveBtn && !moveBtn.disabled) {
-      const idx = Number(moveBtn.dataset.moveCharIdx);
-      const dir = moveBtn.dataset.moveCharDir;
-      const toIdx = dir === 'up' ? idx - 1 : idx + 1;
-      if (reorderCharacters(getActiveScript(), idx, toIdx)) {
-        saveState(true);
-        renderCharactersTab();
+    const syncOneBtn = e.target.closest('[data-sync-one-char]');
+    if (syncOneBtn) {
+      if (!syncOneBtn.disabled) {
+        handleSyncSingleCharacterStatus(syncOneBtn.dataset.syncOneChar, syncOneBtn);
       }
       return;
     }

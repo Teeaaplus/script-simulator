@@ -200,10 +200,14 @@ export function parseCharacterSyncJson(rawText) {
   let cleaned = String(rawText || '').trim();
   cleaned = cleaned.replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').trim();
   cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
-  const start = cleaned.indexOf('[');
-  const end = cleaned.lastIndexOf(']');
-  if (start !== -1 && end > start) {
-    cleaned = cleaned.slice(start, end + 1);
+  const arrStart = cleaned.indexOf('[');
+  const arrEnd = cleaned.lastIndexOf(']');
+  const objStart = cleaned.indexOf('{');
+  const objEnd = cleaned.lastIndexOf('}');
+  if (arrStart !== -1 && arrEnd > arrStart && (objStart === -1 || arrStart < objStart)) {
+    cleaned = cleaned.slice(arrStart, arrEnd + 1);
+  } else if (objStart !== -1 && objEnd > objStart) {
+    cleaned = cleaned.slice(objStart, objEnd + 1);
   }
   let parsed;
   try {
@@ -211,8 +215,11 @@ export function parseCharacterSyncJson(rawText) {
   } catch (e) {
     throw new Error('AI 回傳的人物狀態格式無法解析，請再試一次');
   }
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    return [parsed];
+  }
   if (!Array.isArray(parsed)) {
-    throw new Error('AI 回傳的人物狀態格式必須為 JSON 陣列');
+    throw new Error('AI 回傳的人物狀態格式必須為 JSON 陣列或物件');
   }
   return parsed;
 }
@@ -237,6 +244,13 @@ export function previewCharacterStateSync(script, updates, { respectLock = false
     const nextStatus = rawStatus || prevStatus;
     const statusChanged = Boolean(rawStatus && nextStatus !== prevStatus);
 
+    const prevOutfit = target.outfit || '';
+    const rawOutfit = (respectLock && target.statusLocked)
+      ? ''
+      : (typeof u.outfit === 'string' ? u.outfit.trim().slice(0, 300) : '');
+    const nextOutfit = rawOutfit || prevOutfit;
+    const outfitChanged = Boolean(rawOutfit && nextOutfit !== prevOutfit);
+
     const prevActive = target.active !== false;
     const parsedActive = parseOptionalActive(u.active);
     const nextActive = typeof parsedActive === 'boolean' ? parsedActive : prevActive;
@@ -250,13 +264,16 @@ export function previewCharacterStateSync(script, updates, { respectLock = false
     }
     const motivationChanged = nextMotivation !== prevMotivation;
 
-    if (!statusChanged && !activeChanged && !motivationChanged) continue;
+    if (!statusChanged && !outfitChanged && !activeChanged && !motivationChanged) continue;
     changes.push({
       id: target.id,
       name: target.name,
       prevStatus,
       nextStatus,
       statusChanged,
+      prevOutfit,
+      nextOutfit,
+      outfitChanged,
       prevActive,
       nextActive,
       activeChanged,
@@ -279,6 +296,10 @@ export function applyCharacterStateSync(script, updates, options = {}) {
     if (ch.statusChanged) {
       target.status = ch.nextStatus;
       target.statusUpdated = true;
+    }
+    if (ch.outfitChanged) {
+      target.outfit = ch.nextOutfit;
+      target.outfitUpdated = true;
     }
     if (ch.activeChanged) {
       target.active = ch.nextActive;

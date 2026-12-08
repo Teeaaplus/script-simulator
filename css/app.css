@@ -794,21 +794,47 @@ html.dark .act-add-btn {
   box-shadow: 0 2px 0 0 var(--ui-accent);
 }
 
-.char-move-btn {
-  padding: 0.1875rem;
+.char-sync-one-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.14rem 0.42rem;
   border-radius: 0.375rem;
-  color: var(--ui-text-muted);
-  transition: color 0.15s, background-color 0.15s;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #b45309;
+  background-color: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s, border-color 0.15s, opacity 0.15s;
 }
 
-.char-move-btn:hover:not(:disabled) {
-  color: var(--ui-accent);
-  background-color: var(--ui-input);
+html.dark .char-sync-one-btn {
+  color: #fcd34d;
 }
 
-.char-move-btn:disabled {
-  opacity: 0.25;
-  cursor: default;
+.char-sync-one-btn svg {
+  width: 0.68rem;
+  height: 0.68rem;
+  flex-shrink: 0;
+}
+
+.char-sync-one-btn .ui-spinner {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-width: 1.5px;
+}
+
+.char-sync-one-btn:hover:not(:disabled) {
+  background-color: rgba(245, 158, 11, 0.22);
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+.char-sync-one-btn:disabled {
+  opacity: 0.72;
+  cursor: wait;
 }
 
 /* Loading spinner & New-Act summarization progress banner */

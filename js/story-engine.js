@@ -125,21 +125,23 @@ async function requestSingleTurnPrompt(prompt, errPrefix, temperature = 0.4) {
   return (data?.choices?.[0]?.message?.content || '').trim();
 }
 
-function startButtonSpinnerTimer(btn, label) {
+function startButtonSpinnerTimer(btn, label, { compact = false } = {}) {
   if (!btn) return () => {};
   const prevHtml = btn.innerHTML;
   let elapsed = 0;
   const render = () => {
-    btn.innerHTML = `<span class="inline-flex items-center gap-1"><span class="ui-spinner"></span><span>${label} (${elapsed}s)...</span></span>`;
+    btn.innerHTML = compact
+      ? `<span class="inline-flex items-center gap-1"><span class="ui-spinner"></span><span>${label}</span></span>`
+      : `<span class="inline-flex items-center gap-1"><span class="ui-spinner"></span><span>${label} (${elapsed}s)...</span></span>`;
   };
   btn.disabled = true;
   render();
-  const timerId = setInterval(() => {
+  const timerId = compact ? null : setInterval(() => {
     elapsed += 1;
     render();
   }, 1000);
   return () => {
-    clearInterval(timerId);
+    if (timerId !== null) clearInterval(timerId);
     btn.disabled = false;
     btn.innerHTML = prevHtml;
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -282,6 +284,17 @@ ${recentTranscript}`;
   }
 }
 
+function formatCharacterSyncPreviewLines(changes) {
+  return changes.map(ch => {
+    const parts = [`• ${ch.name}`];
+    if (ch.statusChanged) parts.push(`  狀態：「${ch.prevStatus || '未設定'}」→「${ch.nextStatus}」`);
+    if (ch.outfitChanged) parts.push(`  服裝：「${ch.prevOutfit || '未設定'}」→「${ch.nextOutfit}」`);
+    if (ch.activeChanged) parts.push(`  出場：${ch.prevActive ? '在場' : '離場'} → ${ch.nextActive ? '在場' : '離場'}`);
+    if (ch.motivationChanged) parts.push(`  動機補充：${ch.motivationNote}`);
+    return parts.join('\n');
+  }).join('\n');
+}
+
 export async function handleSyncCharacterStatus() {
   const script = getActiveScript();
   if (!script || !Array.isArray(script.characters) || script.characters.length === 0) {
@@ -351,13 +364,7 @@ ${recentTranscript}`;
       return;
     }
 
-    const previewLines = changes.map(ch => {
-      const parts = [`• ${ch.name}`];
-      if (ch.statusChanged) parts.push(`  狀態：「${ch.prevStatus || '未設定'}」→「${ch.nextStatus}」`);
-      if (ch.activeChanged) parts.push(`  出場：${ch.prevActive ? '在場' : '離場'} → ${ch.nextActive ? '在場' : '離場'}`);
-      if (ch.motivationChanged) parts.push(`  動機補充：${ch.motivationNote}`);
-      return parts.join('\n');
-    }).join('\n');
+    const previewLines = formatCharacterSyncPreviewLines(changes);
 
     engineHooks.openConfirm(
       `確認套用 ${changes.length} 位人物的最新狀態？`,
@@ -373,6 +380,94 @@ ${recentTranscript}`;
     engineHooks.showToast(err.message || '整理人物狀態失敗', 'error');
   } finally {
     stopBtnTimer();
+  }
+}
+
+export async function handleSyncSingleCharacterStatus(charId, triggerBtn = null) {
+  const script = getActiveScript();
+  const targetChar = script?.characters?.find(c => c.id === charId);
+  if (!targetChar) return;
+  const validMsgs = getRecentValidMessagesAcrossActs(script);
+  if (validMsgs.length === 0) {
+    engineHooks.showToast('目前尚無對話紀錄可供推斷人物狀態', 'warn');
+    return;
+  }
+
+  const stopBtn = startButtonSpinnerTimer(triggerBtn, '整理中', { compact: true });
+
+  try {
+    const cfg = appState.aiConfig;
+    const isProtag = script.characters[0]?.id === targetChar.id;
+    let updates;
+
+    if (cfg.provider === 'mock') {
+      const recentText = validMsgs.slice(-4).map(m => String(m.content || '')).join('\n');
+      const mentioned = isCharacterMentionedInText(targetChar, recentText);
+      const isActive = isProtag ? true : mentioned;
+      const sceneHint = (script.currentScene || '現場').split(/[・·（(]/)[0].trim().slice(0, 8) || '現場';
+      const nextStatus = mentioned
+        ? `於「${sceneHint}」剛完成互動`
+        : (isActive ? `於「${sceneHint}」留意局勢` : '暫離現場待命');
+      updates = [{
+        name: targetChar.name,
+        status: nextStatus.slice(0, 24),
+        outfit: '',
+        active: isActive,
+        motivationNote: ''
+      }];
+    } else {
+      const recentTranscript = validMsgs.slice(-25).map((m, i) => {
+        const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
+        const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+        return `${i + 1}. [${roleLabel}] ${clean}`;
+      }).join('\n');
+      const prompt = `請根據以下劇本最近對話紀錄，專門推斷角色「${targetChar.name}」此刻的最新個人狀態，並「僅輸出純 JSON 物件」（不要輸出任何解釋文字或 Markdown 標記）：
+{
+  "name": "${targetChar.name}",
+  "status": "最新狀態、姿勢與情緒（24字內）",
+  "outfit": "若近期劇情中服裝或穿戴有變化請填最新服裝，若無變化請留空字串",
+  "active": true,
+  "motivationNote": "僅在該角色對主角的態度、立場或目標有重大轉折時填寫，否則留空字串"
+}
+
+【劇本】${script.title}
+【當前場景】${script.currentScene || '（未設定）'}
+【目標角色現況】
+- 姓名：${targetChar.name}${isProtag ? '（主角）' : ''}（${targetChar.role || '未定'}）
+- 目前在場：${targetChar.active !== false ? 'true' : 'false'}
+- 目前狀態：${targetChar.status || '未設定'}
+- 目前服裝：${targetChar.outfit || '未設定'}
+- 性格與動機：${[targetChar.traits, targetChar.motivation].filter(Boolean).join('｜') || '無'}
+
+【近期對話紀錄】
+${recentTranscript}`;
+      const rawReply = await requestSingleTurnPrompt(prompt, `整理「${targetChar.name}」狀態`, 0.3);
+      const parsedList = parseCharacterSyncJson(rawReply);
+      const item = parsedList[0] && typeof parsedList[0] === 'object' ? { ...parsedList[0], name: targetChar.name } : null;
+      updates = item ? [item] : [];
+    }
+
+    const changes = previewCharacterStateSync(script, updates);
+    if (changes.length === 0) {
+      engineHooks.showToast(`「${targetChar.name}」目前狀態已與最新劇情一致，無需變更`, 'info');
+      return;
+    }
+
+    const previewLines = formatCharacterSyncPreviewLines(changes);
+    engineHooks.openConfirm(
+      `確認更新「${targetChar.name}」的最新狀態？`,
+      previewLines,
+      () => {
+        applyCharacterStateSync(script, updates);
+        saveState(true);
+        engineHooks.renderCharactersTab();
+        engineHooks.showToast(`已更新「${targetChar.name}」的最新狀態`, 'success');
+      }
+    );
+  } catch (err) {
+    engineHooks.showToast(err.message || '整理人物狀態失敗', 'error');
+  } finally {
+    stopBtn();
   }
 }
 
