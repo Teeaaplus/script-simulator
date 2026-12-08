@@ -6,6 +6,12 @@ import {
   getActiveAct,
   getValidStoryMessages,
   getLatestAiMessage,
+  ensureScriptSummaryPages,
+  getCompiledStorySummary,
+  getActiveSummaryPage,
+  createSummaryPage,
+  updateSummaryPageContent,
+  nextDefaultSummaryPageTitle,
   normalizeBaseUrlKey,
   defaultModelForBaseUrl,
   uid,
@@ -20,7 +26,9 @@ import {
   buildRefreshSuggestionsPrompt,
   parseRefreshedSuggestions,
   buildMockRefreshedSuggestions,
-  applyClueUpdates
+  applyClueUpdates,
+  parseOrganizedCluesJson,
+  previewClueOrganization
 } from './prompt-builder.js';
 import {
   insertNewCharactersBelowProtagonist,
@@ -145,14 +153,21 @@ function startButtonSpinnerTimer(btn, label, { compact = false } = {}) {
   };
 }
 
-export async function handleAutoSummarize() {
+export async function handleAutoSummarize(options = {}) {
   const script = getActiveScript();
   const validMsgs = getValidStoryMessages(script);
   if (!script || validMsgs.length < 2) {
     engineHooks.showToast('有效對話紀錄至少需要 2 則才能整理摘要', 'warn');
     return false;
   }
-  const stopBtnTimer = startButtonSpinnerTimer(document.getElementById('btnAutoSummarize'), '整理摘要中');
+  const pageTitle = (options && typeof options === 'object' && typeof options.pageTitle === 'string') ? options.pageTitle : '';
+  ensureScriptSummaryPages(script);
+  const existingSummary = getCompiledStorySummary(script);
+  const activePage = getActiveSummaryPage(script);
+  const stopBtnTimer = startButtonSpinnerTimer(
+    typeof document !== 'undefined' ? document.getElementById('btnAutoSummarize') : null,
+    '整理摘要中'
+  );
 
   try {
     let summaryText = '';
@@ -167,15 +182,34 @@ export async function handleAutoSummarize() {
       const cluesSummary = Array.isArray(script.clues) && script.clues.length > 0
         ? script.clues.map((c, i) => `${i + 1}. ${c}`).join('；')
         : '（無）';
-      const prompt = `請將以下互動劇本的既有前情提要、關鍵線索與對話紀錄，整理成繁體中文「分層長期記憶」（200～340 字，不要輸出任何 XML 標籤或客套語），固定分為兩段：\n【永久核心事實】（2～3 條：不可逆的真相、關鍵物件、人物秘密與關係定局）\n【近期章節進展】（2～3 條：近期行動脈絡、關鍵線索現況、剛發生的轉折與未解懸念）\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【既有摘要】${script.storySummary || '（無）'}\n【近期紀錄】\n${formatRecentTranscript(validMsgs, 40)}`;
+      const prompt = existingSummary
+        ? `請根據以下劇本的【已有前情提要】、關鍵線索與最新對話紀錄，僅針對「尚未記錄的新增劇情與進展」整理成繁體中文摘要（180～300 字，不要輸出任何 XML 標籤或客套語）。請嚴格避免重複抄寫已有前情提要的背景，固定分為兩段：\n【新增核心定局】（1～2 條：本段新揭露的真相、取得的重要物件、關係或立場轉變；若無則寫「無新增定局」）\n【本段劇情進展】（2～3 條：剛發生的關鍵事件、線索變化與最新未解懸念）\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【已有前情提要（將保留於舊分頁，勿重複）】\n${existingSummary}\n【近期紀錄】\n${formatRecentTranscript(validMsgs, 40)}`
+        : `請將以下互動劇本的關鍵線索與對話紀錄，整理成繁體中文「分層長期記憶」（200～340 字，不要輸出任何 XML 標籤或客套語），固定分為兩段：\n【永久核心事實】（2～3 條：不可逆的真相、關鍵物件、人物秘密與關係定局）\n【近期章節進展】（2～3 條：近期行動脈絡、關鍵線索現況、剛發生的轉折與未解懸念）\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【近期紀錄】\n${formatRecentTranscript(validMsgs, 40)}`;
       summaryText = await requestSingleTurnPrompt(prompt, '摘要', 0.4);
     }
 
     if (!summaryText) throw new Error('未能取得有效摘要內容');
-    script.storySummary = summaryText.slice(0, 8000);
+    let toastMsg = '已更新「前情提要」摘要';
+    if (!String(activePage?.content || '').trim()) {
+      updateSummaryPageContent(script, activePage.id, summaryText);
+      if (pageTitle && activePage.title === '第 1 頁') {
+        activePage.title = nextDefaultSummaryPageTitle(script, pageTitle);
+        ensureScriptSummaryPages(script);
+      }
+      toastMsg = `已填入摘要分頁「${activePage.title}」`;
+    } else {
+      const curActTitle = getActiveAct(script)?.title || '';
+      const nextTitle = nextDefaultSummaryPageTitle(script, pageTitle || curActTitle);
+      const created = createSummaryPage(script, { title: nextTitle, content: summaryText, enabled: true });
+      if (!created) {
+        engineHooks.showToast('摘要分頁已達上限（20 頁），請先刪除舊分頁後再試', 'warn');
+        return false;
+      }
+      toastMsg = `已新增前情提要分頁「${created.title}」（未覆蓋舊摘要）`;
+    }
     saveState(true);
     engineHooks.renderPlotTab();
-    engineHooks.showToast('已更新「前情提要」摘要', 'success');
+    engineHooks.showToast(toastMsg, 'success');
     return true;
   } catch (err) {
     engineHooks.showToast(err.message || '摘要失敗', 'error');
@@ -198,6 +232,112 @@ function getRecentValidMessagesAcrossActs(script) {
     if (msgs.length > 0) return msgs;
   }
   return [];
+}
+
+export async function handleOrganizeClues() {
+  const script = getActiveScript();
+  if (!script || !Array.isArray(script.clues) || script.clues.length < 2) {
+    engineHooks.showToast('目前線索數量少於 2 條，無需整理', 'info');
+    return false;
+  }
+
+  const stopBtnTimer = startButtonSpinnerTimer(
+    typeof document !== 'undefined' ? document.getElementById('btnOrganizeClues') : null,
+    '整理中',
+    { compact: true }
+  );
+
+  try {
+    let parsed;
+    if (appState.aiConfig.provider === 'mock') {
+      const seen = new Set();
+      const keep = [];
+      const removed = [];
+      for (const raw of script.clues) {
+        const text = String(raw || '').trim().slice(0, 200);
+        if (!text) continue;
+        const key = text.toLowerCase();
+        if (seen.has(key)) {
+          removed.push({ text, reason: '重複項目' });
+          continue;
+        }
+        if (/已結案|已完成|已解決|已消耗|已過期/.test(text)) {
+          removed.push({ text, reason: '已結案或已消耗' });
+          continue;
+        }
+        seen.add(key);
+        if (keep.length < 8) keep.push(text);
+        else removed.push({ text, reason: '精簡上限裁切' });
+      }
+      parsed = { keep, removed };
+    } else {
+      const clueLines = script.clues.map((c, i) => `${i + 1}. ${c}`).join('\n');
+      const recentMsgs = getRecentValidMessagesAcrossActs(script);
+      const summaryText = getCompiledStorySummary(script) || '（無）';
+      const prompt = `你是一位嚴謹的劇本狀態管理員，請協助精簡以下「關鍵線索 / 劇情變數」清單。
+
+【與前情提要的分工原則】
+- 「前情提要」負責記錄已發生的事件經過與歷史背景；
+- 「關鍵線索 / 劇情變數」只保留**目前仍持續生效、會影響接下來劇情的即時狀態**（理想 5～10 條）：
+  1. 主角或角色仍持有的關鍵道具／證物／密函／籌碼
+  2. 尚未解開的謎團、未回收的伏筆
+  3. 進行中的約定、威脅、倒數或關係制約
+- 請**移除**以下項目：已結案／已解開的舊謎團、已消耗或失去作用的物品、與其他條目重複或可合併的項目、以及純粹敘述過去劇情經過且已寫入前情提要的條目。
+
+請「僅輸出純 JSON 物件」（不要輸出任何解釋文字或 Markdown 標記）：
+{
+  "keep": ["精簡後保留或合併的條目（每條 25 字內，最多 10 條）"],
+  "removed": [{"text": "建議移除的原始條目文字", "reason": "移除原因（8字內）"}]
+}
+
+【劇本】${script.title}
+【當前場景】${script.currentScene || '（未設定）'}
+【前情提要】
+${summaryText}
+
+【目前線索清單（共 ${script.clues.length} 條）】
+${clueLines}
+
+【近期對話紀錄】
+${recentMsgs.length > 0 ? formatRecentTranscript(recentMsgs, 25) : '（暫無近期對話）'}`;
+      parsed = parseOrganizedCluesJson(await requestSingleTurnPrompt(prompt, '整理線索', 0.3));
+    }
+
+    const preview = previewClueOrganization(script.clues, parsed);
+    if (!preview.changed) {
+      engineHooks.showToast('目前線索清單已很精簡，無需調整', 'info');
+      return false;
+    }
+
+    const lines = [
+      `條數變化：${script.clues.length} 條 → ${preview.keep.length} 條`,
+      '',
+      '【保留／合併後】',
+      ...(preview.keep.length > 0 ? preview.keep.map(c => `• ${c}`) : ['（清空）'])
+    ];
+    if (preview.removedItems.length > 0) {
+      lines.push('', `【將移除（${preview.removedItems.length} 條）】`);
+      preview.removedItems.slice(0, 12).forEach(r => {
+        lines.push(`• ${r.text}${r.reason ? `（${r.reason}）` : ''}`);
+      });
+      if (preview.removedItems.length > 12) {
+        lines.push(`…其餘 ${preview.removedItems.length - 12} 條一併移除`);
+      }
+    }
+
+    engineHooks.openConfirm('確認套用精簡後的線索清單？', lines.join('\n'), () => {
+      script.clues = preview.keep;
+      saveState(true);
+      engineHooks.renderPlotTab();
+      engineHooks.showToast(`已精簡線索清單（剩餘 ${preview.keep.length} 條核心變數）`, 'success');
+    });
+    return true;
+  } catch (err) {
+    engineHooks.showToast(err.message || '整理線索失敗', 'error');
+    return false;
+  } finally {
+    stopBtnTimer();
+  }
 }
 
 function isCharacterMentionedInText(charObj, text) {
@@ -247,7 +387,7 @@ export async function syncCharactersForNewAct({ nextScene = '' } = {}) {
 【劇本】${script.title}
 【上一幕最終場景】${prevScene}
 【新一幕初始場景】${targetScene}
-【前情提要】${script.storySummary || '（無）'}
+【前情提要】${getCompiledStorySummary(script) || '（無）'}
 【現有角色清單】
 ${charLines}
 
@@ -525,14 +665,22 @@ export async function triggerAiResponse() {
     }
     if (appState.aiConfig.autoUpdateClues !== false) {
       const clueRes = applyClueUpdates(script, result.clueUpdates);
-      const totalClueChanges = clueRes.added.length + clueRes.updated.length;
+      const removedCount = clueRes.removed?.length || 0;
+      const totalClueChanges = clueRes.added.length + clueRes.updated.length + removedCount;
       if (totalClueChanges > 0) {
         engineHooks.renderPlotTab();
         if (totalClueChanges === 1 && clueRes.added.length === 1) {
           const t = clueRes.added[0].text;
           engineHooks.showToast(`🔍 已自動收錄線索：${t.slice(0, 24)}${t.length > 24 ? '…' : ''}`, 'success');
+        } else if (removedCount > 0 && clueRes.added.length === 0 && clueRes.updated.length === 0) {
+          engineHooks.showToast(`🧹 已自動結案移除 ${removedCount} 項過期線索`, 'info');
         } else {
-          engineHooks.showToast(`🔍 已隨劇情更新 ${totalClueChanges} 項關鍵線索／變數`, 'success');
+          const parts = [
+            clueRes.added.length ? `新增 ${clueRes.added.length}` : '',
+            clueRes.updated.length ? `更新 ${clueRes.updated.length}` : '',
+            removedCount ? `結案移除 ${removedCount}` : ''
+          ].filter(Boolean).join('／');
+          engineHooks.showToast(`🔍 已隨劇情同步線索（${parts}）`, 'success');
         }
       }
     }

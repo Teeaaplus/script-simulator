@@ -16,6 +16,7 @@ import {
   sanitizeHexColor,
   uid,
   ensureScriptActs,
+  ensureScriptSummaryPages,
   syncActiveActFromScript,
   formatActTitle
 } from './state.js';
@@ -56,7 +57,7 @@ export function loadState() {
       if (Array.isArray(parsed.scripts) && parsed.scripts.length > 0) {
         appState.scripts = parsed.scripts;
       }
-      appState.scripts.forEach(s => ensureScriptActs(s));
+      appState.scripts.forEach(s => { ensureScriptActs(s); ensureScriptSummaryPages(s); });
       appState.activeScriptId = parsed.activeScriptId && appState.scripts.some(s => s.id === parsed.activeScriptId)
         ? parsed.activeScriptId
         : appState.scripts[0].id;
@@ -327,7 +328,29 @@ export function sanitizeImportedScript(raw) {
   }
   const activeAct = acts.find(a => a.id === activeActId) || acts[0];
 
-  return {
+  let summaryPages;
+  let activeSummaryPageId;
+  if (Array.isArray(raw.summaryPages) && raw.summaryPages.length > 0) {
+    const seenSumIds = new Set();
+    summaryPages = raw.summaryPages
+      .slice(0, 20)
+      .filter(p => p && typeof p === 'object')
+      .map((p, idx) => {
+        const rawSumId = typeof p.id === 'string' ? p.id.trim() : '';
+        const sumId = /^[a-zA-Z0-9_-]{1,64}$/.test(rawSumId) && !seenSumIds.has(rawSumId) ? rawSumId : uid('sum');
+        seenSumIds.add(sumId);
+        return {
+          id: sumId,
+          title: String(p.title || '').trim().slice(0, 40) || `第 ${idx + 1} 頁`,
+          content: String(p.content || '').slice(0, 4000),
+          enabled: p.enabled !== false
+        };
+      });
+    const wantedSumId = typeof raw.activeSummaryPageId === 'string' ? raw.activeSummaryPageId.trim() : '';
+    activeSummaryPageId = summaryPages.some(p => p.id === wantedSumId) ? wantedSumId : summaryPages[0]?.id;
+  }
+
+  return ensureScriptSummaryPages({
     id: uid('script'),
     title,
     genre: String(raw.genre || '自訂題材').slice(0, 60),
@@ -335,13 +358,14 @@ export function sanitizeImportedScript(raw) {
     worldview: String(raw.worldview || '').slice(0, 20000),
     styleRules: String(raw.styleRules || '').slice(0, 10000),
     storySummary: String(raw.storySummary || '').slice(0, 8000),
+    ...(summaryPages?.length ? { summaryPages, activeSummaryPageId } : {}),
     clues: Array.isArray(raw.clues) ? raw.clues.slice(0, 100).map(c => String(c || '').slice(0, 300)) : [],
     characters: raw.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(safeChar),
     acts,
     activeActId: activeAct.id,
     messages: activeAct.messages,
     snapshots: activeAct.snapshots
-  };
+  });
 }
 
 export function updateStorageUsageMeter() {

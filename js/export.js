@@ -1,5 +1,5 @@
 // Markdown novel export, JSON backup download helpers, and clipboard copy
-import { syncActiveActFromScript, formatActTitle } from './state.js';
+import { syncActiveActFromScript, formatActTitle, getCompiledStorySummary } from './state.js';
 
 const exportHooks = {
   showToast: () => {}
@@ -32,8 +32,22 @@ export function buildScriptMarkdown(script, includeThinking = false) {
     script.worldview || '（無）',
     ''
   ];
-  if (script.storySummary?.trim()) {
-    lines.push('## 前情提要', script.storySummary.trim(), '');
+  const nonEmptyPages = Array.isArray(script.summaryPages)
+    ? script.summaryPages.filter(p => p && String(p.content || '').trim())
+    : [];
+  if (nonEmptyPages.length > 0) {
+    lines.push('## 前情提要');
+    if (nonEmptyPages.length === 1 && String(nonEmptyPages[0].title || '').trim() === '第 1 頁' && nonEmptyPages[0].enabled !== false) {
+      lines.push(String(nonEmptyPages[0].content).trim(), '');
+    } else {
+      nonEmptyPages.forEach(p => {
+        const tag = p.enabled === false ? '（已封存）' : '';
+        lines.push(`### ${String(p.title || '摘要').trim()}${tag}`, String(p.content).trim(), '');
+      });
+    }
+  } else {
+    const compiledSummary = getCompiledStorySummary(script);
+    if (compiledSummary) lines.push('## 前情提要', compiledSummary, '');
   }
   lines.push('## 人物檔案');
   if (script.characters.length === 0) {

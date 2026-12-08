@@ -1,5 +1,5 @@
 // System prompt builder and AI output / streaming preview parser
-import { appState, getActiveScript } from './state.js';
+import { appState, getActiveScript, getCompiledStorySummary } from './state.js';
 
 export function parseOptionalActive(val) {
   if (typeof val === 'boolean') return val;
@@ -61,8 +61,9 @@ export function buildSystemPrompt(script, options = {}) {
     ? `\n【場外人物（可提及或適時登場）】\n` + inactiveChars.map(c => `- ${c.name}（${c.role}）：${c.motivation}`).join('\n')
     : '';
   const cluesBlock = formatCluesBlock(script.clues);
-  const summaryBlock = script.storySummary?.trim()
-    ? `\n【前情提要（已發生劇情摘要）】\n${script.storySummary.trim()}\n`
+  const compiledSummary = getCompiledStorySummary(script);
+  const summaryBlock = compiledSummary
+    ? `\n【前情提要（已發生劇情摘要）】\n${compiledSummary}\n`
     : '';
 
   const lengthMap = {
@@ -82,8 +83,12 @@ export function buildSystemPrompt(script, options = {}) {
   if (autoStatus) {
     formatRules.push(`若本輪劇情推進或場景切換後，既有角色的「在場狀態」（角色離開現場或不在當前場景請填 false；場外角色進場登場請填 true）、「當前狀態／情緒」或「當前服裝」（如換裝、淋濕、破損、配戴新物件）發生了變化，請在正文後附加 <character_updates>[{"name":"角色名","active":true,"status":"更新後的簡短狀態與情緒（有變化再填）","outfit":"更新後的服裝（有變化再填）"}]</character_updates>（必須為合法 JSON 陣列，active 僅在有進出場變化時填布林值 true/false；僅列出本輪確實有變化的既有角色與欄位，若無變化則省略此標籤${lockedNames.length > 0 ? `；以下角色已鎖定狀態與服裝請勿更新：${lockedNames.join('、')}` : ''}）。`);
   }
+  const clueCount = Array.isArray(script.clues) ? script.clues.length : 0;
   if (autoClues) {
-    formatRules.push('若本輪劇情發現了新的關鍵線索／證物，或既有「關鍵線索 / 劇情變數」的狀態發生實質改變（例如物品已取得、謎團已解開），請在正文後附加 <clue_updates>{"add":["新線索（20字內）"],"update":[{"from":"舊線索文字","to":"更新後的線索文字"}]}</clue_updates>（必須為合法 JSON；僅記錄真正關鍵的進展，若無新增或變化則省略此標籤）。');
+    const pressureHint = clueCount >= 8
+      ? `目前已有 ${clueCount} 條線索，請優先 update 或 remove 已結案條目，非核心變數切勿再 add`
+      : '非持續生效的核心變數請勿隨意 add';
+    formatRules.push(`【線索與前情提要分工】「關鍵線索 / 劇情變數」僅追蹤目前仍生效的持有物、未解伏筆、進行中約定或關鍵籌碼（理想維持 5～10 條），切勿把已結束的劇情經過或已寫入前情提要的舊事重複塞入。若本輪發現真正關鍵的新線索、既有條目狀態改變，或舊條目已結案／道具已消耗／事件已落幕，請在正文後附加 <clue_updates>{"add":["新線索（20字內）"],"update":[{"from":"舊線索文字","to":"更新後文字"}],"remove":["已結案或過期的舊線索文字"]}</clue_updates>（必須為合法 JSON，若無變化則省略此標籤；${pressureHint}）。`);
   }
   formatRules.push('最後「務必」附上以下兩組最新靈感標籤（緊扣本輪剛發生的劇情與人物，不可重複舊選項；每項只輸出 12～25 字具體內容，嚴格用 | 分隔三項，嚴禁輸出「選項一：」「靈感一：」等前綴）：\n   - <suggestions>具體行動A | 具體行動B | 具體行動C</suggestions>\n   - <director_ideas>具體轉折A | 具體新事件B | 具體伏筆C</director_ideas>');
   const rulesBlock = formatRules.map((rule, i) => `${i + 1}. ${rule}`).join('\n');
@@ -129,7 +134,7 @@ ${summaryBlock}
 【目前在場人物】
 ${charBlock}${offstageBlock}
 
-【關鍵線索 / 劇情變數】
+【關鍵線索 / 劇情變數（目前生效中的持有物、未解伏筆、進行中變數）】
 ${cluesBlock}
 
 【輸出格式要求】
@@ -239,10 +244,10 @@ ${roleDesc}
 
 【劇本名稱】${script?.title || '未命名劇本'}（${script?.genre || '自由題材'}）
 【當前場景】${script?.currentScene || '（未設定）'}
-【前情提要】${script?.storySummary?.trim() ? script.storySummary.trim() : '（無）'}
+【前情提要】${getCompiledStorySummary(script) || '（無）'}
 【在場人物】
 ${charBlock}${offstageBlock}
-【關鍵線索 / 劇情變數】
+【關鍵線索 / 劇情變數（目前生效中的持有物、未解伏筆、進行中變數）】
 ${cluesBlock}
 【近期對話紀錄】
 ${transcriptBlock}${excludeBlock}`;
@@ -397,11 +402,28 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
   const clueRes = extractXmlTag(content, 'clue_updates');
   if (clueRes.inner !== null) {
     const parsed = parseTagJson(clueRes.inner);
+    const removedList = [];
+    const pushRemoved = (val) => {
+      if (val === undefined || val === null) return;
+      const clean = String(val).trim().slice(0, 200);
+      if (clean && removedList.length < 5 && !removedList.includes(clean)) {
+        removedList.push(clean);
+      }
+    };
     if (Array.isArray(parsed)) {
       for (const item of parsed) {
         if (typeof item === 'string' && item.trim()) {
           if (clueUpdates.add.length < 3) clueUpdates.add.push(item.trim().slice(0, 200));
         } else if (item && typeof item === 'object') {
+          const remVal = item.remove ?? item.delete ?? item.resolved;
+          if (remVal !== undefined && remVal !== null && String(remVal).trim()) {
+            pushRemoved(remVal);
+            continue;
+          }
+          if (String(item.action || '').toLowerCase() === 'remove') {
+            pushRemoved(item.from ?? item.text ?? item.clue ?? item.target);
+            continue;
+          }
           const toVal = String(item.to ?? item.new ?? item.text ?? item.clue ?? '').trim().slice(0, 200);
           const fromVal = item.from ?? item.old ?? item.index;
           if (fromVal !== undefined && fromVal !== null && String(fromVal).trim() && toVal) {
@@ -427,7 +449,13 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
           }))
           .slice(0, 5);
       }
+      for (const remKey of ['remove', 'delete', 'resolved']) {
+        const val = parsed[remKey];
+        if (Array.isArray(val)) val.forEach(pushRemoved);
+        else if (typeof val === 'string' || typeof val === 'number') pushRemoved(val);
+      }
     }
+    if (removedList.length > 0) clueUpdates.remove = removedList;
     content = clueRes.rest;
   }
 
@@ -454,10 +482,11 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
 
 export function applyClueUpdates(script, clueUpdates) {
   if (!script || !Array.isArray(script.clues) || !clueUpdates || typeof clueUpdates !== 'object') {
-    return { added: [], updated: [] };
+    return { added: [], updated: [], removed: [] };
   }
   const added = [];
   const updated = [];
+  const removed = [];
 
   const findClueIndex = (fromRaw) => {
     const from = String(fromRaw || '').trim();
@@ -488,6 +517,18 @@ export function applyClueUpdates(script, clueUpdates) {
     updated.push({ index: idx, prev, text: to });
   }
 
+  const removeIndices = new Set();
+  for (const rawTarget of Array.isArray(clueUpdates.remove) ? clueUpdates.remove : []) {
+    const idx = findClueIndex(rawTarget);
+    if (idx !== -1) removeIndices.add(idx);
+  }
+  const sortedRemove = [...removeIndices].sort((a, b) => b - a);
+  for (const idx of sortedRemove) {
+    const [removedText] = script.clues.splice(idx, 1);
+    removed.push({ index: idx, text: removedText });
+  }
+  removed.reverse();
+
   for (const rawItem of Array.isArray(clueUpdates.add) ? clueUpdates.add : []) {
     const text = String(rawItem || '').trim().slice(0, 200);
     if (!text || script.clues.length >= 100) continue;
@@ -496,5 +537,95 @@ export function applyClueUpdates(script, clueUpdates) {
     added.push({ index: script.clues.length - 1, text });
   }
 
-  return { added, updated };
+  return { added, updated, removed };
+}
+
+export function parseOrganizedCluesJson(rawText) {
+  let cleaned = String(rawText || '')
+    .trim()
+    .replace(/<thinking>[\s\S]*?<\/thinking>/gi, '')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+
+  const objStart = cleaned.indexOf('{');
+  const objEnd = cleaned.lastIndexOf('}');
+  const arrStart = cleaned.indexOf('[');
+  const arrEnd = cleaned.lastIndexOf(']');
+  if (objStart !== -1 && objEnd > objStart && (arrStart === -1 || objStart < arrStart)) {
+    cleaned = cleaned.slice(objStart, objEnd + 1);
+  } else if (arrStart !== -1 && arrEnd > arrStart) {
+    cleaned = cleaned.slice(arrStart, arrEnd + 1);
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    throw new Error('AI 回傳的線索整理格式無法解析，請再試一次');
+  }
+
+  const dedupKeep = (list) => {
+    const seen = new Set();
+    const out = [];
+    for (const item of list) {
+      const t = String(item || '').trim().slice(0, 200);
+      const key = t.toLowerCase();
+      if (!t || seen.has(key)) continue;
+      seen.add(key);
+      out.push(t);
+      if (out.length >= 20) break;
+    }
+    return out;
+  };
+
+  if (Array.isArray(parsed)) {
+    return { keep: dedupKeep(parsed), removed: [] };
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('AI 回傳的線索整理格式必須為 JSON 物件或陣列');
+  }
+  const rawKeep = parsed.keep ?? parsed.clues ?? parsed.items;
+  if (!Array.isArray(rawKeep)) {
+    throw new Error('AI 回傳的線索整理缺少 keep 陣列');
+  }
+  const rawRemoved = Array.isArray(parsed.removed) ? parsed.removed : [];
+  const removed = rawRemoved
+    .map(r => {
+      if (typeof r === 'string') return { text: r.trim().slice(0, 200), reason: '' };
+      if (r && typeof r === 'object') {
+        const text = String(r.text ?? r.clue ?? r.item ?? '').trim().slice(0, 200);
+        const reason = String(r.reason ?? r.note ?? '').trim().slice(0, 80);
+        return text ? { text, reason } : null;
+      }
+      return null;
+    })
+    .filter(r => r && r.text);
+
+  return { keep: dedupKeep(rawKeep), removed };
+}
+
+export function previewClueOrganization(currentClues, organized) {
+  const current = (Array.isArray(currentClues) ? currentClues : [])
+    .map(c => String(c || '').trim())
+    .filter(Boolean);
+  const keep = Array.isArray(organized?.keep) ? organized.keep : [];
+  const keepSet = new Set(keep.map(s => s.toLowerCase()));
+  const curSet = new Set(current.map(s => s.toLowerCase()));
+  const reasonMap = new Map();
+  for (const r of Array.isArray(organized?.removed) ? organized.removed : []) {
+    if (r?.text) reasonMap.set(String(r.text).trim().toLowerCase(), r.reason || '');
+  }
+
+  const removedItems = current
+    .filter(c => !keepSet.has(c.toLowerCase()))
+    .map(c => ({
+      text: c,
+      reason: reasonMap.get(c.toLowerCase()) || '已結案／合併精簡'
+    }));
+  const addedOrMerged = keep.filter(c => !curSet.has(c.toLowerCase()));
+  const changed = current.length !== keep.length || current.some((c, i) => c !== keep[i]);
+
+  return { keep, removedItems, addedOrMerged, changed };
 }

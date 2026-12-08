@@ -17,6 +17,16 @@ import {
   renameAct,
   deleteAct,
   nextDefaultActTitle,
+  ensureScriptSummaryPages,
+  getCompiledStorySummary,
+  getActiveSummaryPage,
+  switchSummaryPage,
+  createSummaryPage,
+  updateSummaryPageContent,
+  renameSummaryPage,
+  toggleSummaryPageEnabled,
+  deleteSummaryPage,
+  estimateTokens,
   uid,
   sanitizeHexColor,
   escapeHtml,
@@ -54,6 +64,7 @@ import {
   regenerateMessage,
   handleRefreshSuggestions,
   handleAutoSummarize,
+  handleOrganizeClues,
   handleSyncCharacterStatus,
   handleSyncSingleCharacterStatus,
   syncCharactersForNewAct,
@@ -401,6 +412,57 @@ function renderActsBar() {
   bar.innerHTML = `${pillsHtml}<button id="btnOpenNewAct" type="button" class="act-add-btn" title="開啟新一幕（切斷舊上下文，大幅減少 Token）"><i data-lucide="plus" class="w-3 h-3"></i><span>新一幕</span></button>`;
 }
 
+function updateSummaryMemoryStatus(s) {
+  const statusEl = $('summaryMemoryStatus');
+  if (!statusEl) return;
+  const pages = Array.isArray(s.summaryPages) ? s.summaryPages : [];
+  const enabledCount = pages.filter(p => p && p.enabled !== false).length;
+  const tok = estimateTokens(getCompiledStorySummary(s));
+  statusEl.textContent = `已啟用 ${enabledCount}/${pages.length} 頁 · ~${tok} tok`;
+}
+
+function renderSummaryPagesSection(s) {
+  ensureScriptSummaryPages(s);
+  const pages = s.summaryPages || [];
+  const activePage = getActiveSummaryPage(s);
+  updateSummaryMemoryStatus(s);
+
+  const bar = $('summaryTabsBar');
+  if (bar) {
+    const tabsHtml = pages.map(p => {
+      const isActive = p.id === activePage.id;
+      const isArchived = p.enabled === false;
+      return `
+        <button type="button" data-summary-page-id="${escapeHtml(p.id)}" class="summary-tab-btn ${isActive ? 'is-active' : ''} ${isArchived ? 'is-archived' : ''}" title="${escapeHtml(p.title)}${isArchived ? '（已封存，不送給 AI）' : '（送給 AI）'}">
+          <span class="summary-tab-dot"></span>
+          <span class="truncate">${escapeHtml(p.title)}</span>
+        </button>
+      `;
+    }).join('');
+    bar.innerHTML = `${tabsHtml}<button id="btnAddSummaryPage" type="button" class="summary-add-btn" title="新增空白摘要分頁" aria-label="新增空白摘要分頁"><i data-lucide="plus" class="w-3 h-3"></i></button>`;
+  }
+
+  const titleEl = $('inputSummaryPageTitle');
+  if (titleEl && document.activeElement !== titleEl) titleEl.value = activePage.title || '';
+
+  const sumEl = $('inputStorySummary');
+  if (sumEl) {
+    if (document.activeElement !== sumEl) sumEl.value = activePage.content || '';
+    sumEl.classList.toggle('opacity-75', activePage.enabled === false);
+  }
+
+  const togBtn = $('btnToggleSummaryPageEnabled');
+  if (togBtn) {
+    const isEnabled = activePage.enabled !== false;
+    togBtn.className = `summary-toggle-btn shrink-0 ${isEnabled ? 'is-enabled' : 'is-archived'}`;
+    togBtn.innerHTML = isEnabled
+      ? '<i data-lucide="eye" class="w-3 h-3"></i><span>送給 AI</span>'
+      : '<i data-lucide="eye-off" class="w-3 h-3"></i><span>僅保留</span>';
+  }
+
+  $('btnDeleteSummaryPage')?.classList.toggle('hidden', pages.length <= 1);
+}
+
 function renderPlotTab() {
   const s = getActiveScript();
   ensureScriptActs(s);
@@ -409,13 +471,19 @@ function renderPlotTab() {
   $('inputCurrentScene').value = s.currentScene;
   $('inputWorldview').value = s.worldview;
   $('inputStyleRules').value = s.styleRules;
-  const sumEl = $('inputStorySummary');
-  if (sumEl) sumEl.value = s.storySummary || '';
+  renderSummaryPagesSection(s);
 
   $('stageGenreBadge').textContent = s.genre || '未分類';
   renderActsBar();
   const autoClueEl = $('toggleAutoClues');
   if (autoClueEl) autoClueEl.checked = appState.aiConfig.autoUpdateClues !== false;
+  const clueBadge = $('clueCountBadge');
+  if (clueBadge) {
+    clueBadge.textContent = `${s.clues.length} 條`;
+    clueBadge.className = s.clues.length >= 10
+      ? 'text-[10px] font-mono text-amber-600 dark:text-amber-400 font-semibold'
+      : 'text-[10px] font-mono text-slate-400';
+  }
 
   const clueList = $('clueList');
   clueList.innerHTML = s.clues.length === 0
@@ -1427,7 +1495,79 @@ function bindEvents() {
   bindPlotField('inputCurrentScene', 'currentScene', (s) => { syncActiveActFromScript(s); renderActsBar(); lucide.createIcons(); });
   bindPlotField('inputWorldview', 'worldview');
   bindPlotField('inputStyleRules', 'styleRules');
-  bindPlotField('inputStorySummary', 'storySummary');
+  $('inputStorySummary').addEventListener('input', (e) => {
+    const s = getActiveScript();
+    const activePage = getActiveSummaryPage(s);
+    updateSummaryPageContent(s, activePage.id, e.target.value);
+    saveState(true);
+    updateSummaryMemoryStatus(s);
+  });
+  $('inputSummaryPageTitle')?.addEventListener('input', (e) => {
+    const s = getActiveScript();
+    const activePage = getActiveSummaryPage(s);
+    const clean = e.target.value.trim().slice(0, 40);
+    if (!clean) return;
+    renameSummaryPage(s, activePage.id, clean);
+    saveState(true);
+    const tabSpan = $('summaryTabsBar')?.querySelector(`[data-summary-page-id="${CSS.escape(activePage.id)}"] span.truncate`);
+    if (tabSpan) tabSpan.textContent = clean;
+    updateSummaryMemoryStatus(s);
+  });
+  $('summaryTabsBar')?.addEventListener('click', (e) => {
+    const s = getActiveScript();
+    if (e.target.closest('#btnAddSummaryPage')) {
+      const created = createSummaryPage(s);
+      if (!created) {
+        showToast('摘要分頁已達上限（20 頁），請先刪除舊分頁', 'warn');
+        return;
+      }
+      saveState(true);
+      renderSummaryPagesSection(s);
+      lucide.createIcons();
+      $('inputStorySummary')?.focus();
+      showToast(`已新增摘要分頁「${created.title}」`, 'success');
+      return;
+    }
+    const tabBtn = e.target.closest('[data-summary-page-id]');
+    if (tabBtn) {
+      if (switchSummaryPage(s, tabBtn.dataset.summaryPageId)) {
+        saveState(true);
+        renderSummaryPagesSection(s);
+        lucide.createIcons();
+      }
+    }
+  });
+  $('btnToggleSummaryPageEnabled')?.addEventListener('click', () => {
+    const s = getActiveScript();
+    const activePage = getActiveSummaryPage(s);
+    const updated = toggleSummaryPageEnabled(s, activePage.id);
+    if (!updated) return;
+    saveState(true);
+    renderSummaryPagesSection(s);
+    lucide.createIcons();
+    showToast(
+      updated.enabled ? '此摘要分頁已納入 AI 長期記憶' : '此摘要分頁已封存（僅保留查閱，不送給 AI）',
+      'info'
+    );
+  });
+  $('btnDeleteSummaryPage')?.addEventListener('click', () => {
+    const s = getActiveScript();
+    const activePage = getActiveSummaryPage(s);
+    if ((s.summaryPages || []).length <= 1) return;
+    const performDelete = () => {
+      const res = deleteSummaryPage(s, activePage.id);
+      if (!res) return;
+      saveState(true);
+      renderSummaryPagesSection(s);
+      lucide.createIcons();
+      showToast(`已刪除摘要分頁「${res.deletedPage.title}」`, 'info');
+    };
+    if (String(activePage.content || '').trim()) {
+      openConfirm('刪除摘要分頁？', `確定要刪除「${activePage.title}」的摘要內容嗎？此操作無法復原。`, performDelete);
+    } else {
+      performDelete();
+    }
+  });
   $('btnAutoSummarize').addEventListener('click', handleAutoSummarize);
 
   // Clues add/edit/delete & auto-update toggle
@@ -1436,6 +1576,7 @@ function bindEvents() {
     saveState(true);
     showToast(e.target.checked ? '已開啟：關鍵線索／變數將隨劇情自動更新' : '已關閉：關鍵線索／變數維持手動管理', 'info');
   });
+  $('btnOrganizeClues')?.addEventListener('click', handleOrganizeClues);
   $('btnAddClue').addEventListener('click', () => {
     getActiveScript().clues.push('新線索或狀態備忘');
     saveState(true);
@@ -1602,7 +1743,7 @@ function bindEvents() {
 
       let ok = false;
       try {
-        ok = await handleAutoSummarize();
+        ok = await handleAutoSummarize({ pageTitle: `${curAct?.title || '上一幕'}摘要` });
         if (ok) {
           btn.innerHTML = '<span class="ui-spinner"></span><span>同步在場人物中...</span>';
           if (progTitle) progTitle.textContent = '正在同步最新在場人物與角色狀態...';

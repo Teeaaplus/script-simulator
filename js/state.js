@@ -618,5 +618,160 @@ export function deleteAct(script, actId) {
   return { deletedAct, activeAct };
 }
 
-appState.scripts.forEach(s => ensureScriptActs(s));
+// =========================================================
+// TABBED STORY SUMMARY PAGES HELPERS
+// =========================================================
+export function compileSummaryPages(pages) {
+  const list = Array.isArray(pages) ? pages : [];
+  const enabledPages = list.filter(p => p && p.enabled !== false && String(p.content || '').trim());
+  if (enabledPages.length === 0) return '';
+  if (list.length === 1 && enabledPages.length === 1 && String(enabledPages[0].title || '').trim() === '第 1 頁') {
+    return String(enabledPages[0].content).trim();
+  }
+  return enabledPages
+    .map(p => `### 【${String(p.title || '摘要').trim()}】\n${String(p.content).trim()}`)
+    .join('\n\n');
+}
+
+export function getCompiledStorySummary(script) {
+  if (!script || typeof script !== 'object') return '';
+  if (Array.isArray(script.summaryPages) && script.summaryPages.length > 0) {
+    return compileSummaryPages(script.summaryPages);
+  }
+  return String(script.storySummary || '').trim();
+}
+
+export function nextDefaultSummaryPageTitle(script, preferred = '') {
+  ensureScriptSummaryPages(script);
+  const used = new Set((script.summaryPages || []).map(p => String(p.title || '').trim()));
+  const pref = String(preferred || '').trim().slice(0, 32);
+  if (pref) {
+    if (!used.has(pref)) return pref;
+    let k = 2;
+    while (used.has(`${pref} (${k})`)) k++;
+    return `${pref} (${k})`;
+  }
+  let n = Math.max(1, (script.summaryPages?.length || 0) + 1);
+  while (used.has(`第 ${n} 頁`)) n++;
+  return `第 ${n} 頁`;
+}
+
+export function ensureScriptSummaryPages(script) {
+  if (!script || typeof script !== 'object') return script;
+  if (!Array.isArray(script.summaryPages) || script.summaryPages.length === 0) {
+    script.summaryPages = [{
+      id: 'sum-1',
+      title: '第 1 頁',
+      content: String(script.storySummary || '').slice(0, 4000),
+      enabled: true
+    }];
+    script.activeSummaryPageId = 'sum-1';
+  } else {
+    const seenIds = new Set();
+    script.summaryPages = script.summaryPages
+      .slice(0, 20)
+      .filter(p => p && typeof p === 'object')
+      .map((p, idx) => {
+        let id = typeof p.id === 'string' && p.id.trim() ? p.id.trim() : `sum-${idx + 1}`;
+        while (seenIds.has(id)) id = uid('sum');
+        seenIds.add(id);
+        return {
+          id,
+          title: String(p.title || '').trim().slice(0, 40) || `第 ${idx + 1} 頁`,
+          content: String(p.content || '').slice(0, 4000),
+          enabled: p.enabled !== false
+        };
+      });
+    if (script.summaryPages.length === 0) {
+      return ensureScriptSummaryPages({ ...script, summaryPages: undefined });
+    }
+    if (!script.summaryPages.some(p => p.id === script.activeSummaryPageId)) {
+      script.activeSummaryPageId = script.summaryPages[0].id;
+    }
+  }
+  script.storySummary = compileSummaryPages(script.summaryPages);
+  return script;
+}
+
+export function getActiveSummaryPage(script) {
+  ensureScriptSummaryPages(script);
+  return script.summaryPages.find(p => p.id === script.activeSummaryPageId) || script.summaryPages[0];
+}
+
+export function switchSummaryPage(script, pageId) {
+  if (!script || typeof script !== 'object') return null;
+  ensureScriptSummaryPages(script);
+  const target = script.summaryPages.find(p => p.id === pageId);
+  if (!target) return null;
+  script.activeSummaryPageId = target.id;
+  return target;
+}
+
+export function createSummaryPage(script, { title = '', content = '', enabled = true } = {}) {
+  if (!script || typeof script !== 'object') return null;
+  ensureScriptSummaryPages(script);
+  if (script.summaryPages.length >= 20) return null;
+  const page = {
+    id: uid('sum'),
+    title: String(title || '').trim().slice(0, 40) || nextDefaultSummaryPageTitle(script),
+    content: String(content || '').slice(0, 4000),
+    enabled: enabled !== false
+  };
+  script.summaryPages.push(page);
+  script.activeSummaryPageId = page.id;
+  script.storySummary = compileSummaryPages(script.summaryPages);
+  return page;
+}
+
+export function updateSummaryPageContent(script, pageId, content) {
+  if (!script || typeof script !== 'object') return null;
+  ensureScriptSummaryPages(script);
+  const page = script.summaryPages.find(p => p.id === pageId);
+  if (!page) return null;
+  page.content = String(content || '').slice(0, 4000);
+  script.storySummary = compileSummaryPages(script.summaryPages);
+  return page;
+}
+
+export function renameSummaryPage(script, pageId, newTitle) {
+  if (!script || typeof script !== 'object') return null;
+  ensureScriptSummaryPages(script);
+  const clean = String(newTitle || '').trim().slice(0, 40);
+  if (!clean) return null;
+  const page = script.summaryPages.find(p => p.id === pageId);
+  if (!page) return null;
+  page.title = clean;
+  script.storySummary = compileSummaryPages(script.summaryPages);
+  return page;
+}
+
+export function toggleSummaryPageEnabled(script, pageId) {
+  if (!script || typeof script !== 'object') return null;
+  ensureScriptSummaryPages(script);
+  const page = script.summaryPages.find(p => p.id === pageId);
+  if (!page) return null;
+  page.enabled = page.enabled === false;
+  script.storySummary = compileSummaryPages(script.summaryPages);
+  return page;
+}
+
+export function deleteSummaryPage(script, pageId) {
+  if (!script || typeof script !== 'object') return null;
+  ensureScriptSummaryPages(script);
+  if (script.summaryPages.length <= 1) return null;
+  const idx = script.summaryPages.findIndex(p => p.id === pageId);
+  if (idx === -1) return null;
+  const [deletedPage] = script.summaryPages.splice(idx, 1);
+  const activePage = script.summaryPages.find(p => p.id === script.activeSummaryPageId) ||
+    script.summaryPages[Math.max(0, idx - 1)] ||
+    script.summaryPages[0];
+  script.activeSummaryPageId = activePage.id;
+  script.storySummary = compileSummaryPages(script.summaryPages);
+  return { deletedPage, activePage };
+}
+
+appState.scripts.forEach(s => {
+  ensureScriptActs(s);
+  ensureScriptSummaryPages(s);
+});
 
