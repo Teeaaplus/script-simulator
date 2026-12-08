@@ -261,8 +261,13 @@
       </div>
 
       <!-- Story Messages Stream -->
-      <div id="storyStream" class="flex-1 overflow-y-auto px-2.5 sm:px-6 py-3.5 sm:py-5">
-        <div id="messagesContainer" class="reading-width-box space-y-4 sm:space-y-5 pb-4"></div>
+      <div class="relative flex-1 min-h-0 flex flex-col">
+        <div id="storyStream" class="flex-1 overflow-y-auto px-2.5 sm:px-6 py-3.5 sm:py-5">
+          <div id="messagesContainer" class="reading-width-box space-y-4 sm:space-y-5 pb-4"></div>
+        </div>
+        <button id="btnScrollEdge" type="button" aria-label="直達最新劇情" title="直達最新劇情" class="scroll-edge-btn absolute right-3 sm:right-5 bottom-3 z-20 w-9 h-9 rounded-full flex items-center justify-center opacity-0 pointer-events-none transition-all duration-200 shadow-md">
+          <i data-lucide="arrow-down" class="scroll-edge-icon w-4 h-4 transition-transform duration-200"></i>
+        </button>
       </div>
 
       <!-- Suggested Actions Strip -->

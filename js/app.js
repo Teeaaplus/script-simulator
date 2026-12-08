@@ -699,6 +699,7 @@ function renderMessages() {
 
   renderSuggestions();
   lucide.createIcons();
+  requestAnimationFrame(updateScrollEdgeButton);
 }
 
 function getLatestAiMessage(script) {
@@ -775,10 +776,29 @@ function renderSidebarTabs() {
   document.getElementById('tabSnapshots').classList.toggle('hidden', appState.activeTab !== 'snapshots');
 }
 
+function updateScrollEdgeButton() {
+  const stream = document.getElementById('storyStream');
+  const btn = document.getElementById('btnScrollEdge');
+  if (!stream || !btn) return;
+  const scrollable = stream.scrollHeight - stream.clientHeight > 60;
+  if (!scrollable) {
+    btn.classList.add('opacity-0', 'pointer-events-none');
+    return;
+  }
+  btn.classList.remove('opacity-0', 'pointer-events-none');
+  const atBottom = stream.scrollHeight - stream.scrollTop - stream.clientHeight <= 80;
+  const dir = atBottom ? 'up' : 'down';
+  btn.dataset.direction = dir;
+  const label = atBottom ? '回到劇本頂端' : '直達最新劇情';
+  btn.setAttribute('title', label);
+  btn.setAttribute('aria-label', label);
+}
+
 function scrollToBottom() {
   const stream = document.getElementById('storyStream');
   requestAnimationFrame(() => {
     stream.scrollTop = stream.scrollHeight;
+    updateScrollEdgeButton();
   });
 }
 
@@ -1795,6 +1815,21 @@ function bindEvents() {
     closeModal('modalCharacter');
     showToast('已刪除該人物', 'info');
   });
+
+  // Floating scroll-to-bottom / scroll-to-top button
+  const storyStreamEl = document.getElementById('storyStream');
+  const btnScrollEdge = document.getElementById('btnScrollEdge');
+  if (storyStreamEl && btnScrollEdge) {
+    storyStreamEl.addEventListener('scroll', updateScrollEdgeButton, { passive: true });
+    btnScrollEdge.addEventListener('click', () => {
+      const goTop = btnScrollEdge.dataset.direction === 'up';
+      storyStreamEl.scrollTo({
+        top: goTop ? 0 : storyStreamEl.scrollHeight,
+        behavior: 'smooth'
+      });
+    });
+    window.addEventListener('resize', updateScrollEdgeButton);
+  }
 
   // Active character pill mention
   document.getElementById('activeCharPills').addEventListener('click', (e) => {

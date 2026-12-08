@@ -572,3 +572,32 @@ details.plot-fold[open] > summary .fold-chevron {
   color: var(--ui-text-muted);
   margin-right: 0.25rem;
 }
+
+/* Floating scroll-to-bottom / scroll-to-top button (theme-integrated) */
+.scroll-edge-btn {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 20;
+  background-color: var(--ui-card);
+  color: var(--ui-accent);
+  border: 1px solid var(--ui-accent-border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(8px);
+}
+@media (min-width: 640px) {
+  .scroll-edge-btn {
+    right: 1.25rem;
+  }
+}
+.scroll-edge-btn:hover {
+  background-color: var(--ui-accent);
+  color: #ffffff;
+  border-color: var(--ui-accent);
+}
+.scroll-edge-icon {
+  transition: transform 0.2s ease;
+}
+.scroll-edge-btn[data-direction="up"] .scroll-edge-icon {
+  transform: rotate(180deg);
+}
