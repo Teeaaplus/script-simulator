@@ -1228,6 +1228,20 @@ function scheduleCloseModelGuidePopover() {
 
 let activeAvatarCategory = 'all';
 
+function setAvatarPickerOpen(open) {
+  const panel = document.getElementById('avatarPickerPanel');
+  const toggleBtn = document.getElementById('btnToggleAvatarPicker');
+  if (!panel) return;
+  panel.classList.toggle('hidden', !open);
+  if (toggleBtn) {
+    toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    toggleBtn.classList.toggle('is-open', Boolean(open));
+  }
+  if (open) {
+    renderAvatarPresetPicker();
+  }
+}
+
 function renderAvatarPresetPicker() {
   const tabsEl = document.getElementById('avatarCategoryTabs');
   const gridEl = document.getElementById('avatarPresetGrid');
@@ -1266,6 +1280,7 @@ function openCharacterModal(charId = null) {
   const lockedEl = document.getElementById('editCharStatusLocked');
   if (lockedEl) lockedEl.checked = Boolean(char?.statusLocked);
   document.getElementById('btnDeleteCharInModal').classList.toggle('hidden', !char);
+  setAvatarPickerOpen(false);
   renderAvatarPresetPicker();
   openModal('modalCharacter');
 }
@@ -2164,11 +2179,34 @@ function bindEvents() {
     renderAvatarPresetPicker();
   });
 
+  document.getElementById('editCharAvatar')?.addEventListener('click', () => {
+    const panel = document.getElementById('avatarPickerPanel');
+    setAvatarPickerOpen(panel ? panel.classList.contains('hidden') : true);
+  });
+
+  document.getElementById('btnToggleAvatarPicker')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const panel = document.getElementById('avatarPickerPanel');
+    setAvatarPickerOpen(panel ? panel.classList.contains('hidden') : true);
+  });
+
+  document.getElementById('btnCloseAvatarPicker')?.addEventListener('click', () => {
+    setAvatarPickerOpen(false);
+  });
+
+  document.getElementById('modalCharacter')?.addEventListener('click', (e) => {
+    const panel = document.getElementById('avatarPickerPanel');
+    if (!panel || panel.classList.contains('hidden')) return;
+    if (e.target.closest('#avatarPickerPanel') || e.target.closest('#avatarInputWrap')) return;
+    setAvatarPickerOpen(false);
+  });
+
   document.getElementById('avatarPresetGrid')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-avatar-pick]');
     if (!btn) return;
     document.getElementById('editCharAvatar').value = btn.dataset.avatarPick;
     renderAvatarPresetPicker();
+    setAvatarPickerOpen(false);
   });
 
   document.getElementById('btnRandomAvatar')?.addEventListener('click', () => {
