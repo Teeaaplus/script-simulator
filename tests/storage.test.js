@@ -135,3 +135,64 @@ test('OpenAI default model and legacy migration transition retiring GPT-4.1 / GP
   assert.equal(migrateLegacyModelId('gpt-4o-mini'), 'gpt-6-luna');
   assert.equal(migrateLegacyModelId('gpt-6.1-sol'), 'gpt-6.1-sol');
 });
+
+test('per-script aiPreset switches provider/model and rehydrates matching API key without leaking keys', async () => {
+  const {
+    sanitizeScriptAiPreset,
+    applyActiveScriptAiPreset
+  } = await import('../js/state.js');
+
+  const dirty = sanitizeScriptAiPreset({
+    provider: 'openai',
+    baseUrl: 'https://openrouter.ai/api/v1/',
+    model: 'meta/muse-ember-1.1:free',
+    apiKey: 'sk-secret-must-strip'
+  });
+  assert.deepEqual(dirty, {
+    provider: 'openai',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'meta/muse-ember-1.1:free'
+  });
+  assert.equal('apiKey' in dirty, false);
+
+  const imported = sanitizeImportedScript({
+    title: '專屬模型劇本',
+    characters: [{ name: '主角' }],
+    messages: [],
+    aiPreset: dirty
+  });
+  assert.deepEqual(imported.aiPreset, dirty);
+
+  const testState = {
+    activeScriptId: 's-bound',
+    scripts: [
+      { id: 's-bound', title: '劇本A', aiPreset: dirty },
+      { id: 's-global', title: '劇本B' }
+    ],
+    aiConfig: {
+      provider: 'gemini',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gemini-3.5-flash-lite',
+      apiKey: 'gem-key-123',
+      apiKeys: { gemini: 'gem-key-123', openai: '', claude: '', xai: '' },
+      apiKeysByBaseUrl: { 'https://openrouter.ai/api/v1': 'or-key-456' },
+      modelsByProvider: { gemini: 'gemini-3.5-flash-lite', openai: 'gpt-6-luna', claude: 'claude-sonnet-5-5', xai: 'grok-4.3' },
+      modelsByBaseUrl: {},
+      globalPreset: { provider: 'gemini', model: 'gemini-3.5-flash-lite' }
+    }
+  };
+
+  const r1 = applyActiveScriptAiPreset(testState);
+  assert.equal(r1.appliedFromScript, true);
+  assert.equal(testState.aiConfig.provider, 'openai');
+  assert.equal(testState.aiConfig.baseUrl, 'https://openrouter.ai/api/v1');
+  assert.equal(testState.aiConfig.model, 'meta/muse-ember-1.1:free');
+  assert.equal(testState.aiConfig.apiKey, 'or-key-456');
+
+  testState.activeScriptId = 's-global';
+  const r2 = applyActiveScriptAiPreset(testState);
+  assert.equal(r2.appliedFromScript, false);
+  assert.equal(testState.aiConfig.provider, 'gemini');
+  assert.equal(testState.aiConfig.model, 'gemini-3.5-flash-lite');
+  assert.equal(testState.aiConfig.apiKey, 'gem-key-123');
+});

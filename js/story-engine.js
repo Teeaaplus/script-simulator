@@ -599,14 +599,15 @@ export async function syncCharactersForNewAct({ nextScene = '' } = {}) {
       });
     } else {
       const charLines = script.characters.map((c, idx) =>
-        `- ${c.name}${idx === 0 ? '（主角）' : ''}（${c.role || '未定'}）| 目前狀態：${c.status || '未設定'} | 目前在場：${c.active !== false ? 'true' : 'false'}`
+        `- ${c.name}${idx === 0 ? '（主角）' : ''}（${c.role || '未定'}）| 目前狀態：${c.status || '未設定'} | 目前服裝：${c.outfit || '未設定'} | 目前在場：${c.active !== false ? 'true' : 'false'}`
       ).join('\n');
-      const prompt = `劇本即將從上一幕切換至新一幕，請根據上一幕尾聲對話與新一幕初始場景，推斷每位現有角色在新一幕開場時是否在場（active）以及最新狀態（status，15字內）。主角原則上保持 active: true（除非劇情明確離開或昏迷失蹤）；已在上一幕離開或未隨行前往新場景的角色請設為 active: false。請「僅輸出純 JSON 陣列」（不要輸出任何解釋文字或 Markdown 標記）：
+      const prompt = `劇本即將從上一幕切換至新一幕，請根據上一幕尾聲對話與新一幕初始場景，推斷每位現有角色在新一幕開場時是否在場（active）、最新狀態（status，15字內）與最新服裝（outfit，僅在劇情中曾換裝、淋濕、破損、配戴新物件或目前空白有據可填時填寫，無變化請留空字串）。主角原則上保持 active: true（除非劇情明確離開或昏迷失蹤）；若劇情以第一人稱「我」描寫主角換裝或狀態變化，也請使用主角角色名一併更新；已在上一幕離開或未隨行前往新場景的角色請設為 active: false。請「僅輸出純 JSON 陣列」（不要輸出任何解釋文字或 Markdown 標記）：
 [
   {
     "name": "現有角色姓名",
     "active": true,
-    "status": "新一幕開場狀態（15字內）"
+    "status": "新一幕開場狀態（15字內）",
+    "outfit": "新一幕最新服裝（無變化請留空字串）"
   }
 ]
 
@@ -733,14 +734,15 @@ export async function handleSyncCharacterStatus() {
         return { name: c.name, status: nextStatus.slice(0, 15), active: isActive, motivationNote: '' };
       });
     } else {
-      const charLines = script.characters.map(c =>
-        `- ${c.name}（${c.role || '未定'}）| 目前狀態：${c.status || '未設定'} | 目前在場：${c.active !== false ? 'true' : 'false'} | 動機：${c.motivation || '無'}`
+      const charLines = script.characters.map((c, idx) =>
+        `- ${c.name}${idx === 0 ? '（主角）' : ''}（${c.role || '未定'}）| 目前狀態：${c.status || '未設定'} | 目前服裝：${c.outfit || '未設定'} | 目前在場：${c.active !== false ? 'true' : 'false'} | 動機：${c.motivation || '無'}`
       ).join('\n');
-      const prompt = `請根據以下劇本最近對話紀錄，推斷現有全部角色此刻的最新狀態，並「僅輸出純 JSON 陣列」（不要輸出任何解釋文字或 Markdown 標記）：
+      const prompt = `請根據以下劇本最近對話紀錄，推斷現有全部角色此刻的最新狀態、服裝與在場情形，並「僅輸出純 JSON 陣列」（不要輸出任何解釋文字或 Markdown 標記）。若劇情以第一人稱「我」描寫主角換裝或狀態變化，也請使用主角角色名一併更新：
 [
   {
     "name": "現有角色姓名",
     "status": "最新狀態與情緒（15字內）",
+    "outfit": "若近期劇情中服裝、配飾或衣物狀態有變化或目前空白有據可填請填最新服裝，無變化請留空字串",
     "active": true,
     "motivationNote": "僅在角色立場或目標有重大轉折時填寫，否則留空字串"
   }

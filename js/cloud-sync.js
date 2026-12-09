@@ -259,3 +259,200 @@ export async function pullFromGist({ token, gistId = '' }) {
     scripts: parsed.scripts
   };
 }
+
+function normalizeScriptForCompare(script) {
+  if (!script || typeof script !== 'object') return null;
+  const acts = Array.isArray(script.acts) && script.acts.length > 0
+    ? script.acts
+    : [{ id: 'act-1', title: '第一幕', scene: script.currentScene || '', messages: script.messages || [], snapshots: script.snapshots || [] }];
+  return {
+    title: String(script.title || ''),
+    genre: String(script.genre || ''),
+    currentScene: String(script.currentScene || ''),
+    worldview: String(script.worldview || ''),
+    styleRules: String(script.styleRules || ''),
+    storySummary: String(script.storySummary || ''),
+    summaryPages: Array.isArray(script.summaryPages)
+      ? script.summaryPages
+          .filter(p => String(p?.content || '').trim())
+          .map(p => ({
+            title: String(p?.title || ''),
+            content: String(p?.content || '').trim(),
+            enabled: p?.enabled !== false
+          }))
+      : [],
+    clues: Array.isArray(script.clues) ? script.clues.map(c => String(c || '')) : [],
+    aiPreset: script.aiPreset && typeof script.aiPreset === 'object'
+      ? {
+          provider: String(script.aiPreset.provider || ''),
+          baseUrl: String(script.aiPreset.baseUrl || ''),
+          model: String(script.aiPreset.model || '')
+        }
+      : null,
+    characters: Array.isArray(script.characters)
+      ? script.characters.map(c => ({
+          avatar: String(c?.avatar || ''),
+          name: String(c?.name || ''),
+          role: String(c?.role || ''),
+          appearance: String(c?.appearance || ''),
+          physique: String(c?.physique || ''),
+          outfit: String(c?.outfit || ''),
+          status: String(c?.status || ''),
+          traits: String(c?.traits || ''),
+          motivation: String(c?.motivation || ''),
+          active: c?.active !== false,
+          statusLocked: Boolean(c?.statusLocked)
+        }))
+      : [],
+    acts: acts.map(a => ({
+      id: String(a?.id || ''),
+      title: String(a?.title || ''),
+      scene: String(a?.scene || ''),
+      messages: Array.isArray(a?.messages)
+        ? a.messages.map(m => ({
+            role: String(m?.role || ''),
+            content: String(m?.content || ''),
+            thinking: String(m?.thinking || ''),
+            usedModel: String(m?.usedModel || ''),
+            isError: Boolean(m?.isError)
+          }))
+        : []
+    }))
+  };
+}
+
+export function getScriptMergeStats(script) {
+  const acts = Array.isArray(script?.acts) && script.acts.length > 0
+    ? script.acts
+    : [{ id: 'act-1', title: '第一幕', messages: Array.isArray(script?.messages) ? script.messages : [] }];
+  let messageCount = 0;
+  let lastTimestamp = '';
+  for (const act of acts) {
+    const msgs = Array.isArray(act?.messages) ? act.messages : [];
+    for (const m of msgs) {
+      if (!m || m.isError) continue;
+      messageCount++;
+      const ts = String(m.timestamp || '').trim();
+      if (ts) lastTimestamp = ts;
+    }
+  }
+  return {
+    id: String(script?.id || ''),
+    title: String(script?.title || '未命名劇本'),
+    genre: String(script?.genre || '未分類'),
+    actCount: acts.length,
+    messageCount,
+    charCount: Array.isArray(script?.characters) ? script.characters.length : 0,
+    lastTimestamp
+  };
+}
+
+export function planCloudMerge(localScripts = [], cloudScripts = []) {
+  const locals = Array.isArray(localScripts) ? localScripts : [];
+  const clouds = Array.isArray(cloudScripts) ? cloudScripts : [];
+  locals.forEach(s => { if (s && typeof s === 'object') syncActiveActFromScript(s); });
+  clouds.forEach(s => { if (s && typeof s === 'object') syncActiveActFromScript(s); });
+
+  const localMap = new Map();
+  locals.forEach(s => { if (s && s.id) localMap.set(s.id, s); });
+  const cloudMap = new Map();
+  clouds.forEach(s => { if (s && s.id) cloudMap.set(s.id, s); });
+
+  const localOnly = [];
+  const cloudOnly = [];
+  const identical = [];
+  const conflicts = [];
+
+  for (const l of locals) {
+    if (!l || !l.id) continue;
+    const c = cloudMap.get(l.id);
+    if (!c) {
+      localOnly.push({ id: l.id, script: l, stats: getScriptMergeStats(l) });
+      continue;
+    }
+    const localNorm = JSON.stringify(normalizeScriptForCompare(l));
+    const cloudNorm = JSON.stringify(normalizeScriptForCompare(c));
+    if (localNorm === cloudNorm) {
+      identical.push({ id: l.id, script: l, stats: getScriptMergeStats(l) });
+    } else {
+      const localStats = getScriptMergeStats(l);
+      const cloudStats = getScriptMergeStats(c);
+      const defaultChoice = cloudStats.messageCount >= localStats.messageCount ? 'cloud' : 'local';
+      conflicts.push({
+        id: l.id,
+        title: c.title || l.title || '未命名劇本',
+        local: l,
+        cloud: c,
+        localStats,
+        cloudStats,
+        defaultChoice
+      });
+    }
+  }
+
+  for (const c of clouds) {
+    if (!c || !c.id) continue;
+    if (!localMap.has(c.id)) {
+      cloudOnly.push({ id: c.id, script: c, stats: getScriptMergeStats(c) });
+    }
+  }
+
+  return { localOnly, cloudOnly, identical, conflicts };
+}
+
+export function applyCloudMerge(localScripts = [], cloudScripts = [], resolutions = {}, opts = {}) {
+  const plan = planCloudMerge(localScripts, cloudScripts);
+  const conflictChoiceMap = new Map();
+  let cloudWonCount = 0;
+  let localWonCount = 0;
+
+  for (const cf of plan.conflicts) {
+    const picked = resolutions && (resolutions[cf.id] === 'local' || resolutions[cf.id] === 'cloud')
+      ? resolutions[cf.id]
+      : cf.defaultChoice;
+    conflictChoiceMap.set(cf.id, picked);
+    if (picked === 'cloud') cloudWonCount++;
+    else localWonCount++;
+  }
+
+  const cloudById = new Map();
+  (Array.isArray(cloudScripts) ? cloudScripts : []).forEach(c => { if (c && c.id) cloudById.set(c.id, c); });
+
+  const merged = [];
+  const seenIds = new Set();
+
+  for (const l of (Array.isArray(localScripts) ? localScripts : [])) {
+    if (!l || !l.id || seenIds.has(l.id)) continue;
+    seenIds.add(l.id);
+    const choice = conflictChoiceMap.get(l.id);
+    if (choice === 'cloud' && cloudById.has(l.id)) {
+      merged.push(JSON.parse(JSON.stringify(cloudById.get(l.id))));
+    } else {
+      merged.push(JSON.parse(JSON.stringify(l)));
+    }
+  }
+
+  for (const item of plan.cloudOnly) {
+    if (!item?.script?.id || seenIds.has(item.script.id)) continue;
+    seenIds.add(item.script.id);
+    merged.push(JSON.parse(JSON.stringify(item.script)));
+  }
+
+  const preferredActive = String(opts?.activeScriptId || '').trim();
+  const cloudActive = String(opts?.cloudActiveScriptId || '').trim();
+  const activeScriptId = merged.some(s => s.id === preferredActive)
+    ? preferredActive
+    : (merged.some(s => s.id === cloudActive) ? cloudActive : (merged[0]?.id || ''));
+
+  return {
+    scripts: merged,
+    activeScriptId,
+    summary: {
+      addedCount: plan.cloudOnly.length,
+      keptLocalOnlyCount: plan.localOnly.length,
+      identicalCount: plan.identical.length,
+      cloudWonCount,
+      localWonCount
+    }
+  };
+}

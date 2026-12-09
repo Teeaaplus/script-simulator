@@ -678,6 +678,24 @@
           <input id="toggleAutoFallback" type="checkbox" checked class="w-4 h-4 accent-indigo-600 cursor-pointer" />
         </div>
 
+        <!-- Per-Script Model Binding -->
+        <div id="aiScopeBox" class="p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/80 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-xs font-medium text-slate-700 dark:text-slate-200">劇本專屬模型</span>
+              <span id="aiScopeStatusBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 shrink-0">跟隨全域預設</span>
+            </div>
+            <button type="button" id="btnClearScriptModelBinding" class="hidden text-[11px] text-rose-500 hover:underline shrink-0">解除綁定</button>
+          </div>
+          <label class="flex items-start gap-2 cursor-pointer select-none">
+            <input id="toggleBindScriptModel" type="checkbox" class="mt-0.5 w-4 h-4 accent-indigo-600 cursor-pointer shrink-0" />
+            <span class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              僅套用並綁定於目前劇本「<span id="aiScopeScriptName" class="font-medium text-slate-800 dark:text-slate-100"></span>」（切換劇本時自動切換模型並帶入對應金鑰；不勾選則設為全域預設）
+            </span>
+          </label>
+          <div id="aiScopeGlobalHint" class="text-[11px] text-slate-500 dark:text-slate-400"></div>
+        </div>
+
         <!-- System Prompt Preview -->
         <div>
           <button id="btnTogglePromptPreview" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1">
@@ -1082,6 +1100,43 @@
           <button data-close-modal="modalRenameAct" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">取消</button>
           <button id="btnSaveRenameAct" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition">儲存</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Cloud Sync Pull (Merge vs Overwrite) -->
+  <div id="modalCloudPull" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden fade-in">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-semibold text-base">從雲端載入進度</h3>
+          <div id="cloudPullMetaText" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5"></div>
+        </div>
+        <button data-close-modal="modalCloudPull" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto flex-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button type="button" data-cloud-pull-mode="merge" class="cloud-mode-btn p-3 rounded-xl border text-left transition">
+            <div class="text-xs font-semibold flex items-center gap-1.5">
+              <span>智慧合併（推薦）</span>
+            </div>
+            <div class="text-[11px] opacity-80 mt-1 leading-relaxed">保留本機獨有劇本、加入雲端新劇本，同名差異可逐部選擇。</div>
+          </button>
+          <button type="button" data-cloud-pull-mode="overwrite" class="cloud-mode-btn p-3 rounded-xl border text-left transition">
+            <div class="text-xs font-semibold flex items-center gap-1.5">
+              <span>整包覆蓋</span>
+            </div>
+            <div class="text-[11px] opacity-80 mt-1 leading-relaxed">完全以雲端備份取代本機清單，本機獨有劇本會被移除。</div>
+          </button>
+        </div>
+
+        <div id="cloudPullPlanWrap" class="space-y-3 text-xs"></div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0">
+        <button data-close-modal="modalCloudPull" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">取消</button>
+        <button type="button" id="btnConfirmCloudPull" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition">確認合併載入</button>
       </div>
     </div>
   </div>

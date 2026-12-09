@@ -75,13 +75,17 @@ export function buildSystemPrompt(script, options = {}) {
   const autoStatus = appState.aiConfig?.autoUpdateCharacterStatus !== false;
   const autoClues = appState.aiConfig?.autoUpdateClues !== false;
   const lockedNames = script.characters.filter(c => c.statusLocked).map(c => c.name);
+  const protagonist = script.characters[0];
+  const protagOutfitHint = protagonist && !protagonist.statusLocked
+    ? `；若劇情以第一人稱「我」描寫主角換裝或狀態變化，也請使用角色名「${protagonist.name}」一併更新`
+    : '';
   const formatRules = [
     '請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（分析玩家意圖、各角色此刻的內心動機、如何呼應設定與線索、安排戲劇張力）。',
     `在 </thinking> 之後，直接輸出沉浸式正文劇情（繁體中文），${lengthRule}。`,
     '若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","appearance":"外表特徵","physique":"身材體態","outfit":"當前服裝","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。'
   ];
   if (autoStatus) {
-    formatRules.push(`若本輪劇情推進或場景切換後，既有角色的「在場狀態」（角色離開現場或不在當前場景請填 false；場外角色進場登場請填 true）、「當前狀態／情緒」或「當前服裝」（如換裝、淋濕、破損、配戴新物件）發生了變化，請在正文後附加 <character_updates>[{"name":"角色名","active":true,"status":"更新後的簡短狀態與情緒（有變化再填）","outfit":"更新後的服裝（有變化再填）"}]</character_updates>（必須為合法 JSON 陣列，active 僅在有進出場變化時填布林值 true/false；僅列出本輪確實有變化的既有角色與欄位，若無變化則省略此標籤${lockedNames.length > 0 ? `；以下角色已鎖定狀態與服裝請勿更新：${lockedNames.join('、')}` : ''}）。`);
+    formatRules.push(`若本輪劇情推進或場景切換後，既有角色的「在場狀態」（角色離開現場或不在當前場景請填 false；場外角色進場登場請填 true）、「當前狀態／情緒」或「當前服裝」（如換裝、淋濕、破損、配戴新物件）發生了變化，請在正文後附加 <character_updates>[{"name":"角色名","active":true,"status":"更新後的簡短狀態與情緒（有變化再填）","outfit":"更新後的服裝（有變化再填）"}]</character_updates>（必須為合法 JSON 陣列，active 僅在有進出場變化時填布林值 true/false；僅列出本輪確實有變化的既有角色與欄位，若無變化則省略此標籤${protagOutfitHint}${lockedNames.length > 0 ? `；以下角色已鎖定狀態與服裝請勿更新：${lockedNames.join('、')}` : ''}）。`);
   }
   const clueCount = Array.isArray(script.clues) ? script.clues.length : 0;
   if (autoClues) {

@@ -1431,3 +1431,57 @@ html.dark .tone-amber:hover { background-color: rgba(245, 158, 11, 0.26); }
 html.dark .ai-pill-tag > span {
   color: #0f172a;
 }
+
+/* Cloud Pull Merge Modal */
+.cloud-mode-btn {
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
+  color: #334155;
+}
+.dark .cloud-mode-btn {
+  background-color: #1f2638;
+  border-color: rgba(71, 85, 105, 0.7);
+  color: #cbd5e1;
+}
+.cloud-mode-btn.is-active-merge {
+  background-color: rgba(79, 70, 229, 0.08);
+  border-color: #4f46e5;
+  color: #312e81;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+}
+.dark .cloud-mode-btn.is-active-merge {
+  background-color: rgba(99, 102, 241, 0.18);
+  border-color: #818cf8;
+  color: #e0e7ff;
+}
+.cloud-mode-btn.is-active-overwrite {
+  background-color: rgba(217, 119, 6, 0.1);
+  border-color: #d97706;
+  color: #92400e;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+}
+.dark .cloud-mode-btn.is-active-overwrite {
+  background-color: rgba(245, 158, 11, 0.16);
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+.cloud-choice-btn {
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.5rem;
+  border: 1px solid #cbd5e1;
+  font-size: 11px;
+  font-weight: 500;
+  color: #475569;
+  background-color: #ffffff;
+  transition: all 150ms ease;
+}
+.dark .cloud-choice-btn {
+  border-color: #475569;
+  color: #cbd5e1;
+  background-color: #161b28;
+}
+.cloud-choice-btn.is-selected {
+  background-color: #4f46e5;
+  border-color: #4f46e5;
+  color: #ffffff;
+}

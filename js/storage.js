@@ -18,7 +18,9 @@ import {
   ensureScriptActs,
   ensureScriptSummaryPages,
   syncActiveActFromScript,
-  formatActTitle
+  formatActTitle,
+  sanitizeScriptAiPreset,
+  applyActiveScriptAiPreset
 } from './state.js';
 
 const storageHooks = { showToast: () => {} };
@@ -146,6 +148,7 @@ export function loadState() {
         if (!['short', 'standard', 'long'].includes(appState.aiConfig.replyLength)) appState.aiConfig.replyLength = 'standard';
         appState.aiConfig.autoUpdateCharacterStatus = appState.aiConfig.autoUpdateCharacterStatus !== false;
         appState.aiConfig.autoUpdateClues = appState.aiConfig.autoUpdateClues !== false;
+        appState.aiConfig.globalPreset = sanitizeScriptAiPreset(ac.globalPreset);
       }
 
       appState.cloudSync = parsed.cloudSync && typeof parsed.cloudSync === 'object'
@@ -202,6 +205,15 @@ export function loadState() {
         appState.aiConfig.model = appState.aiConfig.modelsByProvider[activeP] || defaultModelForProvider(activeP);
       }
     }
+    if (Array.isArray(appState.scripts)) {
+      appState.scripts.forEach(s => {
+        if (!s || typeof s !== 'object') return;
+        const cleanPreset = sanitizeScriptAiPreset(s.aiPreset);
+        if (cleanPreset) s.aiPreset = cleanPreset;
+        else delete s.aiPreset;
+      });
+    }
+    applyActiveScriptAiPreset(appState);
     if (migrated) saveState();
     return true;
   } catch (err) {
@@ -381,6 +393,8 @@ export function sanitizeImportedScript(raw) {
     activeSummaryPageId = summaryPages.some(p => p.id === wantedSumId) ? wantedSumId : summaryPages[0]?.id;
   }
 
+  const aiPreset = sanitizeScriptAiPreset(raw.aiPreset);
+
   return ensureScriptSummaryPages({
     id: uid('script'),
     title,
@@ -395,7 +409,8 @@ export function sanitizeImportedScript(raw) {
     acts,
     activeActId: activeAct.id,
     messages: activeAct.messages,
-    snapshots: activeAct.snapshots
+    snapshots: activeAct.snapshots,
+    ...(aiPreset ? { aiPreset } : {})
   });
 }
 

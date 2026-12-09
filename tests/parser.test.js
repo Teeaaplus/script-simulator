@@ -429,3 +429,26 @@ test('buildMockRefreshedSuggestions returns 3 unique items avoiding currentOptio
     assert.ok(!existingDirector.includes(item));
   });
 });
+
+test('buildSystemPrompt reminds first-person protagonist outfit update unless locked', () => {
+  const script = {
+    title: '換裝測試',
+    genre: '現代',
+    currentScene: '試衣間',
+    worldview: '測試世界觀',
+    styleRules: '第一人稱視角',
+    storySummary: '',
+    clues: [],
+    characters: [
+      { id: 'c1', name: '林夜', role: '主角', status: '平常', outfit: '白色T恤', active: true, statusLocked: false }
+    ],
+    messages: []
+  };
+  const promptUnlocked = buildSystemPrompt(script);
+  assert.match(promptUnlocked, /第一人稱「我」/);
+  assert.match(promptUnlocked, /林夜/);
+
+  script.characters[0].statusLocked = true;
+  const promptLocked = buildSystemPrompt(script);
+  assert.doesNotMatch(promptLocked, /第一人稱「我」/);
+});

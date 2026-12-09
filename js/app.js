@@ -32,7 +32,11 @@ import {
   escapeHtml,
   renderFormattedStory,
   hexToRgba,
-  formatTokenBadge
+  formatTokenBadge,
+  sanitizeScriptAiPreset,
+  getGlobalAiPreset,
+  applyActiveScriptAiPreset,
+  formatAiPresetLabel
 } from './state.js';
 import {
   setStorageHooks,
@@ -47,7 +51,7 @@ import {
   setCloudSyncToken,
   clearCloudSyncToken
 } from './storage.js';
-import { pushToGist, pullFromGist, formatSyncTimestamp } from './cloud-sync.js';
+import { pushToGist, pullFromGist, formatSyncTimestamp, planCloudMerge, applyCloudMerge } from './cloud-sync.js';
 import { buildSystemPrompt } from './prompt-builder.js';
 import {
   setTimelineHooks,
@@ -364,20 +368,36 @@ const PROVIDER_META = {
 function renderAiStatusPill() {
   const dot = $('aiStatusDot');
   const label = $('aiStatusLabel');
+  const btn = $('btnAiSettings');
+  const activeScript = getActiveScript();
+  const hasScriptBinding = Boolean(sanitizeScriptAiPreset(activeScript?.aiPreset));
+  const pinPrefix = hasScriptBinding ? '📌 ' : '';
   const p = appState.aiConfig.provider;
+  if (btn) {
+    btn.title = hasScriptBinding
+      ? `此劇本已綁定專屬模型：${formatAiPresetLabel(activeScript.aiPreset)}（點擊調整）`
+      : 'AI 思考與應答接入設定（目前跟隨全域預設）';
+  }
   if (p === 'mock') {
     dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-    label.textContent = 'AI 模擬模式';
+    label.textContent = `${pinPrefix}AI 模擬模式`;
     return;
   }
   if (p === 'openai' && isGroqBaseUrl(appState.aiConfig.baseUrl)) {
     dot.className = `w-2 h-2 rounded-full ${appState.aiConfig.apiKey ? 'bg-emerald-500' : 'bg-amber-500'}`;
-    label.textContent = `Groq (${appState.aiConfig.model || 'openai/gpt-oss-120b'})`;
+    label.textContent = `${pinPrefix}Groq (${appState.aiConfig.model || 'openai/gpt-oss-120b'})`;
     return;
   }
   const meta = PROVIDER_META[p] || PROVIDER_META.openai;
+  const u = p === 'openai' ? normalizeBaseUrlKey(appState.aiConfig.baseUrl) : '';
+  let prefix = meta.pillPrefix;
+  if (p === 'openai') {
+    if (u.includes('openrouter.ai')) prefix = 'OpenRouter';
+    else if (u.includes('deepseek.com')) prefix = 'DeepSeek';
+    else if (u.includes('api.meta.ai')) prefix = 'Meta';
+  }
   dot.className = `w-2 h-2 rounded-full ${appState.aiConfig.apiKey ? meta.dot : 'bg-amber-500'}`;
-  label.textContent = `${meta.pillPrefix} (${appState.aiConfig.model || defaultModelForProvider(p)})`;
+  label.textContent = `${pinPrefix}${prefix} (${appState.aiConfig.model || defaultModelForProvider(p)})`;
 }
 
 function renderScriptSelector() {
@@ -1356,6 +1376,25 @@ function openAiSettingsModal() {
   $('toggleAutoCluesInAi').checked = cfg.autoUpdateClues !== false;
   $('toggleAutoFallback').checked = cfg.autoFallback !== false;
   $('promptPreviewBox').classList.add('hidden');
+  const activeScript = getActiveScript();
+  const scriptPreset = sanitizeScriptAiPreset(activeScript?.aiPreset);
+  const globalPreset = getGlobalAiPreset(cfg);
+  const scopeNameEl = $('aiScopeScriptName');
+  const scopeBadgeEl = $('aiScopeStatusBadge');
+  const bindToggleEl = $('toggleBindScriptModel');
+  const clearBindBtn = $('btnClearScriptModelBinding');
+  const globalHintEl = $('aiScopeGlobalHint');
+  if (scopeNameEl) scopeNameEl.textContent = activeScript?.title || '目前劇本';
+  if (bindToggleEl) bindToggleEl.checked = Boolean(scriptPreset);
+  if (scopeBadgeEl) {
+    scopeBadgeEl.textContent = scriptPreset ? '本劇本專屬' : '跟隨全域預設';
+    scopeBadgeEl.className = scriptPreset
+      ? 'text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white shrink-0'
+      : 'text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 shrink-0';
+  }
+  if (clearBindBtn) clearBindBtn.classList.toggle('hidden', !scriptPreset);
+  if (globalHintEl) globalHintEl.textContent = `全域預設：${formatAiPresetLabel(globalPreset)}`;
+
   tempSelectedProvider = cfg.provider || 'mock';
   selectProviderInModal(tempSelectedProvider, { skipSavePrev: true });
   openModal('modalAiSettings');
@@ -1466,7 +1505,7 @@ function renderScriptManagerList() {
             ${isActive ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white">使用中</span>' : ''}
           </div>
           <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            ${escapeHtml(s.genre || '未分類')} · ${s.characters.length} 人物 · ${actsCount > 1 ? `${actsCount} 幕 · ` : ''}${totalMsgs} 則紀錄
+            ${escapeHtml(s.genre || '未分類')} · ${s.characters.length} 人物 · ${actsCount > 1 ? `${actsCount} 幕 · ` : ''}${totalMsgs} 則紀錄${sanitizeScriptAiPreset(s.aiPreset) ? ` · 📌 ${escapeHtml(formatAiPresetLabel(s.aiPreset))}` : ''}
           </div>
         </div>
         <div class="flex items-center gap-1 shrink-0">
@@ -1477,6 +1516,127 @@ function renderScriptManagerList() {
     `;
   }).join('');
   lucide.createIcons();
+}
+
+
+let pendingCloudPull = null; // { pulled, plan, mode: 'merge' | 'overwrite', resolutions: {} }
+
+function renderCloudPullModal() {
+  if (!pendingCloudPull) return;
+  const { pulled, plan, mode, resolutions } = pendingCloudPull;
+  const metaEl = $('cloudPullMetaText');
+  if (metaEl) {
+    metaEl.textContent = `雲端備份時間：${formatSyncTimestamp(pulled.updatedAt)} · 雲端共 ${pulled.scripts.length} 部劇本 · 本機共 ${appState.scripts.length} 部`;
+  }
+  document.querySelectorAll('[data-cloud-pull-mode]').forEach(btn => {
+    const m = btn.dataset.cloudPullMode;
+    btn.classList.remove('is-active-merge', 'is-active-overwrite');
+    if (m === mode) btn.classList.add(mode === 'merge' ? 'is-active-merge' : 'is-active-overwrite');
+  });
+  const confirmBtn = $('btnConfirmCloudPull');
+  if (confirmBtn) {
+    confirmBtn.textContent = mode === 'merge' ? '確認合併載入' : '確認整包覆蓋';
+    confirmBtn.className = mode === 'merge'
+      ? 'px-4 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition'
+      : 'px-4 py-1.5 rounded-lg text-xs font-medium bg-amber-600 hover:bg-amber-500 text-white transition';
+  }
+  const wrap = $('cloudPullPlanWrap');
+  if (!wrap) return;
+
+  if (mode === 'overwrite') {
+    const lostHtml = plan.localOnly.length > 0
+      ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 space-y-1.5">
+          <div class="font-semibold">以下 ${plan.localOnly.length} 部「僅存在本機」的劇本將被移除：</div>
+          <ul class="list-disc pl-4 space-y-0.5">${plan.localOnly.map(item => `<li>${escapeHtml(item.stats.title)}（${item.stats.actCount} 幕 · ${item.stats.messageCount} 則）</li>`).join('')}</ul>
+        </div>`
+      : `<div class="p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-300">
+          本機沒有獨有劇本，覆蓋後將完全同步為雲端的 ${pulled.scripts.length} 部劇本。
+        </div>`;
+    wrap.innerHTML = lostHtml;
+    return;
+  }
+
+  const summaryBar = `
+    <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/80 flex flex-wrap gap-2 text-[11px]">
+      <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium">＋ 新增雲端 ${plan.cloudOnly.length} 部</span>
+      <span class="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-medium">保留本機獨有 ${plan.localOnly.length} 部</span>
+      <span class="px-2 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300">內容一致 ${plan.identical.length} 部</span>
+      ${plan.conflicts.length > 0 ? `<span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium">有差異待選 ${plan.conflicts.length} 部</span>` : ''}
+    </div>
+  `;
+
+  const cloudOnlyHtml = plan.cloudOnly.length > 0
+    ? `<div class="space-y-1">
+        <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">將從雲端新增</div>
+        <div class="space-y-1">${plan.cloudOnly.map(item => `
+          <div class="px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between gap-2">
+            <span class="font-medium truncate">${escapeHtml(item.stats.title)}</span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">${item.stats.actCount} 幕 · ${item.stats.messageCount} 則</span>
+          </div>
+        `).join('')}</div>
+      </div>`
+    : '';
+
+  const localOnlyHtml = plan.localOnly.length > 0
+    ? `<div class="space-y-1">
+        <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">將保留的本機獨有劇本</div>
+        <div class="space-y-1">${plan.localOnly.map(item => `
+          <div class="px-3 py-2 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-between gap-2">
+            <span class="font-medium truncate">${escapeHtml(item.stats.title)}</span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">${item.stats.actCount} 幕 · ${item.stats.messageCount} 則</span>
+          </div>
+        `).join('')}</div>
+      </div>`
+    : '';
+
+  const conflictsHtml = plan.conflicts.length > 0
+    ? `<div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-medium text-amber-600 dark:text-amber-400">兩邊都有但內容不同（請選擇要保留哪一版）</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-cloud-bulk-choice="cloud" class="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline">全留雲端</button>
+            <span class="text-slate-400">|</span>
+            <button type="button" data-cloud-bulk-choice="local" class="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline">全留本機</button>
+          </div>
+        </div>
+        <div class="space-y-2">${plan.conflicts.map(cf => {
+          const picked = resolutions[cf.id] || cf.defaultChoice;
+          return `
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/80 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold truncate">${escapeHtml(cf.title)}</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" data-cloud-conflict-id="${escapeHtml(cf.id)}" data-cloud-conflict-pick="cloud" class="cloud-choice-btn ${picked === 'cloud' ? 'is-selected' : ''}">留雲端</button>
+                  <button type="button" data-cloud-conflict-id="${escapeHtml(cf.id)}" data-cloud-conflict-pick="local" class="cloud-choice-btn ${picked === 'local' ? 'is-selected' : ''}">留本機</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <span>雲端：${cf.cloudStats.actCount} 幕 · ${cf.cloudStats.messageCount} 則</span>
+                <span>本機：${cf.localStats.actCount} 幕 · ${cf.localStats.messageCount} 則</span>
+              </div>
+            </div>
+          `;
+        }).join('')}</div>
+      </div>`
+    : (plan.cloudOnly.length === 0 && plan.localOnly.length === 0
+        ? `<div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300">雲端與本機的所有劇本內容目前完全一致。</div>`
+        : '');
+
+  wrap.innerHTML = summaryBar + cloudOnlyHtml + localOnlyHtml + conflictsHtml;
+}
+
+function switchActiveScriptAndSyncModel(scriptId, toastPrefix = '已切換劇本') {
+  abortActiveGeneration();
+  appState.activeScriptId = scriptId;
+  const presetInfo = applyActiveScriptAiPreset(appState);
+  resetTransientSelection();
+  saveState();
+  renderAll();
+  const s = getActiveScript();
+  const modelNote = presetInfo.appliedFromScript
+    ? `（專屬模型：${formatAiPresetLabel(presetInfo.preset)}）`
+    : '';
+  showToast(`${toastPrefix}：${s.title}${modelNote}`, 'info');
 }
 
 // =========================================================
@@ -1543,12 +1703,7 @@ function bindEvents() {
 
   // Script selector
   $('scriptSelector').addEventListener('change', (e) => {
-    abortActiveGeneration();
-    appState.activeScriptId = e.target.value;
-    resetTransientSelection();
-    saveState();
-    renderAll();
-    showToast(`已切換劇本：${getActiveScript().title}`, 'info');
+    switchActiveScriptAndSyncModel(e.target.value, '已切換劇本');
   });
 
   // Font size & theme quick toggles
@@ -2523,6 +2678,21 @@ function bindEvents() {
           ? (tempModelsByBaseUrl[finalBaseKey] || defaultModelForBaseUrl(finalBaseKey))
           : (tempModelsByProvider[tempSelectedProvider] || defaultModelForProvider(tempSelectedProvider)));
 
+    const bindToScript = Boolean($('toggleBindScriptModel')?.checked);
+    const activeScript = getActiveScript();
+    const chosenPreset = sanitizeScriptAiPreset({
+      provider: tempSelectedProvider,
+      baseUrl: finalBaseUrl,
+      model: activeModel
+    });
+    const prevGlobalPreset = getGlobalAiPreset(appState.aiConfig);
+    const nextGlobalPreset = bindToScript ? prevGlobalPreset : chosenPreset;
+
+    if (activeScript) {
+      if (bindToScript && chosenPreset) activeScript.aiPreset = chosenPreset;
+      else delete activeScript.aiPreset;
+    }
+
     appState.aiConfig = {
       provider: tempSelectedProvider,
       baseUrl: finalBaseUrl,
@@ -2540,15 +2710,33 @@ function bindEvents() {
       showThinking: $('toggleShowThinking').checked,
       autoFallback: $('toggleAutoFallback').checked,
       autoUpdateCharacterStatus: $('toggleAutoCharStatusInAi').checked,
-      autoUpdateClues: $('toggleAutoCluesInAi').checked
+      autoUpdateClues: $('toggleAutoCluesInAi').checked,
+      globalPreset: nextGlobalPreset
     };
+    applyActiveScriptAiPreset(appState);
     saveState();
     renderAiStatusPill();
     renderPlotTab();
     renderCharactersTab();
     renderMessages();
     closeModal('modalAiSettings');
-    showToast('AI 接入設定已更新', 'success');
+    showToast(
+      bindToScript && activeScript
+        ? `已將「${activeScript.title}」綁定為專屬模型：${formatAiPresetLabel(chosenPreset)}`
+        : 'AI 全域預設設定已更新',
+      'success'
+    );
+  });
+
+  $('btnClearScriptModelBinding')?.addEventListener('click', () => {
+    const activeScript = getActiveScript();
+    if (!activeScript || !activeScript.aiPreset) return;
+    delete activeScript.aiPreset;
+    applyActiveScriptAiPreset(appState);
+    saveState();
+    renderAiStatusPill();
+    openAiSettingsModal();
+    showToast(`已解除「${activeScript.title}」的模型綁定，切回全域預設`, 'info');
   });
 
   // Script Manager modal
@@ -2570,6 +2758,7 @@ function bindEvents() {
     });
     appState.scripts.unshift(newScript);
     appState.activeScriptId = newScript.id;
+    applyActiveScriptAiPreset(appState);
     saveState();
     renderAll();
     renderScriptManagerList();
@@ -2631,6 +2820,7 @@ function bindEvents() {
         abortActiveGeneration();
         appState.scripts.unshift(...importedList);
         appState.activeScriptId = importedList[0].id;
+        applyActiveScriptAiPreset(appState);
         saveState();
         renderAll();
         renderScriptManagerList();
@@ -2690,28 +2880,76 @@ function bindEvents() {
     setCloudButtonsBusy(true);
     try {
       const pulled = await pullFromGist({ token, gistId });
-      openConfirm(
-        '確認從雲端覆蓋本機進度？',
-        `雲端備份時間：${formatSyncTimestamp(pulled.updatedAt)}\n包含劇本數量：${pulled.scripts.length} 部\n\n確認後將以雲端備份取代目前本機劇本清單。`,
-        () => {
-          abortActiveGeneration();
-          appState.scripts = pulled.scripts;
-          appState.activeScriptId = pulled.activeScriptId;
-          appState.cloudSync.gistId = pulled.gistId;
-          appState.cloudSync.lastSyncedAt = pulled.updatedAt || new Date().toISOString();
-          clearStorageLoadError();
-          renderStorageErrorBanner();
-          saveState();
-          renderAll();
-          renderScriptManagerList();
-          showToast(`已從雲端還原 ${pulled.scripts.length} 部劇本`, 'success');
-        }
-      );
+      const plan = planCloudMerge(appState.scripts, pulled.scripts);
+      const resolutions = {};
+      plan.conflicts.forEach(cf => { resolutions[cf.id] = cf.defaultChoice; });
+      pendingCloudPull = { pulled, plan, mode: 'merge', resolutions };
+      renderCloudPullModal();
+      openModal('modalCloudPull');
     } catch (err) {
       showToast(err.message || '從雲端拉回失敗', 'error');
     } finally {
       setCloudButtonsBusy(false);
     }
+  });
+
+  $('modalCloudPull')?.addEventListener('click', (e) => {
+    if (!pendingCloudPull) return;
+    const modeBtn = e.target.closest('[data-cloud-pull-mode]');
+    if (modeBtn) {
+      pendingCloudPull.mode = modeBtn.dataset.cloudPullMode === 'overwrite' ? 'overwrite' : 'merge';
+      renderCloudPullModal();
+      return;
+    }
+    const bulkBtn = e.target.closest('[data-cloud-bulk-choice]');
+    if (bulkBtn) {
+      const pick = bulkBtn.dataset.cloudBulkChoice === 'local' ? 'local' : 'cloud';
+      pendingCloudPull.plan.conflicts.forEach(cf => { pendingCloudPull.resolutions[cf.id] = pick; });
+      renderCloudPullModal();
+      return;
+    }
+    const pickBtn = e.target.closest('[data-cloud-conflict-id]');
+    if (pickBtn) {
+      const cid = pickBtn.dataset.cloudConflictId;
+      const pick = pickBtn.dataset.cloudConflictPick === 'local' ? 'local' : 'cloud';
+      pendingCloudPull.resolutions[cid] = pick;
+      renderCloudPullModal();
+    }
+  });
+
+  $('btnConfirmCloudPull')?.addEventListener('click', () => {
+    if (!pendingCloudPull) return;
+    const { pulled, mode, resolutions } = pendingCloudPull;
+    abortActiveGeneration();
+    let toastMsg = '';
+    if (mode === 'overwrite') {
+      appState.scripts = pulled.scripts;
+      appState.activeScriptId = pulled.activeScriptId;
+      toastMsg = `已以雲端備份覆蓋，還原 ${pulled.scripts.length} 部劇本`;
+    } else {
+      const result = applyCloudMerge(appState.scripts, pulled.scripts, resolutions, {
+        activeScriptId: appState.activeScriptId,
+        cloudActiveScriptId: pulled.activeScriptId
+      });
+      appState.scripts = result.scripts;
+      appState.activeScriptId = result.activeScriptId;
+      const parts = [];
+      if (result.summary.addedCount > 0) parts.push(`新增 ${result.summary.addedCount} 部`);
+      if (result.summary.keptLocalOnlyCount > 0) parts.push(`保留本機 ${result.summary.keptLocalOnlyCount} 部`);
+      if (result.summary.cloudWonCount > 0) parts.push(`更新 ${result.summary.cloudWonCount} 部`);
+      toastMsg = parts.length > 0 ? `雲端合併完成（${parts.join('、')}）` : '雲端與本機內容已同步一致';
+    }
+    appState.cloudSync.gistId = pulled.gistId;
+    appState.cloudSync.lastSyncedAt = pulled.updatedAt || new Date().toISOString();
+    pendingCloudPull = null;
+    applyActiveScriptAiPreset(appState);
+    clearStorageLoadError();
+    renderStorageErrorBanner();
+    saveState();
+    renderAll();
+    renderScriptManagerList();
+    closeModal('modalCloudPull');
+    showToast(toastMsg, 'success');
   });
 
   const commitQuickClue = () => {
@@ -2732,13 +2970,8 @@ function bindEvents() {
   $('scriptManagerList').addEventListener('click', (e) => {
     const sw = e.target.closest('[data-switch-script]');
     if (sw) {
-      abortActiveGeneration();
-      appState.activeScriptId = sw.dataset.switchScript;
-      resetTransientSelection();
-      saveState();
-      renderAll();
       closeModal('modalScriptManager');
-      showToast(`已切換至：${getActiveScript().title}`, 'info');
+      switchActiveScriptAndSyncModel(sw.dataset.switchScript, '已切換至');
       return;
     }
     const del = e.target.closest('[data-delete-script]');
@@ -2748,6 +2981,7 @@ function bindEvents() {
       openConfirm('刪除劇本？', `確定要刪除劇本「${target.title}」嗎？此操作無法復原。`, () => {
         appState.scripts = appState.scripts.filter(x => x.id !== target.id);
         if (appState.activeScriptId === target.id) appState.activeScriptId = appState.scripts[0].id;
+        applyActiveScriptAiPreset(appState);
         saveState();
         renderAll();
         renderScriptManagerList();

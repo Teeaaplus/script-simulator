@@ -308,3 +308,67 @@ test('cloudSync token stays isolated in sessionStorage by default and supports o
   assert.equal(getCloudSyncToken(), '');
   assert.equal(formatSyncTimestamp(''), '尚未同步');
 });
+
+test('planCloudMerge and applyCloudMerge handle ABC cloud vs GBC local without losing G or misdetecting identical C', async () => {
+  const {
+    buildCloudPayload,
+    parseCloudPayload,
+    planCloudMerge,
+    applyCloudMerge
+  } = await import('../js/cloud-sync.js');
+
+  const makeScript = (id, title, msgTexts, aiPreset) => ({
+    id,
+    title,
+    genre: '懸疑',
+    currentScene: '大廳',
+    worldview: '測試世界觀',
+    styleRules: '標準',
+    storySummary: '',
+    clues: ['線索一'],
+    characters: [{ id: 'c1', avatar: '👤', name: '主角', role: '偵探', outfit: '風衣', status: '冷靜', active: true }],
+    acts: [{
+      id: 'act-1',
+      title: '第一幕',
+      scene: '大廳',
+      messages: msgTexts.map((t, i) => ({ id: `m-${i}`, role: i % 2 === 0 ? 'user' : 'ai', content: t, timestamp: '10:00' })),
+      snapshots: []
+    }],
+    activeActId: 'act-1',
+    messages: msgTexts.map((t, i) => ({ id: `m-${i}`, role: i % 2 === 0 ? 'user' : 'ai', content: t, timestamp: '10:00' })),
+    snapshots: [],
+    ...(aiPreset ? { aiPreset } : {})
+  });
+
+  const scriptA = makeScript('s-a', '劇本A', ['A開場', 'A回應'], { provider: 'gemini', model: 'gemini-3.5-flash-lite' });
+  const scriptBCloud = makeScript('s-b', '劇本B', ['B開場', 'B回應', 'B雲端新進度']);
+  const scriptC = makeScript('s-c', '劇本C', ['C開場', 'C回應']);
+
+  const payload = buildCloudPayload({ activeScriptId: 's-a', scripts: [scriptA, scriptBCloud, scriptC] });
+  const pulled = parseCloudPayload(JSON.stringify(payload));
+
+  const scriptGLocal = makeScript('s-g', '劇本G', ['G本機獨有']);
+  const scriptBLocal = makeScript('s-b', '劇本B', ['B開場', 'B回應']);
+  const scriptCLocal = makeScript('s-c', '劇本C', ['C開場', 'C回應']);
+  const localScripts = [scriptGLocal, scriptBLocal, scriptCLocal];
+
+  const plan = planCloudMerge(localScripts, pulled.scripts);
+  assert.deepEqual(plan.cloudOnly.map(x => x.id), ['s-a']);
+  assert.deepEqual(plan.localOnly.map(x => x.id), ['s-g']);
+  assert.deepEqual(plan.identical.map(x => x.id), ['s-c']);
+  assert.deepEqual(plan.conflicts.map(x => x.id), ['s-b']);
+  assert.equal(plan.conflicts[0].defaultChoice, 'cloud');
+
+  const mergedCloudB = applyCloudMerge(localScripts, pulled.scripts, { 's-b': 'cloud' }, { activeScriptId: 's-g' });
+  assert.deepEqual(mergedCloudB.scripts.map(s => s.id), ['s-g', 's-b', 's-c', 's-a']);
+  assert.equal(mergedCloudB.activeScriptId, 's-g');
+  assert.equal(mergedCloudB.scripts.find(s => s.id === 's-b').acts[0].messages.length, 3);
+  assert.deepEqual(mergedCloudB.scripts.find(s => s.id === 's-a').aiPreset, { provider: 'gemini', model: 'gemini-3.5-flash-lite' });
+  assert.equal(mergedCloudB.summary.addedCount, 1);
+  assert.equal(mergedCloudB.summary.keptLocalOnlyCount, 1);
+  assert.equal(mergedCloudB.summary.cloudWonCount, 1);
+
+  const mergedLocalB = applyCloudMerge(localScripts, pulled.scripts, { 's-b': 'local' }, { activeScriptId: 's-b' });
+  assert.equal(mergedLocalB.scripts.find(s => s.id === 's-b').acts[0].messages.length, 2);
+  assert.equal(mergedLocalB.summary.localWonCount, 1);
+});

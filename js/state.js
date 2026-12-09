@@ -321,7 +321,8 @@ export let appState = {
     showThinking: true,
     autoFallback: true,
     autoUpdateCharacterStatus: true,
-    autoUpdateClues: true
+    autoUpdateClues: true,
+    globalPreset: null
   },
   cloudSync: {
     gistId: '',
@@ -384,6 +385,90 @@ export function getLatestAiMessage(container) {
     }
   }
   return null;
+}
+
+
+const VALID_AI_PROVIDERS = new Set(['mock', 'gemini', 'openai', 'claude', 'xai']);
+
+export function sanitizeScriptAiPreset(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const provider = String(raw.provider || '').trim().toLowerCase();
+  if (!VALID_AI_PROVIDERS.has(provider)) return null;
+  const baseUrlRaw = String(raw.baseUrl || '').trim().replace(/\/+$/, '').slice(0, 200);
+  const baseUrl = provider === 'openai'
+    ? (baseUrlRaw.startsWith('https://') ? baseUrlRaw : 'https://api.openai.com/v1')
+    : '';
+  const modelRaw = String(raw.model || '').trim().slice(0, 120);
+  const model = provider === 'mock'
+    ? ''
+    : (migrateLegacyModelId(modelRaw) || (provider === 'openai' ? defaultModelForBaseUrl(baseUrl) : defaultModelForProvider(provider)));
+  return {
+    provider,
+    ...(baseUrl ? { baseUrl } : {}),
+    ...(model ? { model } : {})
+  };
+}
+
+export function getGlobalAiPreset(cfg = appState.aiConfig) {
+  if (!cfg || typeof cfg !== 'object') return { provider: 'mock' };
+  const existing = sanitizeScriptAiPreset(cfg.globalPreset);
+  if (existing) return existing;
+  return sanitizeScriptAiPreset({
+    provider: cfg.provider || 'mock',
+    baseUrl: cfg.baseUrl,
+    model: cfg.model
+  }) || { provider: 'mock' };
+}
+
+export function applyActiveScriptAiPreset(state = appState) {
+  if (!state || !state.aiConfig || typeof state.aiConfig !== 'object') {
+    return { appliedFromScript: false, preset: null };
+  }
+  const cfg = state.aiConfig;
+  const globalPreset = getGlobalAiPreset(cfg);
+  cfg.globalPreset = globalPreset;
+
+  const activeScript = Array.isArray(state.scripts)
+    ? (state.scripts.find(s => s && s.id === state.activeScriptId) || state.scripts[0] || null)
+    : null;
+  const scriptPreset = sanitizeScriptAiPreset(activeScript?.aiPreset);
+  const target = scriptPreset || globalPreset;
+
+  cfg.provider = target.provider;
+  if (target.provider === 'openai') {
+    const finalBaseUrl = target.baseUrl || 'https://api.openai.com/v1';
+    const baseKey = normalizeBaseUrlKey(finalBaseUrl);
+    cfg.baseUrl = finalBaseUrl;
+    cfg.model = target.model || cfg.modelsByBaseUrl?.[baseKey] || defaultModelForBaseUrl(baseKey);
+    cfg.apiKey = cfg.apiKeysByBaseUrl?.[baseKey] || '';
+  } else if (target.provider === 'mock') {
+    cfg.apiKey = '';
+  } else {
+    cfg.model = target.model || cfg.modelsByProvider?.[target.provider] || defaultModelForProvider(target.provider);
+    cfg.apiKey = cfg.apiKeys?.[target.provider] || '';
+  }
+
+  return {
+    appliedFromScript: Boolean(scriptPreset),
+    preset: target
+  };
+}
+
+export function formatAiPresetLabel(rawPreset) {
+  const preset = sanitizeScriptAiPreset(rawPreset);
+  if (!preset) return '跟隨全域預設';
+  if (preset.provider === 'mock') return '內建模擬';
+  if (preset.provider === 'openai') {
+    const u = normalizeBaseUrlKey(preset.baseUrl);
+    let prefix = 'OpenAI';
+    if (u.includes('groq.com')) prefix = 'Groq';
+    else if (u.includes('openrouter.ai')) prefix = 'OpenRouter';
+    else if (u.includes('deepseek.com')) prefix = 'DeepSeek';
+    else if (u.includes('api.meta.ai')) prefix = 'Meta';
+    return `${prefix} · ${preset.model || defaultModelForBaseUrl(u)}`;
+  }
+  const prefixMap = { gemini: 'Gemini', claude: 'Claude', xai: 'xAI' };
+  return `${prefixMap[preset.provider] || preset.provider} · ${preset.model || defaultModelForProvider(preset.provider)}`;
 }
 
 export function getActiveScript() {
