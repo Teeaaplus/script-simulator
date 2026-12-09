@@ -348,6 +348,7 @@ export function defaultModelForBaseUrl(url) {
   const u = normalizeBaseUrlKey(url);
   if (u.includes('deepseek.com')) return 'deepseek-flash';
   if (u.includes('groq.com')) return 'openai/gpt-oss-120b';
+  if (u.includes('api.meta.ai')) return 'muse-ember-1.1';
   if (u.includes('openrouter.ai')) return 'anthropic/claude-sonnet-5.5';
   return 'gpt-4.1-mini';
 }

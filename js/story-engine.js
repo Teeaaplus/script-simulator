@@ -75,7 +75,7 @@ export function resolveSummaryMessageLimit(limit) {
 
 export function getNewActRecommendation(script, dismissedAtByKey = {}) {
   if (!script) {
-    return { shouldRecommend: false, count: 0, totalChars: 0, threshold: NEW_ACT_RECOMMEND_THRESHOLD, actId: '', actTitle: '', isUrgent: false, key: '' };
+    return { shouldRecommend: false, count: 0, threshold: NEW_ACT_RECOMMEND_THRESHOLD, actId: '', actTitle: '', isUrgent: false, key: '' };
   }
   const acts = Array.isArray(script.acts) && script.acts.length > 0 ? script.acts : null;
   const activeAct = acts
@@ -125,7 +125,7 @@ export function estimateNewActSummaryMetrics(script, limitOption = DEFAULT_SUMMA
 
   let tier = 'light';
   let tierLabel = '輕量';
-  let recommendedModels = ['Groq (gpt-oss-120b)', 'gemini-3.5-flash-lite', 'gpt-4.1-mini'];
+  let recommendedModels = ['meta/muse-ember-1.1:free', 'Groq (gpt-oss-120b)', 'gemini-3.5-flash-lite'];
   let reason = '文字量輕巧，用免費高速模型就能快速濃縮，不易觸發速率上限。';
 
   if (estimatedPromptTokens >= 16000) {
@@ -136,12 +136,12 @@ export function estimateNewActSummaryMetrics(script, limitOption = DEFAULT_SUMMA
   } else if (estimatedPromptTokens >= 8000) {
     tier = 'long';
     tierLabel = '長文';
-    recommendedModels = ['gemini-3.8-flash', 'claude-sonnet-5-5', 'gpt-4.1', 'grok-4.3'];
+    recommendedModels = ['meta/muse-ember-1.1:free', 'gemini-3.8-flash', 'claude-sonnet-5-5', 'gpt-4.1'];
     reason = '輸入量偏高，建議換長上下文主力模型以保住伏筆與角色細節；不建議用 Groq 免費方案。';
   } else if (estimatedPromptTokens >= 3500) {
     tier = 'medium';
     tierLabel = '中量';
-    recommendedModels = ['gemini-3.6-flash', 'gpt-4.1-mini', 'claude-sonnet-5-5'];
+    recommendedModels = ['meta/muse-ember-1.1:free', 'gemini-3.6-flash', 'gpt-4.1-mini', 'claude-sonnet-5-5'];
     reason = '細節密度適中，建議使用理解力穩定的主流模型，確保核心定局與人物動向不遺漏。';
   }
 
@@ -149,9 +149,11 @@ export function estimateNewActSummaryMetrics(script, limitOption = DEFAULT_SUMMA
   const provider = cfg.provider || 'mock';
   const baseUrl = (cfg.baseUrl || '').trim();
   const isGroq = provider === 'openai' && isGroqBaseUrl(baseUrl);
+  const isOpenRouter = provider === 'openai' && baseUrl.toLowerCase().includes('openrouter.ai');
+  const isMetaApi = provider === 'openai' && baseUrl.toLowerCase().includes('api.meta.ai');
   const providerLabel = provider === 'mock'
     ? '離線示範'
-    : (isGroq ? 'Groq' : ({ gemini: 'Gemini', claude: 'Claude', xai: 'xAI', openai: 'OpenAI 相容' }[provider] || provider));
+    : (isGroq ? 'Groq' : (isMetaApi ? 'Meta 官方' : (isOpenRouter ? 'OpenRouter' : ({ gemini: 'Gemini', claude: 'Claude', xai: 'xAI', openai: 'OpenAI 相容' }[provider] || provider))));
   const currentModel = provider === 'mock'
     ? 'mock'
     : (cfg.model || (provider === 'gemini'

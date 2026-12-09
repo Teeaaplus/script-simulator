@@ -976,13 +976,24 @@ const MODEL_GUIDES = {
   openrouter: {
     title: 'OpenRouter・選型攻略',
     items: [
-      { tone: 'violet', heading: '1. 扮演王牌：anthropic/claude-sonnet-5.5', model: 'anthropic/claude-sonnet-5.5', url: 'https://openrouter.ai/api/v1', desc: '透過 OpenRouter 統一帳單呼叫 Claude Sonnet 5.5，角色心理張力與文筆表現極佳。' },
-      { tone: 'sky', heading: '2. 高 CP 敘事：deepseek/deepseek-v4.1-flash', model: 'deepseek/deepseek-v4.1-flash', url: 'https://openrouter.ai/api/v1', desc: '高速度與高性價比的中文小說敘事模型，長對話表現流暢。' },
-      { tone: 'emerald', heading: '3. 開源旗艦：openai/gpt-oss-120b', model: 'openai/gpt-oss-120b', url: 'https://openrouter.ai/api/v1', desc: 'OpenAI 開源權重旗艦推理模型，格式穩定且價格親民。' }
+      { tone: 'emerald', heading: '1. 百萬上下文免費快：meta/muse-ember-1.1:free', model: 'meta/muse-ember-1.1:free', url: 'https://openrouter.ai/api/v1', desc: 'Meta 新一代 1M 上下文高速推理模型（~220–334 tok/s），OpenRouter 限時免費；免費期結束後可切換標準版 meta/muse-ember-1.1（$0.07/$0.35 per M）。' },
+      { tone: 'violet', heading: '2. 扮演王牌：anthropic/claude-sonnet-5.5', model: 'anthropic/claude-sonnet-5.5', url: 'https://openrouter.ai/api/v1', desc: '透過 OpenRouter 統一帳單呼叫 Claude Sonnet 5.5，角色心理張力與文筆表現極佳。' },
+      { tone: 'sky', heading: '3. 高 CP 敘事：deepseek/deepseek-v4.1-flash', model: 'deepseek/deepseek-v4.1-flash', url: 'https://openrouter.ai/api/v1', desc: '高速度與高性價比的中文小說敘事模型，長對話表現流暢。' },
+      { tone: 'slate', heading: '4. 開源旗艦：openai/gpt-oss-120b', model: 'openai/gpt-oss-120b', url: 'https://openrouter.ai/api/v1', desc: 'OpenAI 開源權重旗艦推理模型，格式穩定且價格親民。' }
     ],
     tip: 'OpenRouter 金鑰與其他相容站點完全分開儲存，可自由填入站上任意 model slug。',
     linkText: '前往 OpenRouter 模型列表 →',
     linkUrl: 'https://openrouter.ai/models'
+  },
+  meta: {
+    title: 'Meta 官方 Model API・選型攻略',
+    items: [
+      { tone: 'sky', heading: '1. 百萬上下文極省主力：muse-ember-1.1', model: 'muse-ember-1.1', url: 'https://api.meta.ai/v1', desc: 'Meta 官方直連（1M 上下文、限時免費，之後 $0.07/$0.35 per M），金鑰與 OpenRouter 各自獨立儲存。' },
+      { tone: 'indigo', heading: '2. 進階推理：muse-spark-1.3', model: 'muse-spark-1.3', url: 'https://api.meta.ai/v1', desc: '適合複雜邏輯推演與長篇世界觀維護。' }
+    ],
+    tip: 'Meta 官方金鑰只綁定 https://api.meta.ai/v1，不會與 OpenRouter 混用。若瀏覽器直連遇 CORS 阻擋，可改切「OR Ember 1.1 (免費)」透過 OpenRouter 呼叫同模型。',
+    linkText: '前往 Meta Model API 文件 →',
+    linkUrl: 'https://github.com/meta-models/meta-model-cookbook'
   },
   groq: {
     title: 'Groq・高 CP 免費極速選型攻略',
@@ -1032,6 +1043,7 @@ function resolveGuideKey(provider) {
   if (provider === 'openai') {
     const url = ($('inputApiBaseUrl')?.value || '').toLowerCase();
     if (url.includes('deepseek.com')) return 'deepseek';
+    if (url.includes('api.meta.ai')) return 'meta';
     if (url.includes('openrouter.ai')) return 'openrouter';
     if (url.includes('groq.com')) return 'groq';
     return 'openai';
@@ -2267,7 +2279,14 @@ function bindEvents() {
   ['geminiQuickModels', 'openaiQuickModels', 'groqQuickModels', 'claudeQuickModels', 'xaiQuickModels'].forEach(wrapId => {
     $(wrapId)?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-pick-model]');
-      if (btn) $('inputApiModel').value = btn.dataset.pickModel;
+      if (!btn) return;
+      if (btn.dataset.pickUrl && tempSelectedProvider === 'openai') {
+        $('inputApiBaseUrl').value = btn.dataset.pickUrl;
+        switchOpenaiBaseUrlInModal(btn.dataset.pickUrl, btn.dataset.pickModel, true);
+      } else {
+        $('inputApiModel').value = btn.dataset.pickModel;
+        if (tempSelectedProvider === 'openai') tempModelsByBaseUrl[tempOpenaiBaseUrl] = btn.dataset.pickModel;
+      }
     });
   });
   $('btnDiscoverGroqModels')?.addEventListener('click', async () => {

@@ -520,6 +520,8 @@
             <button type="button" data-preset-url="https://api.openai.com/v1" data-preset-model="gpt-4.1-mini" data-preset-name="OpenAI GPT" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/35 transition">OpenAI GPT</button>
             <button type="button" data-preset-url="https://api.deepseek.com/v1" data-preset-model="deepseek-flash" data-preset-name="DeepSeek" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/35 transition">DeepSeek</button>
             <button type="button" data-preset-url="https://openrouter.ai/api/v1" data-preset-model="anthropic/claude-sonnet-5.5" data-preset-name="OpenRouter" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-violet-50 dark:bg-violet-500/15 hover:bg-violet-100 dark:hover:bg-violet-500/25 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/35 transition">OpenRouter</button>
+            <button type="button" data-preset-url="https://api.meta.ai/v1" data-preset-model="muse-ember-1.1" data-preset-name="Meta 官方 (Muse Ember 1.1)" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/35 transition">Meta 官方</button>
+            <button type="button" data-preset-url="https://openrouter.ai/api/v1" data-preset-model="meta/muse-ember-1.1:free" data-preset-name="OpenRouter (Muse Ember 1.1 免費)" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-fuchsia-50 dark:bg-fuchsia-500/15 hover:bg-fuchsia-100 dark:hover:bg-fuchsia-500/25 text-fuchsia-700 dark:text-fuchsia-300 border border-fuchsia-200 dark:border-fuchsia-500/35 transition">OR Ember 1.1 (免費)</button>
             <button type="button" data-preset-url="https://api.groq.com/openai/v1" data-preset-model="openai/gpt-oss-120b" data-preset-name="Groq (免費快)" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/35 transition">Groq (免費快)</button>
           </div>
 
@@ -578,6 +580,9 @@
             <button type="button" data-pick-model="gpt-4.1-nano" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gpt-4.1-nano</button>
             <button type="button" data-pick-model="deepseek-flash" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">deepseek-flash</button>
             <button type="button" data-pick-model="openai/gpt-oss-120b" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">openai/gpt-oss-120b</button>
+            <button type="button" data-pick-model="meta/muse-ember-1.1:free" data-pick-url="https://openrouter.ai/api/v1" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-fuchsia-50 dark:bg-fuchsia-500/20 hover:bg-fuchsia-100 dark:hover:bg-fuchsia-500/30 text-fuchsia-700 dark:text-fuchsia-300 border border-fuchsia-200 dark:border-fuchsia-500/40 transition" title="Meta Muse Ember 1.1 免費版（OpenRouter・1M 上下文）">meta/muse-ember-1.1:free</button>
+            <button type="button" data-pick-model="muse-ember-1.1" data-pick-url="https://api.meta.ai/v1" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-blue-50 dark:bg-blue-500/20 hover:bg-blue-100 dark:hover:bg-blue-500/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/40 transition" title="Meta 官方 Model API（api.meta.ai/v1・獨立儲存 Meta 金鑰）">muse-ember-1.1 (Meta)</button>
+            <button type="button" data-pick-model="meta/muse-ember-1.1" data-pick-url="https://openrouter.ai/api/v1" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition" title="Meta Muse Ember 1.1 標準付費版（OpenRouter・1M 上下文）">meta/muse-ember-1.1</button>
           </div>
 
           <div id="groqQuickModels" class="hidden flex-wrap items-center gap-1.5">
@@ -976,7 +981,7 @@
 
   <!-- MODAL: New Act -->
   <div id="modalNewAct" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-    <div class="new-act-modal-dialog bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl p-5 space-y-4 fade-in">
+    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl p-5 space-y-4 fade-in">
       <div class="flex items-center justify-between">
         <h4 class="font-semibold text-base flex items-center gap-1.5">
           <i data-lucide="clapperboard" class="w-4 h-4 text-indigo-500"></i>
@@ -1003,7 +1008,7 @@
             <input id="toggleSummarizeBeforeNewAct" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-indigo-600 cursor-pointer shrink-0" />
             <span class="leading-relaxed">先將上一幕自動濃縮至「前情提要」，並同步最新在場人物與狀態再開啟新一幕</span>
           </label>
-          <div id="newActSummaryLimitRow" class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+          <div id="newActSummaryLimitRow" class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/60">
             <label for="selectNewActSummaryLimit" class="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">濃縮對話範圍</label>
             <select id="selectNewActSummaryLimit" class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
               <option value="40">最近 40 則（快速省額度）</option>
@@ -1021,7 +1026,7 @@
               </span>
               <span id="newActVolumeTierBadge" class="new-act-tier-badge tier-light">輕量</span>
             </div>
-            <div id="newActMetricsGrid" class="new-act-metrics-grid text-[10px]"></div>
+            <div id="newActMetricsGrid" class="grid grid-cols-3 gap-1.5 text-[10px] sm:text-[11px]"></div>
             <div class="space-y-1 text-[11px] leading-snug">
               <div class="flex flex-wrap items-center gap-1">
                 <span class="text-slate-500 dark:text-slate-400 shrink-0">推薦模型：</span>
