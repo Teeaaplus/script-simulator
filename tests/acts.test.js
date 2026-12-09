@@ -13,6 +13,7 @@ import {
 import { loadState, saveState, sanitizeImportedScript } from '../js/storage.js';
 import { buildScriptMarkdown } from '../js/export.js';
 import { createSnapshotRecord } from '../js/timeline.js';
+import { getNewActRecommendation, resolveSummaryMessageLimit, estimateNewActSummaryMetrics, NEW_ACT_RECOMMEND_THRESHOLD, NEW_ACT_REMIND_STEP } from '../js/story-engine.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -143,4 +144,100 @@ test('deleteAct deletes target act, falls back activeAct cleanly, and keeps at l
   const res3 = deleteAct(script, act1.id);
   assert.equal(res3, null);
   assert.equal(script.acts.length, 1);
+});
+
+test('getNewActRecommendation triggers at threshold on latest act, respects dismiss + remind step, and ignores older acts', () => {
+  const script = structuredClone(DEFAULT_SCRIPTS[0]);
+  ensureScriptActs(script);
+  script.messages.length = 0;
+
+  for (let i = 0; i < NEW_ACT_RECOMMEND_THRESHOLD - 1; i++) {
+    script.messages.push({ id: `m-${i}`, role: i % 2 === 0 ? 'user' : 'ai', content: `對話 ${i}` });
+  }
+  // Error messages do not count toward threshold
+  script.messages.push({ id: 'm-err', role: 'ai', content: '錯誤訊息', isError: true });
+  assert.equal(getNewActRecommendation(script).shouldRecommend, false);
+
+  script.messages.push({ id: 'm-hit', role: 'ai', content: '剛好達標' });
+  const rec1 = getNewActRecommendation(script);
+  assert.equal(rec1.shouldRecommend, true);
+  assert.equal(rec1.count, NEW_ACT_RECOMMEND_THRESHOLD);
+  assert.equal(rec1.isUrgent, false);
+
+  // Dismissing suppresses until count reaches dismissedAt + NEW_ACT_REMIND_STEP
+  const dismissed = { [rec1.key]: rec1.count };
+  assert.equal(getNewActRecommendation(script, dismissed).shouldRecommend, false);
+
+  for (let i = 0; i < NEW_ACT_REMIND_STEP; i++) {
+    script.messages.push({ id: `m-more-${i}`, role: 'ai', content: `後續 ${i}` });
+  }
+  const rec2 = getNewActRecommendation(script, dismissed);
+  assert.equal(rec2.shouldRecommend, true);
+  assert.equal(rec2.isUrgent, true);
+
+  // Switching back to an older completed act must not recommend opening a new act
+  createNewAct(script, { title: '第二幕', scene: '新場景' });
+  switchAct(script, 'act-1');
+  assert.equal(getNewActRecommendation(script).shouldRecommend, false);
+});
+
+test('resolveSummaryMessageLimit handles presets, all, and bounds safely', () => {
+  assert.equal(resolveSummaryMessageLimit(undefined), 60);
+  assert.equal(resolveSummaryMessageLimit(40), 40);
+  assert.equal(resolveSummaryMessageLimit(120), 120);
+  assert.equal(resolveSummaryMessageLimit('all'), 0);
+  assert.equal(resolveSummaryMessageLimit(0), 0);
+  assert.equal(resolveSummaryMessageLimit(5), 10);
+  assert.equal(resolveSummaryMessageLimit(9999), 500);
+});
+
+test('estimateNewActSummaryMetrics classifies volume tiers and flags Groq TPM / light-model risks', () => {
+  const script = structuredClone(DEFAULT_SCRIPTS[0]);
+  ensureScriptActs(script);
+  script.messages.length = 0;
+
+  // Light volume
+  for (let i = 0; i < 6; i++) {
+    script.messages.push({ id: `l-${i}`, role: 'ai', content: '簡短測試劇情對話內容。' });
+  }
+  const mLight = estimateNewActSummaryMetrics(script, 60, {
+    provider: 'gemini',
+    model: 'gemini-3.5-flash-lite'
+  });
+  assert.equal(mLight.tier, 'light');
+  assert.equal(mLight.coveragePct, 100);
+  assert.equal(mLight.currentModelStatus, 'ok');
+
+  // Long volume (80 dense Chinese messages, each > 220 chars -> capped at 220 chars * 80 = ~17.6k chars -> >= 8k tokens)
+  const dense = '夜雨敲打著永夜之塔的彩色玻璃窗，希爾薇婭指尖滑過古老的星盤銘文，低聲分析密函裡藏著的暗號與議會內部的權力暗湧，同時提醒主角留意走廊盡頭漸近的腳步聲與燭火搖曳的方向。'.repeat(4);
+  script.messages.length = 0;
+  for (let i = 0; i < 80; i++) {
+    script.messages.push({ id: `d-${i}`, role: i % 2 === 0 ? 'user' : 'ai', content: dense });
+  }
+
+  const mGroq = estimateNewActSummaryMetrics(script, 80, {
+    provider: 'openai',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'openai/gpt-oss-120b'
+  });
+  assert.ok(mGroq.tier === 'long' || mGroq.tier === 'xl');
+  assert.equal(mGroq.selectedMessages, 80);
+  assert.equal(mGroq.currentModelStatus, 'warn');
+  assert.match(mGroq.currentModelNote, /Groq/);
+
+  const mLiteLong = estimateNewActSummaryMetrics(script, 60, {
+    provider: 'gemini',
+    model: 'gemini-3.5-flash-lite'
+  });
+  assert.equal(mLiteLong.coveragePct, 75);
+  assert.equal(mLiteLong.currentModelStatus, 'warn');
+  assert.match(mLiteLong.currentModelNote, /輕量/);
+
+  const mAll = estimateNewActSummaryMetrics(script, 'all', {
+    provider: 'claude',
+    model: 'claude-sonnet-5-5'
+  });
+  assert.equal(mAll.selectedMessages, 80);
+  assert.equal(mAll.coveragePct, 100);
+  assert.equal(mAll.currentModelStatus, 'ok');
 });

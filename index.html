@@ -287,6 +287,24 @@
         </button>
       </div>
 
+      <!-- New Act Recommendation Hint -->
+      <div id="newActHintBar" class="hidden shrink-0 px-2.5 sm:px-6 pt-1 pb-0.5">
+        <div class="reading-width-box">
+          <div id="newActHintCard" class="new-act-hint-card fade-in" role="status" aria-live="polite">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="clapperboard" class="new-act-hint-icon w-3.5 h-3.5 shrink-0"></i>
+              <span id="newActHintText" class="text-[11px] sm:text-xs leading-snug truncate"></span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="btnHintOpenNewAct" type="button" class="new-act-hint-cta">開啟新一幕</button>
+              <button id="btnDismissNewActHint" type="button" class="new-act-hint-close" title="稍後提醒" aria-label="關閉開新一幕提示">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Suggested Actions Strip -->
       <div id="suggestionsWrap" class="shrink-0 px-2.5 sm:px-6 pt-0.5 pb-1.5">
         <div id="suggestionsContainer" class="reading-width-box flex flex-nowrap sm:flex-wrap gap-1.5 overflow-x-auto no-scrollbar"></div>
@@ -937,7 +955,7 @@
 
   <!-- MODAL: Quick Clue Capture -->
   <div id="modalQuickClue" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl p-5 space-y-4 fade-in">
+    <div class="new-act-modal-dialog bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl p-5 space-y-4 fade-in">
       <div class="flex items-center justify-between">
         <h4 class="font-semibold text-base flex items-center gap-1.5">
           <i data-lucide="bookmark-plus" class="w-4 h-4 text-emerald-500"></i>
@@ -960,7 +978,7 @@
 
   <!-- MODAL: New Act -->
   <div id="modalNewAct" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl p-5 space-y-4 fade-in">
+    <div class="new-act-modal-dialog bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl p-5 space-y-4 fade-in">
       <div class="flex items-center justify-between">
         <h4 class="font-semibold text-base flex items-center gap-1.5">
           <i data-lucide="clapperboard" class="w-4 h-4 text-indigo-500"></i>
@@ -982,10 +1000,40 @@
           <label for="inputNewActScene" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">初始場景 / 時間</label>
           <input id="inputNewActScene" type="text" maxlength="200" placeholder="例如：隔日清晨・塔頂觀測室" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
         </div>
-        <label class="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none p-2.5 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/70">
-          <input id="toggleSummarizeBeforeNewAct" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-indigo-600 cursor-pointer shrink-0" />
-          <span class="leading-relaxed">先將上一幕自動濃縮至「前情提要」，並同步最新在場人物與狀態再開啟新一幕</span>
-        </label>
+        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/70 space-y-2">
+          <label class="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+            <input id="toggleSummarizeBeforeNewAct" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-indigo-600 cursor-pointer shrink-0" />
+            <span class="leading-relaxed">先將上一幕自動濃縮至「前情提要」，並同步最新在場人物與狀態再開啟新一幕</span>
+          </label>
+          <div id="newActSummaryLimitRow" class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+            <label for="selectNewActSummaryLimit" class="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">濃縮對話範圍</label>
+            <select id="selectNewActSummaryLimit" class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+              <option value="40">最近 40 則（快速省額度）</option>
+              <option value="60" selected>最近 60 則（推薦）</option>
+              <option value="80">最近 80 則（長幕）</option>
+              <option value="120">最近 120 則（超長幕）</option>
+              <option value="all">本幕全部對話</option>
+            </select>
+          </div>
+          <div id="newActModelAdviceBox" class="new-act-advice-box">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-medium text-slate-600 dark:text-slate-300 flex items-center gap-1">
+                <i data-lucide="gauge" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i>
+                <span>文字量與開幕模型建議</span>
+              </span>
+              <span id="newActVolumeTierBadge" class="new-act-tier-badge tier-light">輕量</span>
+            </div>
+            <div id="newActMetricsGrid" class="new-act-metrics-grid text-[10px]"></div>
+            <div class="space-y-1 text-[11px] leading-snug">
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="text-slate-500 dark:text-slate-400 shrink-0">推薦模型：</span>
+                <div id="newActRecModels" class="flex flex-wrap gap-1"></div>
+              </div>
+              <p id="newActModelReason" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+              <p id="newActCurrentModelCheck" class="text-[11px] font-medium"></p>
+            </div>
+          </div>
+        </div>
         <div id="newActProgressBox" role="status" aria-live="polite" class="act-progress-box hidden fade-in">
           <div class="flex items-center justify-between gap-2 text-xs font-medium text-indigo-600 dark:text-indigo-300">
             <span class="flex items-center gap-1.5 min-w-0">

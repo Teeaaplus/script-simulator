@@ -62,12 +62,147 @@ export function setEngineHooks(hooks = {}) {
   Object.assign(engineHooks, hooks);
 }
 
-const formatRecentTranscript = (validMsgs, limit = 25, maxChars = 220) => validMsgs.slice(-limit).map((m, i) => {
-  const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
-  const actPrefix = m._actTitle ? `${m._actTitle}·` : '';
-  const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, maxChars);
-  return `${i + 1}. [${actPrefix}${roleLabel}] ${clean}`;
-}).join('\n');
+export const DEFAULT_SUMMARY_MESSAGE_LIMIT = 60;
+export const NEW_ACT_RECOMMEND_THRESHOLD = 60;
+export const NEW_ACT_REMIND_STEP = 40;
+
+export function resolveSummaryMessageLimit(limit) {
+  if (limit === 'all' || limit === 0 || limit === Infinity) return 0;
+  const parsed = Number(limit);
+  if (!Number.isFinite(parsed) || parsed < 0) return DEFAULT_SUMMARY_MESSAGE_LIMIT;
+  return Math.min(500, Math.max(10, Math.floor(parsed)));
+}
+
+export function getNewActRecommendation(script, dismissedAtByKey = {}) {
+  if (!script) {
+    return { shouldRecommend: false, count: 0, totalChars: 0, threshold: NEW_ACT_RECOMMEND_THRESHOLD, actId: '', actTitle: '', isUrgent: false, key: '' };
+  }
+  const acts = Array.isArray(script.acts) && script.acts.length > 0 ? script.acts : null;
+  const activeAct = acts
+    ? (acts.find(a => a && a.id === script.activeActId) || acts[acts.length - 1])
+    : null;
+  const isLatestAct = !acts || acts[acts.length - 1]?.id === activeAct?.id;
+  const actId = activeAct?.id || 'act-1';
+  const actTitle = activeAct?.title || '第一幕';
+  const rawMsgs = activeAct ? activeAct.messages : script.messages;
+  const validMsgs = Array.isArray(rawMsgs) ? rawMsgs.filter(m => m && !m.isError) : [];
+  const count = validMsgs.length;
+  const totalChars = validMsgs.reduce((sum, m) => sum + String(m.content || '').trim().length, 0);
+  const key = `${script.id || 'script'}:${actId}`;
+  const dismissedAt = Number(dismissedAtByKey?.[key] || 0);
+  const belowThreshold = count < NEW_ACT_RECOMMEND_THRESHOLD;
+  const suppressedByDismiss = dismissedAt > 0 && count < dismissedAt + NEW_ACT_REMIND_STEP;
+  return {
+    shouldRecommend: Boolean(isLatestAct && !belowThreshold && !suppressedByDismiss),
+    count,
+    totalChars,
+    threshold: NEW_ACT_RECOMMEND_THRESHOLD,
+    actId,
+    actTitle,
+    isUrgent: count >= 100,
+    key
+  };
+}
+
+export function estimateNewActSummaryMetrics(script, limitOption = DEFAULT_SUMMARY_MESSAGE_LIMIT, aiConfig = appState.aiConfig) {
+  const validMsgs = getValidStoryMessages(script);
+  const totalMessages = validMsgs.length;
+  const totalChars = validMsgs.reduce((sum, m) => sum + String(m.content || '').trim().length, 0);
+  const totalTokens = estimateTokens(validMsgs.map(m => String(m.content || '')).join('\n'));
+
+  const resolvedLimit = resolveSummaryMessageLimit(limitOption);
+  const selectedSlice = resolvedLimit > 0 ? validMsgs.slice(-resolvedLimit) : validMsgs;
+  const selectedMessages = selectedSlice.length;
+  const transcript = formatRecentTranscript(validMsgs, resolvedLimit);
+  const existingSummary = script ? getCompiledStorySummary(script) : '';
+  const cluesText = Array.isArray(script?.clues) ? script.clues.join('；') : '';
+  const selectedChars = transcript.length;
+  const promptOverhead = 260;
+  const estimatedPromptTokens = selectedMessages > 0
+    ? estimateTokens(`${existingSummary}\n${cluesText}\n${transcript}`) + promptOverhead
+    : 0;
+  const coveragePct = totalMessages > 0 ? Math.round((selectedMessages / totalMessages) * 100) : 100;
+
+  let tier = 'light';
+  let tierLabel = '輕量';
+  let recommendedModels = ['Groq (gpt-oss-120b)', 'gemini-3.5-flash-lite', 'gpt-4.1-mini'];
+  let reason = '文字量輕巧，用免費高速模型就能快速濃縮，不易觸發速率上限。';
+
+  if (estimatedPromptTokens >= 16000) {
+    tier = 'xl';
+    tierLabel = '超長文';
+    recommendedModels = ['gemini-4-hydrogen / neon', 'claude-sonnet-5-5', 'gpt-4.1'];
+    reason = '單次輸入跨度極大，建議用旗艦長上下文模型，或將範圍縮至 80～120 則避免中段細節被稀釋。';
+  } else if (estimatedPromptTokens >= 8000) {
+    tier = 'long';
+    tierLabel = '長文';
+    recommendedModels = ['gemini-3.8-flash', 'claude-sonnet-5-5', 'gpt-4.1', 'grok-4.3'];
+    reason = '輸入量偏高，建議換長上下文主力模型以保住伏筆與角色細節；不建議用 Groq 免費方案。';
+  } else if (estimatedPromptTokens >= 3500) {
+    tier = 'medium';
+    tierLabel = '中量';
+    recommendedModels = ['gemini-3.6-flash', 'gpt-4.1-mini', 'claude-sonnet-5-5'];
+    reason = '細節密度適中，建議使用理解力穩定的主流模型，確保核心定局與人物動向不遺漏。';
+  }
+
+  const cfg = aiConfig || {};
+  const provider = cfg.provider || 'mock';
+  const baseUrl = (cfg.baseUrl || '').trim();
+  const isGroq = provider === 'openai' && isGroqBaseUrl(baseUrl);
+  const providerLabel = provider === 'mock'
+    ? '離線示範'
+    : (isGroq ? 'Groq' : ({ gemini: 'Gemini', claude: 'Claude', xai: 'xAI', openai: 'OpenAI 相容' }[provider] || provider));
+  const currentModel = provider === 'mock'
+    ? 'mock'
+    : (cfg.model || (provider === 'gemini'
+      ? 'gemini-3.5-flash-lite'
+      : (provider === 'claude'
+        ? 'claude-sonnet-5-5'
+        : (provider === 'xai' ? 'grok-4.3' : defaultModelForBaseUrl(baseUrl))))).trim();
+
+  const isLightModel = /(flash-lite|nano|haiku|20b|8b|instant)/i.test(currentModel);
+  let currentModelStatus = 'ok';
+  let currentModelNote = '目前模型可穩妥處理本次濃縮。';
+
+  if (provider === 'mock') {
+    currentModelStatus = 'info';
+    currentModelNote = '離線示範模式只會擷取近期開頭文字，不會呼叫 AI 濃縮。';
+  } else if (isGroq && estimatedPromptTokens >= 5500) {
+    currentModelStatus = 'warn';
+    currentModelNote = `Groq 免費額度單次 TPM 較緊，本次約 ~${estimatedPromptTokens.toLocaleString()} tok 容易 429，建議改切 Gemini 或縮小範圍。`;
+  } else if (isLightModel && estimatedPromptTokens >= 8000) {
+    currentModelStatus = 'warn';
+    currentModelNote = '目前模型偏輕量，長文濃縮時細節保留度較低，可考慮先切換至主力模型。';
+  }
+
+  return {
+    totalMessages,
+    totalChars,
+    totalTokens,
+    selectedMessages,
+    selectedChars,
+    estimatedPromptTokens,
+    coveragePct,
+    tier,
+    tierLabel,
+    recommendedModels,
+    reason,
+    currentModel,
+    providerLabel,
+    currentModelStatus,
+    currentModelNote
+  };
+}
+
+const formatRecentTranscript = (validMsgs, limit = 25, maxChars = 220) => {
+  const slice = (Number.isFinite(limit) && limit > 0) ? validMsgs.slice(-limit) : validMsgs;
+  return slice.map((m, i) => {
+    const roleLabel = m.role === 'ai' ? 'GM' : (m.role === 'director' ? '導演' : '玩家');
+    const actPrefix = m._actTitle ? `${m._actTitle}·` : '';
+    const clean = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, maxChars);
+    return `${i + 1}. [${actPrefix}${roleLabel}] ${clean}`;
+  }).join('\n');
+};
 
 const extractSceneHint = (scene, fallback = '現場') =>
   String(scene || fallback).split(/[・·（(]/)[0].trim().slice(0, 8) || fallback;
@@ -162,6 +297,7 @@ export async function handleAutoSummarize(options = {}) {
     return false;
   }
   const pageTitle = (options && typeof options === 'object' && typeof options.pageTitle === 'string') ? options.pageTitle : '';
+  const summaryLimit = resolveSummaryMessageLimit(options && typeof options === 'object' ? options.limit : undefined);
   ensureScriptSummaryPages(script);
   const existingSummary = getCompiledStorySummary(script);
   const activePage = getActiveSummaryPage(script);
@@ -184,8 +320,8 @@ export async function handleAutoSummarize(options = {}) {
         ? script.clues.map((c, i) => `${i + 1}. ${c}`).join('；')
         : '（無）';
       const prompt = existingSummary
-        ? `請根據以下劇本的【已有前情提要】、關鍵線索與最新對話紀錄，僅針對「尚未記錄的新增劇情與進展」整理成繁體中文摘要（180～300 字，不要輸出任何 XML 標籤或客套語）。請嚴格避免重複抄寫已有前情提要的背景，固定分為兩段：\n【新增核心定局】（1～2 條：本段新揭露的真相、取得的重要物件、關係或立場轉變；若無則寫「無新增定局」）\n【本段劇情進展】（2～3 條：剛發生的關鍵事件、線索變化與最新未解懸念）\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【已有前情提要（將保留於舊分頁，勿重複）】\n${existingSummary}\n【近期紀錄】\n${formatRecentTranscript(validMsgs, 40)}`
-        : `請將以下互動劇本的關鍵線索與對話紀錄，整理成繁體中文「分層長期記憶」（200～340 字，不要輸出任何 XML 標籤或客套語），固定分為兩段：\n【永久核心事實】（2～3 條：不可逆的真相、關鍵物件、人物秘密與關係定局）\n【近期章節進展】（2～3 條：近期行動脈絡、關鍵線索現況、剛發生的轉折與未解懸念）\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【近期紀錄】\n${formatRecentTranscript(validMsgs, 40)}`;
+        ? `請根據以下劇本的【已有前情提要】、關鍵線索與最新對話紀錄，僅針對「尚未記錄的新增劇情與進展」整理成繁體中文摘要（180～300 字，不要輸出任何 XML 標籤或客套語）。請嚴格避免重複抄寫已有前情提要的背景，固定分為兩段：\n【新增核心定局】（1～2 條：本段新揭露的真相、取得的重要物件、關係或立場轉變；若無則寫「無新增定局」）\n【本段劇情進展】（2～3 條：剛發生的關鍵事件、線索變化與最新未解懸念）\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【已有前情提要（將保留於舊分頁，勿重複）】\n${existingSummary}\n【近期紀錄】\n${formatRecentTranscript(validMsgs, summaryLimit)}`
+        : `請將以下互動劇本的關鍵線索與對話紀錄，整理成繁體中文「分層長期記憶」（200～340 字，不要輸出任何 XML 標籤或客套語），固定分為兩段：\n【永久核心事實】（2～3 條：不可逆的真相、關鍵物件、人物秘密與關係定局）\n【近期章節進展】（2～3 條：近期行動脈絡、關鍵線索現況、剛發生的轉折與未解懸念）\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【近期紀錄】\n${formatRecentTranscript(validMsgs, summaryLimit)}`;
       summaryText = await requestSingleTurnPrompt(prompt, '摘要', 0.4);
     }
 

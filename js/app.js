@@ -63,6 +63,9 @@ import {
   handleSendMessage,
   regenerateMessage,
   handleRefreshSuggestions,
+  DEFAULT_SUMMARY_MESSAGE_LIMIT,
+  getNewActRecommendation,
+  estimateNewActSummaryMetrics,
   handleAutoSummarize,
   handleOrganizeClues,
   handleSyncCharacterStatus,
@@ -410,6 +413,35 @@ function renderActsBar() {
     `;
   }).join('');
   bar.innerHTML = `${pillsHtml}<button id="btnOpenNewAct" type="button" class="act-add-btn" title="開啟新一幕（切斷舊上下文，大幅減少 Token）"><i data-lucide="plus" class="w-3 h-3"></i><span>新一幕</span></button>`;
+  renderNewActHint();
+}
+
+const dismissedNewActHintAt = {};
+let lastNewActSummaryLimit = String(DEFAULT_SUMMARY_MESSAGE_LIMIT);
+
+function renderNewActHint() {
+  const bar = $('newActHintBar');
+  const card = $('newActHintCard');
+  const textEl = $('newActHintText');
+  if (!bar || !card || !textEl) return;
+  const s = getActiveScript();
+  if (!s || runtime.isGenerating) {
+    bar.classList.add('hidden');
+    return;
+  }
+  const rec = getNewActRecommendation(s, dismissedNewActHintAt);
+  if (!rec.shouldRecommend) {
+    bar.classList.add('hidden');
+    return;
+  }
+  card.classList.toggle('is-urgent', rec.isUrgent);
+  const charsLabel = rec.totalChars >= 10000
+    ? `約 ${(rec.totalChars / 10000).toFixed(1)} 萬字`
+    : `約 ${rec.totalChars.toLocaleString()} 字`;
+  textEl.textContent = rec.isUrgent
+    ? `本幕已累積 ${rec.count} 則對話（${charsLabel}），強烈建議開啟新一幕切斷冗長上下文`
+    : `本幕已達 ${rec.count} 則對話（${charsLabel}），建議開啟新一幕以維持記憶精準度並節省 Token`;
+  bar.classList.remove('hidden');
 }
 
 function updateSummaryMemoryStatus(s) {
@@ -778,6 +810,7 @@ function renderMessages() {
   }
 
   renderSuggestions();
+  renderNewActHint();
   lucide.createIcons();
   requestAnimationFrame(updateScrollEdgeButton);
 }
@@ -1651,16 +1684,104 @@ function bindEvents() {
     showToast(`已重新命名為「${renamed.title}」`, 'success');
   };
 
+  const renderNewActModelAdvice = () => {
+    const box = $('newActModelAdviceBox');
+    if (!box) return;
+    const enabled = Boolean($('toggleSummarizeBeforeNewAct')?.checked);
+    const s = getActiveScript();
+    if (!enabled || !s) {
+      box.classList.add('hidden');
+      return;
+    }
+    const rawVal = $('selectNewActSummaryLimit')?.value || lastNewActSummaryLimit;
+    const limitOpt = rawVal === 'all' ? 'all' : (Number(rawVal) || DEFAULT_SUMMARY_MESSAGE_LIMIT);
+    const m = estimateNewActSummaryMetrics(s, limitOpt, appState.aiConfig);
+    box.classList.remove('hidden');
+
+    const badge = $('newActVolumeTierBadge');
+    if (badge) {
+      badge.textContent = `${m.tierLabel} · ~${m.estimatedPromptTokens.toLocaleString()} tok`;
+      badge.className = `new-act-tier-badge tier-${m.tier}`;
+    }
+
+    const charsShort = m.totalChars >= 10000
+      ? `${(m.totalChars / 10000).toFixed(1)}萬字`
+      : `${m.totalChars.toLocaleString()}字`;
+    const grid = $('newActMetricsGrid');
+    if (grid) {
+      grid.innerHTML = `
+        <div class="new-act-metric-pill" title="本幕有效對話總則數與原始總字數（約 ~${m.totalTokens.toLocaleString()} tok）">
+          <span class="new-act-metric-label">本幕累積</span>
+          <span class="new-act-metric-val">${m.totalMessages} 則 · ${charsShort}</span>
+        </div>
+        <div class="new-act-metric-pill" title="本次濃縮涵蓋本幕 ${m.coveragePct}% 的對話（每則節錄上限 220 字）">
+          <span class="new-act-metric-label">濃縮涵蓋</span>
+          <span class="new-act-metric-val">${m.selectedMessages} 則 (${m.coveragePct}%)</span>
+        </div>
+        <div class="new-act-metric-pill" title="含既有前情提要、線索與提示詞的預估單次濃縮輸入量">
+          <span class="new-act-metric-label">預估輸入</span>
+          <span class="new-act-metric-val">~${m.estimatedPromptTokens.toLocaleString()} tok</span>
+        </div>
+      `;
+    }
+
+    const recEl = $('newActRecModels');
+    if (recEl) {
+      recEl.innerHTML = m.recommendedModels
+        .map(name => `<span class="new-act-model-chip">${escapeHtml(name)}</span>`)
+        .join('');
+    }
+    const reasonEl = $('newActModelReason');
+    if (reasonEl) reasonEl.textContent = m.reason;
+
+    const checkEl = $('newActCurrentModelCheck');
+    if (checkEl) {
+      checkEl.className = `text-[11px] font-medium new-act-check-${m.currentModelStatus}`;
+      checkEl.textContent = `目前：${m.providerLabel} (${m.currentModel}) · ${m.currentModelNote}`;
+    }
+  };
+
+  const syncNewActSummaryLimitState = () => {
+    const enabled = Boolean($('toggleSummarizeBeforeNewAct')?.checked);
+    const sel = $('selectNewActSummaryLimit');
+    const row = $('newActSummaryLimitRow');
+    if (sel) sel.disabled = !enabled || isCreatingNewAct;
+    if (row) row.classList.toggle('opacity-50', !enabled);
+    renderNewActModelAdvice();
+  };
+
+  const openNewActModal = () => {
+    const s = getActiveScript();
+    if (!s) return;
+    ensureScriptActs(s);
+    $('inputNewActTitle').value = nextDefaultActTitle(s);
+    $('inputNewActScene').value = s.currentScene || '';
+    $('toggleSummarizeBeforeNewAct').checked = true;
+    const sel = $('selectNewActSummaryLimit');
+    if (sel) sel.value = lastNewActSummaryLimit;
+    syncNewActSummaryLimitState();
+    $('newActProgressBox')?.classList.add('hidden');
+    openModal('modalNewAct');
+    focusAndSelect($('inputNewActTitle'));
+  };
+
+  $('toggleSummarizeBeforeNewAct')?.addEventListener('change', syncNewActSummaryLimitState);
+  $('selectNewActSummaryLimit')?.addEventListener('change', (e) => {
+    lastNewActSummaryLimit = e.target.value || String(DEFAULT_SUMMARY_MESSAGE_LIMIT);
+    renderNewActModelAdvice();
+  });
+  $('btnHintOpenNewAct')?.addEventListener('click', openNewActModal);
+  $('btnDismissNewActHint')?.addEventListener('click', () => {
+    const s = getActiveScript();
+    if (!s) return;
+    const rec = getNewActRecommendation(s, dismissedNewActHintAt);
+    if (rec.key) dismissedNewActHintAt[rec.key] = rec.count;
+    $('newActHintBar')?.classList.add('hidden');
+  });
+
   $('actsTabBar')?.addEventListener('click', (e) => {
     if (e.target.closest('#btnOpenNewAct')) {
-      const s = getActiveScript();
-      ensureScriptActs(s);
-      $('inputNewActTitle').value = nextDefaultActTitle(s);
-      $('inputNewActScene').value = s.currentScene || '';
-      $('toggleSummarizeBeforeNewAct').checked = true;
-      $('newActProgressBox')?.classList.add('hidden');
-      openModal('modalNewAct');
-      focusAndSelect($('inputNewActTitle'));
+      openNewActModal();
       return;
     }
     const renameBtn = e.target.closest('[data-rename-act]');
@@ -1694,10 +1815,11 @@ function bindEvents() {
 
   const setNewActModalBusy = (busy) => {
     isCreatingNewAct = busy;
-    ['inputNewActTitle', 'inputNewActScene', 'toggleSummarizeBeforeNewAct', 'btnConfirmNewAct'].forEach(id => {
+    ['inputNewActTitle', 'inputNewActScene', 'toggleSummarizeBeforeNewAct', 'selectNewActSummaryLimit', 'btnConfirmNewAct'].forEach(id => {
       const el = $(id);
       if (el) el.disabled = busy;
     });
+    if (!busy) syncNewActSummaryLimitState();
     document.querySelectorAll('[data-close-modal="modalNewAct"]').forEach(el => {
       el.disabled = busy;
       el.classList.toggle('opacity-50', busy);
@@ -1726,7 +1848,12 @@ function bindEvents() {
 
       setNewActModalBusy(true);
       btn.innerHTML = '<span class="ui-spinner"></span><span>AI 濃縮記憶中...</span>';
-      if (progTitle) progTitle.textContent = `正在濃縮「${curAct?.title || '上一幕'}」（取最近 ${Math.min(40, validMsgs.length)} 則對話）...`;
+      const rawLimitVal = $('selectNewActSummaryLimit')?.value || lastNewActSummaryLimit;
+      const summaryLimitOpt = rawLimitVal === 'all' ? 'all' : (Number(rawLimitVal) || DEFAULT_SUMMARY_MESSAGE_LIMIT);
+      const rangeLabel = summaryLimitOpt === 'all'
+        ? `本幕全部 ${validMsgs.length} 則對話`
+        : `最近 ${Math.min(summaryLimitOpt, validMsgs.length)} 則對話`;
+      if (progTitle) progTitle.textContent = `正在濃縮「${curAct?.title || '上一幕'}」（取${rangeLabel}）...`;
       if (progTimer) progTimer.textContent = '0s';
       if (progHint) progHint.textContent = '正在分析對話脈絡與關鍵事件，請稍候...';
       progBox?.classList.remove('hidden');
@@ -1743,7 +1870,7 @@ function bindEvents() {
 
       let ok = false;
       try {
-        ok = await handleAutoSummarize({ pageTitle: `${curAct?.title || '上一幕'}摘要` });
+        ok = await handleAutoSummarize({ pageTitle: `${curAct?.title || '上一幕'}摘要`, limit: summaryLimitOpt });
         if (ok) {
           btn.innerHTML = '<span class="ui-spinner"></span><span>同步在場人物中...</span>';
           if (progTitle) progTitle.textContent = '正在同步最新在場人物與角色狀態...';
