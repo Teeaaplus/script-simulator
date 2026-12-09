@@ -1191,8 +1191,78 @@ function renderGroqQuickModelPills(models = GROQ_CURATED_FALLBACKS) {
   `).join('');
 }
 
+const OPENAI_ENDPOINT_QUICK_MODELS = {
+  openai: {
+    label: 'OpenAI 推薦模型：',
+    models: [
+      { id: 'gpt-4.1-mini', tone: 'tone-emerald', tag: '主力' },
+      { id: 'gpt-4.1', tone: '' },
+      { id: 'gpt-4.1-nano', tone: '' }
+    ]
+  },
+  deepseek: {
+    label: 'DeepSeek 推薦模型：',
+    models: [
+      { id: 'deepseek-flash', tone: 'tone-sky', tag: '主力' },
+      { id: 'deepseek-reasoner', tone: '' }
+    ]
+  },
+  openrouter: {
+    label: 'OpenRouter 推薦模型：',
+    models: [
+      { id: 'meta/muse-ember-1.1:free', tone: 'tone-fuchsia', tag: '免費' },
+      { id: 'anthropic/claude-sonnet-5.5', tone: 'tone-violet' },
+      { id: 'deepseek/deepseek-v4.1-flash', tone: '' },
+      { id: 'openai/gpt-oss-120b', tone: '' },
+      { id: 'meta/muse-ember-1.1', tone: '' }
+    ]
+  },
+  meta: {
+    label: 'Meta 官方模型：',
+    models: [
+      { id: 'muse-ember-1.1', tone: 'tone-blue', tag: '1M' },
+      { id: 'muse-spark-1.3', tone: '' },
+      { id: 'muse-wonder-1.0', tone: '' }
+    ]
+  },
+  custom: {
+    label: '常用相容模型：',
+    models: [
+      { id: 'gpt-4.1-mini', tone: 'tone-emerald' },
+      { id: 'deepseek-flash', tone: 'tone-sky' },
+      { id: 'meta/muse-ember-1.1:free', tone: 'tone-fuchsia', url: 'https://openrouter.ai/api/v1' },
+      { id: 'muse-ember-1.1', tone: 'tone-blue', url: 'https://api.meta.ai/v1' }
+    ]
+  }
+};
+
+function detectOpenaiEndpointKey(urlStr) {
+  const u = String(urlStr || '').toLowerCase();
+  if (isGroqBaseUrl(u)) return 'groq';
+  if (u.includes('api.meta.ai')) return 'meta';
+  if (u.includes('openrouter.ai')) return 'openrouter';
+  if (u.includes('deepseek.com')) return 'deepseek';
+  if (u.includes('api.openai.com')) return 'openai';
+  return 'custom';
+}
+
+function renderOpenaiQuickModelPills(endpointKey) {
+  const wrap = $('openaiQuickModelPills');
+  const labelEl = $('openaiQuickModelsLabel');
+  if (!wrap) return;
+  const spec = OPENAI_ENDPOINT_QUICK_MODELS[endpointKey] || OPENAI_ENDPOINT_QUICK_MODELS.custom;
+  if (labelEl) labelEl.textContent = spec.label;
+  const curModel = ($('inputApiModel')?.value || '').trim();
+  wrap.innerHTML = spec.models.map(item => `
+    <button type="button" data-pick-model="${escapeHtml(item.id)}"${item.url ? ` data-pick-url="${escapeHtml(item.url)}"` : ''} class="ai-quick-pill ${item.tone || ''} ${curModel === item.id ? 'is-selected' : ''}">
+      <span>${escapeHtml(item.id)}</span>${item.tag ? `<span class="ai-pill-tag"><span>${escapeHtml(item.tag)}</span></span>` : ''}
+    </button>
+  `).join('');
+}
+
 function syncOpenaiEndpointUi() {
-  const isGroq = tempSelectedProvider === 'openai' && isGroqBaseUrl(tempOpenaiBaseUrl);
+  const endpointKey = tempSelectedProvider === 'openai' ? detectOpenaiEndpointKey(tempOpenaiBaseUrl) : '';
+  const isGroq = endpointKey === 'groq';
   const toggleFlexWrap = (id, show) => {
     const el = $(id);
     if (!el) return;
@@ -1203,7 +1273,13 @@ function syncOpenaiEndpointUi() {
   toggleFlexWrap('groqQuickModels', isGroq);
   if (isGroq && !$('groqQuickModelPills')?.children.length) {
     renderGroqQuickModelPills(GROQ_CURATED_FALLBACKS);
+  } else if (tempSelectedProvider === 'openai' && !isGroq) {
+    renderOpenaiQuickModelPills(endpointKey);
   }
+
+  document.querySelectorAll('#openaiPresetsWrap [data-preset-key]').forEach(btn => {
+    btn.classList.toggle('is-active', btn.dataset.presetKey === endpointKey);
+  });
 
   const showFallback = tempSelectedProvider === 'gemini' || isGroq;
   $('autoFallbackFieldWrap')?.classList.toggle('hidden', !showFallback);
@@ -1220,6 +1296,12 @@ function syncOpenaiEndpointUi() {
     if (isGroq) {
       if (keyLabelEl) keyLabelEl.textContent = 'Groq API Key（gsk_...，同一把金鑰支援自動查詢可用模型與備援切換）';
       if (keyInput) keyInput.placeholder = '貼上 Groq API Key（gsk_...）';
+    } else if (endpointKey === 'meta') {
+      if (keyLabelEl) keyLabelEl.textContent = 'Meta 官方 API Key（api.meta.ai/v1，與 OpenRouter 獨立儲存）';
+      if (keyInput) keyInput.placeholder = '貼上 Meta Model API Key...';
+    } else if (endpointKey === 'openrouter') {
+      if (keyLabelEl) keyLabelEl.textContent = 'OpenRouter API Key（sk-or-...，與 Meta 官方獨立儲存）';
+      if (keyInput) keyInput.placeholder = '貼上 OpenRouter API Key（sk-or-...）';
     } else {
       if (keyLabelEl) keyLabelEl.textContent = PROVIDER_META.openai.keyLabel;
       if (keyInput) keyInput.placeholder = PROVIDER_META.openai.keyPlaceholder;
@@ -1870,6 +1952,7 @@ function bindEvents() {
       if (progTitle) progTitle.textContent = `正在濃縮「${curAct?.title || '上一幕'}」（取${rangeLabel}）...`;
       if (progTimer) progTimer.textContent = '0s';
       if (progHint) progHint.textContent = '正在分析對話脈絡與關鍵事件，請稍候...';
+      $('newActModelAdviceBox')?.classList.add('hidden');
       progBox?.classList.remove('hidden');
 
       let elapsed = 0;
@@ -1897,7 +1980,10 @@ function bindEvents() {
         btn.innerHTML = prevBtnHtml;
       }
       progBox?.classList.add('hidden');
-      if (!ok) return;
+      if (!ok) {
+        renderNewActModelAdvice();
+        return;
+      }
     }
 
     const created = createNewAct(s, { title, scene });
@@ -2285,7 +2371,10 @@ function bindEvents() {
         switchOpenaiBaseUrlInModal(btn.dataset.pickUrl, btn.dataset.pickModel, true);
       } else {
         $('inputApiModel').value = btn.dataset.pickModel;
-        if (tempSelectedProvider === 'openai') tempModelsByBaseUrl[tempOpenaiBaseUrl] = btn.dataset.pickModel;
+        if (tempSelectedProvider === 'openai') {
+          tempModelsByBaseUrl[tempOpenaiBaseUrl] = btn.dataset.pickModel;
+          syncOpenaiEndpointUi();
+        }
       }
     });
   });

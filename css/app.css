@@ -1192,7 +1192,7 @@ html.dark .new-act-hint-card.is-urgent .new-act-hint-icon {
 .new-act-hint-close {
   padding: 0.2rem;
   border-radius: 0.375rem;
-  color: var(--ui-text-muted);
+  color: var(--ui-muted);
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 .new-act-hint-close:hover {
@@ -1201,25 +1201,20 @@ html.dark .new-act-hint-card.is-urgent .new-act-hint-icon {
 }
 
 /* New Act Volume & Model Advice Panel */
-.new-act-modal-dialog {
-  max-height: calc(100vh - 2rem);
-  max-height: calc(100dvh - 2rem);
-  overflow-y: auto;
+.new-act-advice-box {
+  margin-top: 0.2rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.65rem;
+  background-color: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
 }
 .new-act-metrics-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.375rem;
-}
-.new-act-advice-box {
-  margin-top: 0.25rem;
-  padding: 0.55rem 0.65rem;
-  border-radius: 0.65rem;
-  background-color: var(--ui-card);
-  border: 1px solid var(--ui-border);
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.4rem;
 }
 .new-act-advice-box.hidden {
   display: none;
@@ -1236,7 +1231,7 @@ html.dark .new-act-hint-card.is-urgent .new-act-hint-icon {
 }
 .new-act-metric-label {
   font-size: 0.65rem;
-  color: var(--ui-text-muted);
+  color: var(--ui-muted);
   line-height: 1.1;
 }
 .new-act-metric-val {
@@ -1289,4 +1284,150 @@ html.dark .new-act-tier-badge.tier-xl { color: #fda4af; }
 html.dark .new-act-check-ok { color: #6ee7b7; }
 .new-act-check-warn { color: #b45309; }
 html.dark .new-act-check-warn { color: #fcd34d; }
-.new-act-check-info { color: var(--ui-text-muted); }
+.new-act-check-info { color: var(--ui-muted); }
+
+/* AI Settings Endpoint Presets & Dynamic Quick Model Pills */
+.ai-preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+.ai-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+  cursor: pointer;
+}
+.ai-preset-btn.is-active {
+  box-shadow: 0 0 0 2px currentColor;
+}
+.ai-quick-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.52rem;
+  border-radius: 0.45rem;
+  font-size: 0.7rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  line-height: 1.3;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background-color: rgba(148, 163, 184, 0.1);
+  color: #334155;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  cursor: pointer;
+}
+html.dark .ai-quick-pill {
+  border-color: rgba(148, 163, 184, 0.25);
+  background-color: rgba(30, 41, 59, 0.85);
+  color: #cbd5e1;
+}
+.ai-quick-pill:hover {
+  border-color: rgba(99, 102, 241, 0.45);
+  background-color: rgba(99, 102, 241, 0.12);
+}
+.ai-quick-pill.is-selected {
+  box-shadow: 0 0 0 1.5px currentColor;
+}
+
+/* Color tones (explicit CSS so uncompiled Tailwind colors always render) */
+.tone-emerald {
+  background-color: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+.tone-emerald:hover { background-color: #d1fae5; }
+html.dark .tone-emerald {
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.38);
+}
+html.dark .tone-emerald:hover { background-color: rgba(16, 185, 129, 0.26); }
+
+.tone-sky {
+  background-color: #f0f9ff;
+  color: #0369a1;
+  border-color: #bae6fd;
+}
+.tone-sky:hover { background-color: #e0f2fe; }
+html.dark .tone-sky {
+  background-color: rgba(14, 165, 233, 0.16);
+  color: #7dd3fc;
+  border-color: rgba(14, 165, 233, 0.38);
+}
+html.dark .tone-sky:hover { background-color: rgba(14, 165, 233, 0.26); }
+
+.tone-violet {
+  background-color: #f5f3ff;
+  color: #6d28d9;
+  border-color: #ddd6fe;
+}
+.tone-violet:hover { background-color: #ede9fe; }
+html.dark .tone-violet {
+  background-color: rgba(139, 92, 246, 0.18);
+  color: #c4b5fd;
+  border-color: rgba(139, 92, 246, 0.4);
+}
+html.dark .tone-violet:hover { background-color: rgba(139, 92, 246, 0.28); }
+
+.tone-blue {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+.tone-blue:hover { background-color: #dbeafe; }
+html.dark .tone-blue {
+  background-color: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.4);
+}
+html.dark .tone-blue:hover { background-color: rgba(59, 130, 246, 0.28); }
+
+.tone-fuchsia {
+  background-color: #fdf4ff;
+  color: #a21caf;
+  border-color: #f5d0fe;
+}
+.tone-fuchsia:hover { background-color: #fae8ff; }
+html.dark .tone-fuchsia {
+  background-color: rgba(217, 70, 239, 0.18);
+  color: #f0abfc;
+  border-color: rgba(217, 70, 239, 0.42);
+}
+html.dark .tone-fuchsia:hover { background-color: rgba(217, 70, 239, 0.28); }
+
+.tone-amber {
+  background-color: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+.tone-amber:hover { background-color: #fef3c7; }
+html.dark .tone-amber {
+  background-color: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.38);
+}
+html.dark .tone-amber:hover { background-color: rgba(245, 158, 11, 0.26); }
+
+.ai-pill-tag {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 0.04rem 0.28rem;
+  border-radius: 9999px;
+  background-color: currentColor;
+  opacity: 0.9;
+}
+.ai-pill-tag > span {
+  color: #ffffff;
+}
+html.dark .ai-pill-tag > span {
+  color: #0f172a;
+}
