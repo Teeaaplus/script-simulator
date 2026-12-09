@@ -196,3 +196,63 @@ test('per-script aiPreset switches provider/model and rehydrates matching API ke
   assert.equal(testState.aiConfig.model, 'gemini-3.5-flash-lite');
   assert.equal(testState.aiConfig.apiKey, 'gem-key-123');
 });
+
+test('API key isolation prevents cross-BaseURL contamination and resolves strictly per provider/endpoint', async () => {
+  const {
+    normalizeBaseUrlMap,
+    resolveApiKeyForConfig,
+    applyActiveScriptAiPreset
+  } = await import('../js/state.js');
+
+  const norm = normalizeBaseUrlMap({
+    'https://OpenRouter.ai/api/v1/': '  sk-or-abc  ',
+    'https://api.meta.ai/v1/': 'meta-xyz',
+    'https://api.groq.com/openai/v1': ''
+  });
+  assert.deepEqual(norm, {
+    'https://openrouter.ai/api/v1': 'sk-or-abc',
+    'https://api.meta.ai/v1': 'meta-xyz'
+  });
+
+  // Switching between Meta, OpenRouter, Groq (empty), and Gemini never leaks another endpoint's key
+  const state = {
+    activeScriptId: 's-or',
+    scripts: [
+      { id: 's-or', title: 'OR', aiPreset: { provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'meta/muse-ember-1.1:free' } },
+      { id: 's-meta', title: 'Meta', aiPreset: { provider: 'openai', baseUrl: 'https://api.meta.ai/v1', model: 'muse-ember-1.1' } },
+      { id: 's-groq', title: 'Groq', aiPreset: { provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b' } },
+      { id: 's-gem', title: 'Gem', aiPreset: { provider: 'gemini', model: 'gemini-3.5-flash-lite' } }
+    ],
+    aiConfig: {
+      provider: 'openai',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      model: 'meta/muse-ember-1.1:free',
+      apiKey: 'sk-or-abc',
+      apiKeys: { gemini: 'AIza-gem', openai: '', claude: '', xai: '' },
+      apiKeysByBaseUrl: {
+        'https://openrouter.ai/api/v1/': 'sk-or-abc',
+        'https://api.meta.ai/v1/': 'meta-xyz'
+      },
+      modelsByProvider: {},
+      modelsByBaseUrl: {},
+      globalPreset: { provider: 'gemini', model: 'gemini-3.5-flash-lite' }
+    }
+  };
+
+  applyActiveScriptAiPreset(state);
+  assert.equal(state.aiConfig.apiKey, 'sk-or-abc');
+
+  state.activeScriptId = 's-meta';
+  applyActiveScriptAiPreset(state);
+  assert.equal(state.aiConfig.apiKey, 'meta-xyz');
+
+  state.activeScriptId = 's-groq';
+  applyActiveScriptAiPreset(state);
+  assert.equal(state.aiConfig.apiKey, '');
+  assert.equal(resolveApiKeyForConfig(state.aiConfig, { provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1' }), '');
+
+  state.activeScriptId = 's-gem';
+  applyActiveScriptAiPreset(state);
+  assert.equal(state.aiConfig.apiKey, 'AIza-gem');
+  assert.equal(resolveApiKeyForConfig(state.aiConfig, { provider: 'claude' }), '');
+});

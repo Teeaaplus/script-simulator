@@ -13,6 +13,7 @@ import {
   updateSummaryPageContent,
   nextDefaultSummaryPageTitle,
   normalizeBaseUrlKey,
+  resolveApiKeyForConfig,
   defaultModelForBaseUrl,
   uid,
   nowTimeStr,
@@ -268,7 +269,7 @@ export async function requestSingleTurnPrompt(
   const timeoutMessage = `${errPrefix}請求逾時（超過 ${timeoutSec} 秒未回應），請稍後再試`;
 
   if (cfg.provider === 'gemini') {
-    const apiKey = (cfg.apiKeys?.gemini || cfg.apiKey || '').trim();
+    const apiKey = resolveApiKeyForConfig(cfg, { provider: 'gemini' });
     if (!apiKey) throw new Error('請先在「AI 設定」填寫 Gemini API Key');
     const model = (cfg.model || 'gemini-3.5-flash-lite').trim().replace(/^models\//, '');
     const res = await fetchWithTimeout(
@@ -285,7 +286,7 @@ export async function requestSingleTurnPrompt(
     return parts.filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
   }
   if (cfg.provider === 'claude') {
-    const apiKey = (cfg.apiKeys?.claude || cfg.apiKey || '').trim();
+    const apiKey = resolveApiKeyForConfig(cfg, { provider: 'claude' });
     if (!apiKey) throw new Error('請先在「AI 設定」填寫 Claude API Key');
     const model = (cfg.model || 'claude-sonnet-5-5').trim();
     const res = await fetchWithTimeout(
@@ -309,11 +310,10 @@ export async function requestSingleTurnPrompt(
   }
   const baseUrl = (cfg.provider === 'xai' ? 'https://api.x.ai/v1' : (cfg.baseUrl || 'https://api.openai.com/v1')).trim().replace(/\/+$/, '');
   if (!baseUrl.startsWith('https://')) throw new Error('基於安全限制，API Base URL 必須以 https:// 開頭');
-  const apiKey = (
-    cfg.provider === 'xai'
-      ? (cfg.apiKeys?.xai || cfg.apiKey)
-      : (cfg.apiKeysByBaseUrl?.[normalizeBaseUrlKey(baseUrl)] || cfg.apiKey)
-  ).trim();
+  const apiKey = resolveApiKeyForConfig(cfg, {
+    provider: cfg.provider === 'xai' ? 'xai' : 'openai',
+    baseUrl
+  });
   if (!apiKey) throw new Error('請先在「AI 設定」填寫對應的 API Key');
   const model = (cfg.model || (cfg.provider === 'xai' ? 'grok-4.3' : defaultModelForBaseUrl(baseUrl))).trim();
   if (cfg.provider !== 'xai' && isGroqBaseUrl(baseUrl)) {
@@ -874,6 +874,7 @@ ${transcriptBlock}`;
 }
 
 export function updateStreamingDraft(patch) {
+  if (typeof document === 'undefined') return;
   if (!runtime.streamingDraft) {
     runtime.streamingDraft = { thinking: '', content: '', model: '', statusText: 'AI 思考推演中...' };
   }
@@ -911,6 +912,7 @@ export function updateStreamingDraft(patch) {
 }
 
 export function updateSendButtonState() {
+  if (typeof document === 'undefined') return;
   const btn = document.getElementById('btnSend');
   if (!btn) return;
   btn.disabled = false;
@@ -1081,6 +1083,34 @@ export async function regenerateMessage(msgId) {
   script.messages = script.messages.slice(0, idx);
   saveState();
   await triggerAiResponse();
+}
+
+export async function saveEditedMessageAndGenerate(msgId, newContent) {
+  if (runtime.isGenerating) {
+    engineHooks.showToast('目前正在推演中，請稍候再試', 'warn');
+    return false;
+  }
+  const script = getActiveScript();
+  const idx = script.messages.findIndex(m => m.id === msgId);
+  if (idx === -1) return false;
+  const trimmed = String(newContent ?? '').trim();
+  if (!trimmed) {
+    engineHooks.showToast('請先輸入要推演的內容', 'warn');
+    return false;
+  }
+  const hasFollowing = idx < script.messages.length - 1;
+  if (hasFollowing) {
+    createSnapshot(`編輯重推前備份（第 ${idx + 1} 則）`);
+  }
+  script.messages[idx].content = trimmed;
+  if (hasFollowing) {
+    script.messages = script.messages.slice(0, idx + 1);
+  }
+  runtime.editingMessageId = null;
+  saveState();
+  engineHooks.renderMessages();
+  await triggerAiResponse();
+  return true;
 }
 
 export async function handleRefreshSuggestions(mode = appState.inputMode) {

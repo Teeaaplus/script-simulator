@@ -1,5 +1,5 @@
 // OpenAI & OpenAI-compatible SSE streaming provider (OpenAI / DeepSeek / OpenRouter / Groq)
-import { appState, normalizeBaseUrlKey, defaultModelForBaseUrl, getValidStoryMessages } from '../state.js';
+import { appState, resolveApiKeyForConfig, defaultModelForBaseUrl, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
 import { createApiError, createStreamError } from './error-utils.js';
 import { createStreamGuard, readSseStream, recoverAbortedOrThrow } from './stream-utils.js';
@@ -11,11 +11,10 @@ export async function callRealOpenAI(script, overrides = {}, { updateStreamingDr
   if (!baseUrl.startsWith('https://')) {
     throw new Error('基於安全限制，API Base URL 必須以 https:// 開頭');
   }
-  const apiKey = (
-    overrides.providerKey === 'xai'
-      ? (cfg.apiKeys?.xai || (cfg.provider === 'xai' ? cfg.apiKey : ''))
-      : (cfg.apiKeysByBaseUrl?.[normalizeBaseUrlKey(baseUrl)] || (cfg.provider === 'openai' ? cfg.apiKey : ''))
-  ).trim();
+  const apiKey = resolveApiKeyForConfig(cfg, {
+    provider: overrides.providerKey === 'xai' ? 'xai' : 'openai',
+    baseUrl
+  });
   if (!apiKey) throw new Error(`請先在右上角「AI 設定」中填寫 ${overrides.providerLabel || 'API'} 金鑰`);
 
   const providerLabel = overrides.providerLabel || 'OpenAI 相容';

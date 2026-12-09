@@ -6,6 +6,9 @@ import {
   appState,
   runtime,
   normalizeBaseUrlKey,
+  normalizeBaseUrlMap,
+  resolveApiKeyForConfig,
+  maskApiKeyPreview,
   defaultModelForBaseUrl,
   defaultModelForProvider,
   getActiveScript,
@@ -69,6 +72,7 @@ import {
   abortActiveGeneration,
   handleSendMessage,
   regenerateMessage,
+  saveEditedMessageAndGenerate,
   handleRefreshSuggestions,
   DEFAULT_SUMMARY_MESSAGE_LIMIT,
   getNewActRecommendation,
@@ -789,9 +793,10 @@ function renderMessages() {
             ${isEditing ? `
               <div class="space-y-2">
                 <textarea id="editMsgContent" rows="3" class="w-full bg-white dark:bg-[#0f131d] border border-indigo-400 rounded-xl p-2.5 text-sm focus:outline-none">${escapeHtml(m.content)}</textarea>
-                <div class="flex justify-end gap-2">
-                  <button data-cancel-edit="true" class="px-2.5 py-1 rounded-lg text-xs text-slate-500 hover:bg-black/5">取消</button>
-                  <button data-save-edit="${escapeHtml(m.id)}" class="px-3 py-1 rounded-lg text-xs font-medium bg-indigo-600 text-white">儲存</button>
+                <div class="flex flex-wrap justify-end gap-2">
+                  <button data-cancel-edit="true" class="px-2.5 py-1 rounded-lg text-xs text-slate-500 hover:bg-black/5 dark:hover:bg-white/5">取消</button>
+                  <button data-save-edit="${escapeHtml(m.id)}" class="px-3 py-1 rounded-lg text-xs font-medium bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-100 transition">僅儲存</button>
+                  <button data-save-and-run="${escapeHtml(m.id)}" class="px-3 py-1 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition flex items-center gap-1" title="${isLast ? '儲存內容並立即開始推演' : '儲存內容、自動備份原分支，並從這則重新推演'}"><i data-lucide="sparkles" class="w-3 h-3"></i><span>儲存並推演</span></button>
                 </div>
               </div>
             ` : `<div class="story-content text-slate-800 dark:text-slate-100 whitespace-pre-wrap">${escapeHtml(m.content)}</div>`}
@@ -1283,6 +1288,20 @@ function renderOpenaiQuickModelPills(endpointKey) {
   `).join('');
 }
 
+function renderApiKeyStatusBadge() {
+  const badge = $('apiKeyStatusBadge');
+  const keyInput = $('inputApiKey');
+  if (!badge || !keyInput) return;
+  const val = keyInput.value.trim();
+  if (val) {
+    badge.textContent = `專屬金鑰：${maskApiKeyPreview(val)}`;
+    badge.className = 'text-[10px] px-1.5 py-0.5 rounded font-mono bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0';
+  } else {
+    badge.textContent = '此站點未填金鑰';
+    badge.className = 'text-[10px] px-1.5 py-0.5 rounded font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0';
+  }
+}
+
 function syncOpenaiEndpointUi() {
   const endpointKey = tempSelectedProvider === 'openai' ? detectOpenaiEndpointKey(tempOpenaiBaseUrl) : '';
   const isGroq = endpointKey === 'groq';
@@ -1347,20 +1366,25 @@ function switchOpenaiBaseUrlInModal(newUrl, forcedModel = null, savePrev = true)
   modelInput.placeholder = defaultModelForBaseUrl(tempOpenaiBaseUrl);
   if (forcedModel) tempModelsByBaseUrl[tempOpenaiBaseUrl] = forcedModel;
   syncOpenaiEndpointUi();
+  renderApiKeyStatusBadge();
 }
 
 function openAiSettingsModal() {
   const cfg = appState.aiConfig;
-  tempApiKeys = { gemini: '', openai: '', claude: '', xai: '', ...(cfg.apiKeys && typeof cfg.apiKeys === 'object' ? cfg.apiKeys : {}) };
-  tempApiKeysByBaseUrl = { ...(cfg.apiKeysByBaseUrl && typeof cfg.apiKeysByBaseUrl === 'object' ? cfg.apiKeysByBaseUrl : {}) };
+  tempApiKeys = { gemini: '', openai: '', claude: '', xai: '', ...(cfg.apiKeys && typeof cfg.apiKeys === 'object' ? cfg.apiKeys : {}), openai: '' };
+  tempApiKeysByBaseUrl = normalizeBaseUrlMap(cfg.apiKeysByBaseUrl);
   tempOpenaiBaseUrl = normalizeBaseUrlKey(cfg.baseUrl);
   if (cfg.provider === 'openai' && cfg.apiKey && !tempApiKeysByBaseUrl[tempOpenaiBaseUrl]) {
-    tempApiKeysByBaseUrl[tempOpenaiBaseUrl] = cfg.apiKey;
+    tempApiKeysByBaseUrl[tempOpenaiBaseUrl] = String(cfg.apiKey).trim();
   } else if (cfg.provider !== 'mock' && cfg.provider !== 'openai' && cfg.apiKey && !tempApiKeys[cfg.provider]) {
-    tempApiKeys[cfg.provider] = cfg.apiKey;
+    tempApiKeys[cfg.provider] = String(cfg.apiKey).trim();
   }
   tempModelsByProvider = { ...PROVIDER_DEFAULT_MODELS, ...(cfg.modelsByProvider && typeof cfg.modelsByProvider === 'object' ? cfg.modelsByProvider : {}) };
-  tempModelsByBaseUrl = { ...(cfg.modelsByBaseUrl && typeof cfg.modelsByBaseUrl === 'object' ? cfg.modelsByBaseUrl : {}) };
+  tempModelsByBaseUrl = normalizeBaseUrlMap(cfg.modelsByBaseUrl);
+  const keyInputEl = $('inputApiKey');
+  const toggleVisBtn = $('btnToggleApiKeyVisible');
+  if (keyInputEl) keyInputEl.type = 'password';
+  if (toggleVisBtn) toggleVisBtn.textContent = '顯示';
   if (cfg.provider === 'openai' && cfg.model) tempModelsByBaseUrl[tempOpenaiBaseUrl] = cfg.model;
   else if (cfg.provider !== 'mock' && cfg.model) tempModelsByProvider[cfg.provider] = cfg.model;
 
@@ -1474,6 +1498,7 @@ function selectProviderInModal(provider, opts = {}) {
     modelInput.value = tempModelsByProvider[provider] || defaultModelForProvider(provider);
   }
   syncOpenaiEndpointUi();
+  renderApiKeyStatusBadge();
   refreshGuidePopoverIfOpen();
 }
 
@@ -2456,6 +2481,12 @@ function bindEvents() {
       }
       return;
     }
+    const saveAndRunBtn = e.target.closest('[data-save-and-run]');
+    if (saveAndRunBtn) {
+      const ta = $('editMsgContent');
+      if (ta) saveEditedMessageAndGenerate(saveAndRunBtn.dataset.saveAndRun, ta.value);
+      return;
+    }
     const rewindBtn = e.target.closest('[data-rewind-msg]');
     if (rewindBtn) { rewindToMessage(rewindBtn.dataset.rewindMsg); return; }
     const regenBtn = e.target.closest('[data-regen-msg]');
@@ -2630,13 +2661,29 @@ function bindEvents() {
     box.textContent = buildSystemPrompt(getActiveScript());
     box.classList.toggle('hidden');
   });
+  $('inputApiKey')?.addEventListener('input', (e) => {
+    const val = String(e.target.value || '').trim();
+    if (tempSelectedProvider === 'openai') {
+      if (val) tempApiKeysByBaseUrl[tempOpenaiBaseUrl] = val;
+      else delete tempApiKeysByBaseUrl[tempOpenaiBaseUrl];
+    } else if (tempSelectedProvider !== 'mock') {
+      tempApiKeys[tempSelectedProvider] = val;
+    }
+    renderApiKeyStatusBadge();
+  });
+  $('btnToggleApiKeyVisible')?.addEventListener('click', () => {
+    const inp = $('inputApiKey');
+    const btn = $('btnToggleApiKeyVisible');
+    if (!inp || !btn) return;
+    const nextVisible = inp.type === 'password';
+    inp.type = nextVisible ? 'text' : 'password';
+    btn.textContent = nextVisible ? '隱藏' : '顯示';
+  });
   $('btnClearApiKey').addEventListener('click', () => {
     $('inputApiKey').value = '';
     if (tempSelectedProvider === 'openai') {
-      tempApiKeysByBaseUrl[tempOpenaiBaseUrl] = '';
-      tempApiKeys.openai = '';
-      if (appState.aiConfig.apiKeysByBaseUrl) appState.aiConfig.apiKeysByBaseUrl[tempOpenaiBaseUrl] = '';
-      if (appState.aiConfig.apiKeys) appState.aiConfig.apiKeys.openai = '';
+      delete tempApiKeysByBaseUrl[tempOpenaiBaseUrl];
+      if (appState.aiConfig.apiKeysByBaseUrl) delete appState.aiConfig.apiKeysByBaseUrl[tempOpenaiBaseUrl];
       if (isGroqBaseUrl(tempOpenaiBaseUrl)) {
         resetGroqModelCache();
         renderGroqQuickModelPills(GROQ_CURATED_FALLBACKS);
@@ -2645,10 +2692,11 @@ function bindEvents() {
       tempApiKeys[tempSelectedProvider] = '';
       if (appState.aiConfig.apiKeys) appState.aiConfig.apiKeys[tempSelectedProvider] = '';
     }
-    if (appState.aiConfig.provider === tempSelectedProvider) appState.aiConfig.apiKey = '';
+    appState.aiConfig.apiKey = resolveApiKeyForConfig(appState.aiConfig, { allowDirectFallback: false });
+    renderApiKeyStatusBadge();
     saveState();
     renderAiStatusPill();
-    showToast('已清除目前引擎的 API Key', 'info');
+    showToast('已清除目前站點的 API Key', 'info');
   });
   $('btnSaveAiSettings').addEventListener('click', () => {
     const baseUrlRaw = $('inputApiBaseUrl').value.trim();
@@ -2661,14 +2709,17 @@ function bindEvents() {
     const enteredModel = $('inputApiModel').value.trim();
     const finalBaseKey = normalizeBaseUrlKey(finalBaseUrl);
     if (tempSelectedProvider === 'openai') {
-      tempApiKeysByBaseUrl[finalBaseKey] = enteredKey;
+      if (enteredKey) tempApiKeysByBaseUrl[finalBaseKey] = enteredKey;
+      else delete tempApiKeysByBaseUrl[finalBaseKey];
       tempModelsByBaseUrl[finalBaseKey] = enteredModel || defaultModelForBaseUrl(finalBaseKey);
-      tempApiKeys.openai = enteredKey;
+      tempApiKeys.openai = '';
       tempModelsByProvider.openai = tempModelsByBaseUrl[finalBaseKey];
     } else if (tempSelectedProvider !== 'mock') {
       tempApiKeys[tempSelectedProvider] = enteredKey;
       tempModelsByProvider[tempSelectedProvider] = enteredModel || defaultModelForProvider(tempSelectedProvider);
     }
+    tempApiKeysByBaseUrl = normalizeBaseUrlMap(tempApiKeysByBaseUrl);
+    tempModelsByBaseUrl = normalizeBaseUrlMap(tempModelsByBaseUrl);
     const activeKey = tempSelectedProvider === 'mock'
       ? ''
       : (tempSelectedProvider === 'openai' ? (tempApiKeysByBaseUrl[finalBaseKey] || '') : (tempApiKeys[tempSelectedProvider] || ''));

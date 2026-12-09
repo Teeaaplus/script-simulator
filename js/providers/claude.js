@@ -1,5 +1,5 @@
 // Anthropic Claude native Messages API SSE streaming provider
-import { appState, getValidStoryMessages } from '../state.js';
+import { appState, resolveApiKeyForConfig, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
 import { createApiError, createStreamError } from './error-utils.js';
 import { createStreamGuard, readSseStream, recoverAbortedOrThrow } from './stream-utils.js';
@@ -34,7 +34,7 @@ export function normalizeClaudeMessages(rawSlice, hasOlderHistory = false) {
 
 export async function callRealClaude(script, { updateStreamingDraft }) {
   const cfg = appState.aiConfig;
-  const apiKey = (cfg.apiKeys?.claude || (cfg.provider === 'claude' ? cfg.apiKey : '') || '').trim();
+  const apiKey = resolveApiKeyForConfig(cfg, { provider: 'claude' });
   if (!apiKey) throw new Error('請先在右上角「AI 設定」中填寫 Anthropic Claude API Key');
 
   const model = (cfg.model || 'claude-sonnet-5-5').trim();

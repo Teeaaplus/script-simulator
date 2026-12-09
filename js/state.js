@@ -345,6 +345,54 @@ export function normalizeBaseUrlKey(url) {
   return String(url || 'https://api.openai.com/v1').trim().toLowerCase().replace(/\/+$/, '') || 'https://api.openai.com/v1';
 }
 
+export function normalizeBaseUrlMap(mapObj) {
+  const out = {};
+  if (!mapObj || typeof mapObj !== 'object' || Array.isArray(mapObj)) return out;
+  for (const [k, v] of Object.entries(mapObj)) {
+    const cleanVal = typeof v === 'string' ? v.trim() : '';
+    if (!cleanVal) continue;
+    const cleanKey = normalizeBaseUrlKey(k);
+    if (cleanKey) out[cleanKey] = cleanVal;
+  }
+  return out;
+}
+
+export function resolveApiKeyForConfig(cfg = appState.aiConfig, opts = {}) {
+  if (!cfg || typeof cfg !== 'object') return '';
+  const provider = String(opts.provider ?? cfg.provider ?? 'mock').trim().toLowerCase();
+  const allowDirectFallback = opts.allowDirectFallback !== false;
+  if (provider === 'mock') return '';
+  if (provider === 'openai') {
+    const targetBaseKey = normalizeBaseUrlKey(opts.baseUrl ?? cfg.baseUrl);
+    const map = cfg.apiKeysByBaseUrl && typeof cfg.apiKeysByBaseUrl === 'object' ? cfg.apiKeysByBaseUrl : {};
+    if (typeof map[targetBaseKey] === 'string' && map[targetBaseKey].trim()) {
+      return map[targetBaseKey].trim();
+    }
+    for (const [k, v] of Object.entries(map)) {
+      if (typeof v === 'string' && v.trim() && normalizeBaseUrlKey(k) === targetBaseKey) {
+        return v.trim();
+      }
+    }
+    if (allowDirectFallback && cfg.provider === 'openai' && normalizeBaseUrlKey(cfg.baseUrl) === targetBaseKey && typeof cfg.apiKey === 'string') {
+      return cfg.apiKey.trim();
+    }
+    return '';
+  }
+  const provKey = typeof cfg.apiKeys?.[provider] === 'string' ? cfg.apiKeys[provider].trim() : '';
+  if (provKey) return provKey;
+  if (allowDirectFallback && cfg.provider === provider && typeof cfg.apiKey === 'string') {
+    return cfg.apiKey.trim();
+  }
+  return '';
+}
+
+export function maskApiKeyPreview(key) {
+  const clean = String(key || '').trim();
+  if (!clean) return '';
+  if (clean.length <= 8) return `${clean.slice(0, 2)}••••`;
+  return `${clean.slice(0, 6)}••••${clean.slice(-4)}`;
+}
+
 export function defaultModelForBaseUrl(url) {
   const u = normalizeBaseUrlKey(url);
   if (u.includes('deepseek.com')) return 'deepseek-flash';
@@ -434,18 +482,19 @@ export function applyActiveScriptAiPreset(state = appState) {
   const scriptPreset = sanitizeScriptAiPreset(activeScript?.aiPreset);
   const target = scriptPreset || globalPreset;
 
+  cfg.apiKeysByBaseUrl = normalizeBaseUrlMap(cfg.apiKeysByBaseUrl);
   cfg.provider = target.provider;
   if (target.provider === 'openai') {
     const finalBaseUrl = target.baseUrl || 'https://api.openai.com/v1';
     const baseKey = normalizeBaseUrlKey(finalBaseUrl);
     cfg.baseUrl = finalBaseUrl;
     cfg.model = target.model || cfg.modelsByBaseUrl?.[baseKey] || defaultModelForBaseUrl(baseKey);
-    cfg.apiKey = cfg.apiKeysByBaseUrl?.[baseKey] || '';
+    cfg.apiKey = resolveApiKeyForConfig(cfg, { provider: 'openai', baseUrl: finalBaseUrl, allowDirectFallback: false });
   } else if (target.provider === 'mock') {
     cfg.apiKey = '';
   } else {
     cfg.model = target.model || cfg.modelsByProvider?.[target.provider] || defaultModelForProvider(target.provider);
-    cfg.apiKey = cfg.apiKeys?.[target.provider] || '';
+    cfg.apiKey = resolveApiKeyForConfig(cfg, { provider: target.provider, allowDirectFallback: false });
   }
 
   return {

@@ -1,5 +1,5 @@
 // Google Gemini native SSE streaming provider with dynamic discovery & failover
-import { appState, runtime, getValidStoryMessages } from '../state.js';
+import { appState, runtime, resolveApiKeyForConfig, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
 import { createApiError, parseApiErrorBody, classifyApiErrorReason } from './error-utils.js';
 import { createStreamGuard, readSseStream } from './stream-utils.js';
@@ -79,7 +79,7 @@ export function normalizeGeminiContents(rawSlice, hasOlderHistory = false) {
 export async function callRealGemini(script, { updateStreamingDraft }) {
   const cfg = appState.aiConfig;
   const primaryModel = (cfg.model || 'gemini-3.5-flash-lite').trim().replace(/^models\//, '');
-  const apiKey = (cfg.apiKeys?.gemini || (cfg.provider === 'gemini' ? cfg.apiKey : '') || '').trim();
+  const apiKey = resolveApiKeyForConfig(cfg, { provider: 'gemini' });
   if (!apiKey) throw new Error('請先在右上角「AI 設定」中填寫 Gemini API Key');
 
   const winSize = Math.min(60, Math.max(6, Number(cfg.memoryWindow) || 20));

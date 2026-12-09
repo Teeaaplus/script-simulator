@@ -10,6 +10,8 @@ import {
   appState,
   runtime,
   normalizeBaseUrlKey,
+  normalizeBaseUrlMap,
+  resolveApiKeyForConfig,
   defaultModelForBaseUrl,
   defaultModelForProvider,
   migrateLegacyModelId,
@@ -109,17 +111,23 @@ export function loadState() {
       if (parsed.aiConfig) {
         const ac = parsed.aiConfig;
         const mergedKeys = { gemini: '', openai: '', claude: '', xai: '', ...(ac.apiKeys && typeof ac.apiKeys === 'object' ? ac.apiKeys : {}) };
-        const mergedBaseUrlKeys = { ...(ac.apiKeysByBaseUrl && typeof ac.apiKeysByBaseUrl === 'object' ? ac.apiKeysByBaseUrl : {}) };
+        const mergedBaseUrlKeys = normalizeBaseUrlMap(ac.apiKeysByBaseUrl);
         const mergedModels = { ...PROVIDER_DEFAULT_MODELS, ...(ac.modelsByProvider && typeof ac.modelsByProvider === 'object' ? ac.modelsByProvider : {}) };
-        const mergedBaseUrlModels = { ...(ac.modelsByBaseUrl && typeof ac.modelsByBaseUrl === 'object' ? ac.modelsByBaseUrl : {}) };
+        const mergedBaseUrlModels = normalizeBaseUrlMap(ac.modelsByBaseUrl);
         const curProv = ac.provider || 'mock';
         const baseKey = normalizeBaseUrlKey(ac.baseUrl);
-        if (curProv !== 'mock') {
-          if (ac.apiKey && !mergedKeys[curProv]) mergedKeys[curProv] = String(ac.apiKey);
-          if (ac.model && !ac.modelsByProvider?.[curProv]) mergedModels[curProv] = String(ac.model);
+        if (curProv === 'openai') {
+          if (ac.apiKey && !mergedBaseUrlKeys[baseKey]) mergedBaseUrlKeys[baseKey] = String(ac.apiKey).trim();
+          if (ac.model && !mergedBaseUrlModels[baseKey]) mergedBaseUrlModels[baseKey] = String(ac.model).trim();
+        } else if (curProv !== 'mock') {
+          if (ac.apiKey && !mergedKeys[curProv]) mergedKeys[curProv] = String(ac.apiKey).trim();
+          if (ac.model && !ac.modelsByProvider?.[curProv]) mergedModels[curProv] = String(ac.model).trim();
         }
-        if (mergedKeys.openai && !mergedBaseUrlKeys[baseKey]) mergedBaseUrlKeys[baseKey] = String(mergedKeys.openai);
-        if (mergedModels.openai && !mergedBaseUrlModels[baseKey]) mergedBaseUrlModels[baseKey] = String(mergedModels.openai);
+        // Only migrate legacy apiKeys.openai when apiKeysByBaseUrl is completely empty (never copy across endpoints)
+        if (curProv === 'openai' && Object.keys(mergedBaseUrlKeys).length === 0 && mergedKeys.openai) {
+          mergedBaseUrlKeys[baseKey] = String(mergedKeys.openai).trim();
+        }
+        mergedKeys.openai = '';
 
         migrateModelMap(mergedModels);
         migrateModelMap(mergedBaseUrlModels);
@@ -178,9 +186,9 @@ export function loadState() {
             Object.entries(sessObj.baseUrls).forEach(([u, val]) => {
               if (typeof val === 'string' && val) appState.aiConfig.apiKeysByBaseUrl[normalizeBaseUrlKey(u)] = val;
             });
-          } else if (appState.aiConfig.apiKeys.openai) {
+          } else if (appState.aiConfig.provider === 'openai' && Object.keys(appState.aiConfig.apiKeysByBaseUrl).length === 0 && appState.aiConfig.apiKeys.openai) {
             const bk = normalizeBaseUrlKey(appState.aiConfig.baseUrl);
-            if (!appState.aiConfig.apiKeysByBaseUrl[bk]) appState.aiConfig.apiKeysByBaseUrl[bk] = appState.aiConfig.apiKeys.openai;
+            appState.aiConfig.apiKeysByBaseUrl[bk] = appState.aiConfig.apiKeys.openai;
           }
         } else if (appState.aiConfig.provider !== 'mock') {
           const p = appState.aiConfig.provider;
@@ -190,20 +198,15 @@ export function loadState() {
       });
     }
 
+    appState.aiConfig.apiKeysByBaseUrl = normalizeBaseUrlMap(appState.aiConfig.apiKeysByBaseUrl);
+    appState.aiConfig.modelsByBaseUrl = normalizeBaseUrlMap(appState.aiConfig.modelsByBaseUrl);
+    appState.aiConfig.apiKey = resolveApiKeyForConfig(appState.aiConfig, { allowDirectFallback: false });
     const activeP = appState.aiConfig.provider;
     const activeBaseKey = normalizeBaseUrlKey(appState.aiConfig.baseUrl);
-    if (activeP === 'mock') {
-      appState.aiConfig.apiKey = '';
-    } else if (activeP === 'openai') {
-      appState.aiConfig.apiKey = appState.aiConfig.apiKeysByBaseUrl[activeBaseKey] || '';
-      if (!appState.aiConfig.model) {
-        appState.aiConfig.model = appState.aiConfig.modelsByBaseUrl[activeBaseKey] || defaultModelForBaseUrl(activeBaseKey);
-      }
-    } else {
-      appState.aiConfig.apiKey = appState.aiConfig.apiKeys[activeP] || '';
-      if (!appState.aiConfig.model) {
-        appState.aiConfig.model = appState.aiConfig.modelsByProvider[activeP] || defaultModelForProvider(activeP);
-      }
+    if (activeP === 'openai' && !appState.aiConfig.model) {
+      appState.aiConfig.model = appState.aiConfig.modelsByBaseUrl[activeBaseKey] || defaultModelForBaseUrl(activeBaseKey);
+    } else if (activeP !== 'mock' && activeP !== 'openai' && !appState.aiConfig.model) {
+      appState.aiConfig.model = appState.aiConfig.modelsByProvider[activeP] || defaultModelForProvider(activeP);
     }
     if (Array.isArray(appState.scripts)) {
       appState.scripts.forEach(s => {
@@ -236,8 +239,8 @@ export function saveState(showIndicator = false) {
     }
     const persistKey = Boolean(appState.aiConfig.persistApiKey);
     const emptyKeys = { gemini: '', openai: '', claude: '', xai: '' };
-    const currentKeys = { ...emptyKeys, ...(appState.aiConfig.apiKeys || {}) };
-    const currentBaseUrlKeys = { ...(appState.aiConfig.apiKeysByBaseUrl || {}) };
+    const currentKeys = { ...emptyKeys, ...(appState.aiConfig.apiKeys || {}), openai: '' };
+    const currentBaseUrlKeys = normalizeBaseUrlMap(appState.aiConfig.apiKeysByBaseUrl);
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       scripts: appState.scripts,
       activeScriptId: appState.activeScriptId,

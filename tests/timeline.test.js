@@ -185,3 +185,73 @@ test('renameSnapshotRecord updates label and compareSnapshotWithCurrent reports 
   assert.equal(diff.snapshotAhead, 2);
   assert.match(diff.currentLatestPreview, /改走暗門離開/);
 });
+
+test('saveEditedMessageAndGenerate updates edited message, backs up & truncates following turns, and triggers AI generation', async () => {
+  const { appState, runtime } = await import('../js/state.js');
+  const { setEngineHooks, saveEditedMessageAndGenerate } = await import('../js/story-engine.js');
+  const { setTimelineHooks } = await import('../js/timeline.js');
+
+  const origScripts = appState.scripts;
+  const origActiveId = appState.activeScriptId;
+  const origProvider = appState.aiConfig.provider;
+  const origGenerating = runtime.isGenerating;
+
+  try {
+    appState.aiConfig.provider = 'mock';
+    runtime.isGenerating = false;
+    const script = {
+      id: 's-edit-run',
+      title: '編輯重推測試',
+      genre: '奇幻',
+      currentScene: '茶室',
+      worldview: '測試',
+      styleRules: '標準',
+      storySummary: '',
+      clues: [],
+      characters: [{ id: 'c1', name: '主角', role: '主角', status: '平常', active: true }],
+      acts: [{
+        id: 'act-1',
+        title: '第一幕',
+        scene: '茶室',
+        messages: [
+          { id: 'm1', role: 'user', content: '舊的行動內容', timestamp: '12:00' },
+          { id: 'm2', role: 'ai', content: '舊的AI回應', timestamp: '12:01' }
+        ],
+        snapshots: []
+      }],
+      activeActId: 'act-1',
+      messages: [
+        { id: 'm1', role: 'user', content: '舊的行動內容', timestamp: '12:00' },
+        { id: 'm2', role: 'ai', content: '舊的AI回應', timestamp: '12:01' }
+      ],
+      snapshots: []
+    };
+    appState.scripts = [script];
+    appState.activeScriptId = 's-edit-run';
+    runtime.editingMessageId = 'm1';
+
+    setTimelineHooks({ renderSnapshots: () => {}, showToast: () => {} });
+    setEngineHooks({
+      renderMessages: () => {},
+      renderCharactersTab: () => {},
+      renderPlotTab: () => {},
+      renderSuggestions: () => {},
+      showToast: () => {}
+    });
+
+    const ok = await saveEditedMessageAndGenerate('m1', '修改後的茶點閒聊內容');
+    assert.equal(ok, true);
+    assert.equal(runtime.editingMessageId, null);
+    assert.equal(script.snapshots.length, 1);
+    assert.match(script.snapshots[0].label, /編輯重推前備份/);
+    assert.equal(script.messages[0].content, '修改後的茶點閒聊內容');
+    assert.equal(script.messages.length, 2);
+    assert.equal(script.messages[1].role, 'ai');
+    assert.notEqual(script.messages[1].content, '舊的AI回應');
+  } finally {
+    appState.scripts = origScripts;
+    appState.activeScriptId = origActiveId;
+    appState.aiConfig.provider = origProvider;
+    runtime.isGenerating = origGenerating;
+  }
+});

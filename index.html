@@ -542,10 +542,14 @@
           </div>
 
           <div>
-            <label id="labelApiKeyTitle" for="inputApiKey" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">API Key（各引擎獨立儲存，預設僅保留於目前分頁）</label>
+            <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+              <label id="labelApiKeyTitle" for="inputApiKey" class="block text-xs font-medium text-slate-500 dark:text-slate-400">API Key（各引擎獨立儲存，預設僅保留於目前分頁）</label>
+              <span id="apiKeyStatusBadge" class="text-[10px] px-1.5 py-0.5 rounded font-mono shrink-0"></span>
+            </div>
             <div class="flex items-center gap-1.5">
               <input id="inputApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="貼上對應引擎 API Key（AIza / AQ. / sk- / sk-ant- / xai-）..." class="flex-1 min-w-0 bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
-              <button id="btnClearApiKey" type="button" class="px-2.5 py-2 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 transition shrink-0" title="立即從記憶體與本機儲存移除 API Key">清除</button>
+              <button id="btnToggleApiKeyVisible" type="button" class="px-2.5 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition shrink-0" title="顯示或隱藏目前站點金鑰">顯示</button>
+              <button id="btnClearApiKey" type="button" class="px-2.5 py-2 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 transition shrink-0" title="僅清除目前選擇引擎／站點的 API Key">清除</button>
             </div>
             <label class="mt-2 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">
               <input id="togglePersistApiKey" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600 cursor-pointer" />
