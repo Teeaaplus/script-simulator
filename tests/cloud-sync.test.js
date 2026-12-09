@@ -128,7 +128,7 @@ test('pushToGist creates Secret Gist (public: false) when no gistId or existing 
     assert.equal(res.scriptCount, 1);
     assert.equal(calls.length, 2);
     assert.equal(calls[0].method, 'GET');
-    assert.match(calls[0].url, /\/gists\?per_page=30$/);
+    assert.match(calls[0].url, /\/gists\?per_page=100&page=1$/);
     assert.equal(calls[1].method, 'POST');
     assert.equal(calls[1].body.public, false);
     assert.ok(calls[1].body.files[BACKUP_FILENAME].content);
@@ -139,12 +139,15 @@ test('pushToGist creates Secret Gist (public: false) when no gistId or existing 
   }
 });
 
-test('pushToGist updates existing gist with PATCH when gistId is provided', async () => {
+test('pushToGist verifies Secret Gist before PATCH when gistId is provided', async () => {
   const origFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, init) => {
     calls.push({ url, method: init?.method, body: init?.body ? JSON.parse(init.body) : null });
-    return new Response(JSON.stringify({ id: 'existing_gist_42' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (init?.method === 'GET') {
+      return new Response(JSON.stringify({ id: 'existing_gist_42', public: false }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({ id: 'existing_gist_42', public: false }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
 
   try {
@@ -154,10 +157,75 @@ test('pushToGist updates existing gist with PATCH when gistId is provided', asyn
       state: { activeScriptId: DEFAULT_SCRIPTS[0].id, scripts: [structuredClone(DEFAULT_SCRIPTS[0])] }
     });
     assert.equal(res.gistId, 'existing_gist_42');
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].method, 'PATCH');
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].method, 'GET');
     assert.match(calls[0].url, /\/gists\/existing_gist_42$/);
-    assert.ok(calls[0].body.files[BACKUP_FILENAME].content);
+    assert.equal(calls[1].method, 'PATCH');
+    assert.match(calls[1].url, /\/gists\/existing_gist_42$/);
+    assert.ok(calls[1].body.files[BACKUP_FILENAME].content);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('pushToGist rejects updating a public Gist and never sends PATCH', async () => {
+  const origFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, method: init?.method });
+    return new Response(JSON.stringify({ id: 'public_gist_999', public: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+
+  try {
+    await assert.rejects(
+      () => pushToGist({
+        token: 'ghp_test_token_123',
+        gistId: 'public_gist_999',
+        state: { activeScriptId: DEFAULT_SCRIPTS[0].id, scripts: [structuredClone(DEFAULT_SCRIPTS[0])] }
+      }),
+      /拒絕寫入公開 Gist/
+    );
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].method, 'GET');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('findExistingBackupGist ignores public Gists and paginates to find Secret Gist', async () => {
+  const origFetch = globalThis.fetch;
+  const requestedUrls = [];
+  globalThis.fetch = async (url) => {
+    requestedUrls.push(url);
+    if (url.includes('&page=1')) {
+      return new Response(
+        JSON.stringify([
+          { id: 'public_trap_gist', public: true, files: { [BACKUP_FILENAME]: { filename: BACKUP_FILENAME } } },
+          { id: 'other_secret_gist', public: false, files: { 'notes.txt': { filename: 'notes.txt' } } }
+        ]),
+        {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            Link: '<https://api.github.com/gists?per_page=100&page=2>; rel="next"'
+          }
+        }
+      );
+    }
+    return new Response(
+      JSON.stringify([
+        { id: 'secret_backup_page2', public: false, files: { [BACKUP_FILENAME]: { filename: BACKUP_FILENAME } } }
+      ]),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  try {
+    const foundId = await findExistingBackupGist('ghp_test_token');
+    assert.equal(foundId, 'secret_backup_page2');
+    assert.equal(requestedUrls.length, 2);
+    assert.match(requestedUrls[0], /page=1/);
+    assert.match(requestedUrls[1], /page=2/);
   } finally {
     globalThis.fetch = origFetch;
   }
@@ -175,9 +243,9 @@ test('pullFromGist auto-discovers backup gist and translates 401/403/404 errors 
   try {
     // 1. Auto-discover & pull success
     globalThis.fetch = async (url) => {
-      if (url.includes('per_page=30')) {
+      if (url.includes('per_page=100')) {
         return new Response(
-          JSON.stringify([{ id: 'found_gist_7', files: { [BACKUP_FILENAME]: { filename: BACKUP_FILENAME } } }]),
+          JSON.stringify([{ id: 'found_gist_7', public: false, files: { [BACKUP_FILENAME]: { filename: BACKUP_FILENAME } } }]),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       }

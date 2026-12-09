@@ -32,7 +32,7 @@
 | :--- | :--- | :--- |
 | **內建模擬（Mock）** | 免 API Key，離線體驗打字機串流、角色互動與線索更新 | 模擬引擎 |
 | **Google Gemini** | 原生 SSE 串流、`thinkingConfig`、動態探索模型與自動備援降級 | `gemini-3.5-flash-lite`、`gemini-3.6-flash` |
-| **OpenAI / 相容端點** | 支援 OpenAI、DeepSeek、OpenRouter 等 `/chat/completions` 與 `reasoning_content` | `gpt-4.1-mini`、`deepseek-flash` |
+| **OpenAI / 相容端點** | 支援 OpenAI、DeepSeek、OpenRouter 等 `/chat/completions` 與 `reasoning_content` | `gpt-6-luna`、`deepseek-flash` |
 | **Groq** | 獨立高速串流介面、動態篩選高能力模型與 429/503 自動備援 | `openai/gpt-oss-120b`、`qwen/qwen3.8-27b` |
 | **Anthropic Claude** | 原生 Messages API 瀏覽器直連、`thinking_delta` 解析與對話序列正規化 | `claude-sonnet-5-5`、`claude-haiku-5-5`、`claude-opus-5-5` |
 | **xAI Grok** | 內建 `https://api.x.ai/v1` 原生端點串流 | `grok-4.3`、`grok-4.7` |

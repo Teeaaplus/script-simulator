@@ -46,6 +46,7 @@ import { callRealXai } from './providers/xai.js';
 import { isGroqBaseUrl, requestGroqSingleTurn } from './providers/groq.js';
 import { generateMockThinkingAndReply } from './providers/mock.js';
 import { createApiError, classifyApiErrorReason } from './providers/error-utils.js';
+import { fetchWithTimeout, DEFAULT_AUX_TIMEOUT_MS } from './providers/stream-utils.js';
 
 const engineHooks = {
   showToast: () => {},
@@ -131,17 +132,17 @@ export function estimateNewActSummaryMetrics(script, limitOption = DEFAULT_SUMMA
   if (estimatedPromptTokens >= 16000) {
     tier = 'xl';
     tierLabel = '超長文';
-    recommendedModels = ['gemini-4-hydrogen / neon', 'claude-sonnet-5-5', 'gpt-4.1'];
+    recommendedModels = ['gemini-4-hydrogen / neon', 'claude-sonnet-5-5', 'gpt-6.1-sol'];
     reason = '單次輸入跨度極大，建議用旗艦長上下文模型，或將範圍縮至 80～120 則避免中段細節被稀釋。';
   } else if (estimatedPromptTokens >= 8000) {
     tier = 'long';
     tierLabel = '長文';
-    recommendedModels = ['meta/muse-ember-1.1:free', 'gemini-3.8-flash', 'claude-sonnet-5-5', 'gpt-4.1'];
+    recommendedModels = ['meta/muse-ember-1.1:free', 'gemini-3.8-flash', 'claude-sonnet-5-5', 'gpt-6.1-sol'];
     reason = '輸入量偏高，建議換長上下文主力模型以保住伏筆與角色細節；不建議用 Groq 免費方案。';
   } else if (estimatedPromptTokens >= 3500) {
     tier = 'medium';
     tierLabel = '中量';
-    recommendedModels = ['meta/muse-ember-1.1:free', 'gemini-3.6-flash', 'gpt-4.1-mini', 'claude-sonnet-5-5'];
+    recommendedModels = ['meta/muse-ember-1.1:free', 'gemini-3.6-flash', 'gpt-6-luna', 'claude-sonnet-5-5'];
     reason = '細節密度適中，建議使用理解力穩定的主流模型，確保核心定局與人物動向不遺漏。';
   }
 
@@ -218,17 +219,67 @@ export function getCurrentSuggestionItems(script, mode) {
   return buildContextualFallbacks(script)[key];
 }
 
-async function requestSingleTurnPrompt(prompt, errPrefix, temperature = 0.4) {
+const activeAuxControllers = new Map();
+
+export function abortAuxiliaryRequests(taskKey = null) {
+  if (taskKey) {
+    const ctrl = activeAuxControllers.get(taskKey);
+    if (ctrl) {
+      ctrl.abort();
+      activeAuxControllers.delete(taskKey);
+      return true;
+    }
+    return false;
+  }
+  let aborted = false;
+  for (const ctrl of activeAuxControllers.values()) {
+    ctrl.abort();
+    aborted = true;
+  }
+  activeAuxControllers.clear();
+  return aborted;
+}
+
+function beginAuxTask(taskKey) {
+  if (activeAuxControllers.has(taskKey)) {
+    activeAuxControllers.get(taskKey).abort();
+    activeAuxControllers.delete(taskKey);
+    return null;
+  }
+  const controller = new AbortController();
+  activeAuxControllers.set(taskKey, controller);
+  return controller;
+}
+
+function endAuxTask(taskKey, controller) {
+  if (activeAuxControllers.get(taskKey) === controller) {
+    activeAuxControllers.delete(taskKey);
+  }
+}
+
+export async function requestSingleTurnPrompt(
+  prompt,
+  errPrefix,
+  temperature = 0.4,
+  { signal, timeoutMs = DEFAULT_AUX_TIMEOUT_MS } = {}
+) {
   const cfg = appState.aiConfig;
+  const timeoutSec = Math.max(1, Math.round(timeoutMs / 1000));
+  const timeoutMessage = `${errPrefix}請求逾時（超過 ${timeoutSec} 秒未回應），請稍後再試`;
+
   if (cfg.provider === 'gemini') {
     const apiKey = (cfg.apiKeys?.gemini || cfg.apiKey || '').trim();
     if (!apiKey) throw new Error('請先在「AI 設定」填寫 Gemini API Key');
     const model = (cfg.model || 'gemini-3.5-flash-lite').trim().replace(/^models\//, '');
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature } })
-    });
+    const res = await fetchWithTimeout(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature } })
+      },
+      { signal, timeoutMs, timeoutMessage }
+    );
     if (!res.ok) throw createApiError(`Gemini ${errPrefix}失敗`, res.status, await res.text().catch(() => ''), { model });
     const parts = (await res.json())?.candidates?.[0]?.content?.parts || [];
     return parts.filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
@@ -237,16 +288,20 @@ async function requestSingleTurnPrompt(prompt, errPrefix, temperature = 0.4) {
     const apiKey = (cfg.apiKeys?.claude || cfg.apiKey || '').trim();
     if (!apiKey) throw new Error('請先在「AI 設定」填寫 Claude API Key');
     const model = (cfg.model || 'claude-sonnet-5-5').trim();
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true'
+    const res = await fetchWithTimeout(
+      'https://api.anthropic.com/v1/messages',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({ model, max_tokens: 1536, messages: [{ role: 'user', content: prompt }], stream: false })
       },
-      body: JSON.stringify({ model, max_tokens: 1536, messages: [{ role: 'user', content: prompt }], stream: false })
-    });
+      { signal, timeoutMs, timeoutMessage }
+    );
     if (!res.ok) throw createApiError(`Claude ${errPrefix}失敗`, res.status, await res.text().catch(() => ''), { model });
     const data = await res.json();
     const blocks = Array.isArray(data?.content) ? data.content : [];
@@ -262,30 +317,41 @@ async function requestSingleTurnPrompt(prompt, errPrefix, temperature = 0.4) {
   if (!apiKey) throw new Error('請先在「AI 設定」填寫對應的 API Key');
   const model = (cfg.model || (cfg.provider === 'xai' ? 'grok-4.3' : defaultModelForBaseUrl(baseUrl))).trim();
   if (cfg.provider !== 'xai' && isGroqBaseUrl(baseUrl)) {
-    return requestGroqSingleTurn(prompt, errPrefix, temperature, { baseUrl, apiKey, model });
+    return requestGroqSingleTurn(prompt, errPrefix, temperature, { baseUrl, apiKey, model, signal, timeoutMs });
   }
-  const res = await fetch(`${baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature, stream: false })
-  });
+  const res = await fetchWithTimeout(
+    `${baseUrl}/chat/completions`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature, stream: false })
+    },
+    { signal, timeoutMs, timeoutMessage }
+  );
   if (!res.ok) throw createApiError(`API ${errPrefix}失敗`, res.status, await res.text().catch(() => ''), { model });
   return ((await res.json())?.choices?.[0]?.message?.content || '').trim();
 }
 
-function startButtonSpinnerTimer(btn, label, { compact = false } = {}) {
+function startButtonSpinnerTimer(btn, label, { compact = false, cancellable = false } = {}) {
   if (!btn) return () => {};
   const prevHtml = btn.innerHTML;
+  const prevTitle = btn.title || '';
   let elapsed = 0;
   const render = () => {
-    btn.innerHTML = `<span class="inline-flex items-center gap-1"><span class="ui-spinner"></span><span>${compact ? label : `${label} (${elapsed}s)...`}</span></span>`;
+    const suffix = cancellable ? (compact ? ' · 取消' : ` (${elapsed}s · 點擊取消)`) : (compact ? '' : ` (${elapsed}s)...`);
+    btn.innerHTML = `<span class="inline-flex items-center gap-1"><span class="ui-spinner"></span><span>${label}${suffix}</span></span>`;
   };
-  btn.disabled = true;
+  if (cancellable) {
+    btn.title = '再次點擊可取消此次 AI 請求';
+  } else {
+    btn.disabled = true;
+  }
   render();
   const timerId = compact ? null : setInterval(() => { elapsed += 1; render(); }, 1000);
   return () => {
     if (timerId !== null) clearInterval(timerId);
     btn.disabled = false;
+    btn.title = prevTitle;
     btn.innerHTML = prevHtml;
     if (typeof lucide !== 'undefined') lucide.createIcons();
   };
@@ -303,9 +369,15 @@ export async function handleAutoSummarize(options = {}) {
   ensureScriptSummaryPages(script);
   const existingSummary = getCompiledStorySummary(script);
   const activePage = getActiveSummaryPage(script);
+  const auxController = beginAuxTask('summarize');
+  if (!auxController) {
+    engineHooks.showToast('已取消摘要整理', 'info');
+    return false;
+  }
   const stopBtnTimer = startButtonSpinnerTimer(
     typeof document !== 'undefined' ? document.getElementById('btnAutoSummarize') : null,
-    '整理摘要中'
+    '整理摘要中',
+    { cancellable: true }
   );
 
   try {
@@ -324,7 +396,7 @@ export async function handleAutoSummarize(options = {}) {
       const prompt = existingSummary
         ? `請根據以下劇本的【已有前情提要】、關鍵線索與最新對話紀錄，僅針對「尚未記錄的新增劇情與進展」整理成繁體中文摘要（180～300 字，不要輸出任何 XML 標籤或客套語）。請嚴格避免重複抄寫已有前情提要的背景，固定分為兩段：\n【新增核心定局】（1～2 條：本段新揭露的真相、取得的重要物件、關係或立場轉變；若無則寫「無新增定局」）\n【本段劇情進展】（2～3 條：剛發生的關鍵事件、線索變化與最新未解懸念）\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【已有前情提要（將保留於舊分頁，勿重複）】\n${existingSummary}\n【近期紀錄】\n${formatRecentTranscript(validMsgs, summaryLimit)}`
         : `請將以下互動劇本的關鍵線索與對話紀錄，整理成繁體中文「分層長期記憶」（200～340 字，不要輸出任何 XML 標籤或客套語），固定分為兩段：\n【永久核心事實】（2～3 條：不可逆的真相、關鍵物件、人物秘密與關係定局）\n【近期章節進展】（2～3 條：近期行動脈絡、關鍵線索現況、剛發生的轉折與未解懸念）\n\n【劇本】${script.title}\n【當前場景】${script.currentScene || '（未設定）'}\n【關鍵線索 / 劇情變數】${cluesSummary}\n【近期紀錄】\n${formatRecentTranscript(validMsgs, summaryLimit)}`;
-      summaryText = await requestSingleTurnPrompt(prompt, '摘要', 0.4);
+      summaryText = await requestSingleTurnPrompt(prompt, '摘要', 0.4, { signal: auxController.signal });
     }
 
     if (!summaryText) throw new Error('未能取得有效摘要內容');
@@ -351,9 +423,14 @@ export async function handleAutoSummarize(options = {}) {
     engineHooks.showToast(toastMsg, 'success');
     return true;
   } catch (err) {
-    engineHooks.showToast(err.message || '摘要失敗', 'error');
+    if (err?.isUserAborted) {
+      engineHooks.showToast('已取消摘要整理', 'info');
+    } else {
+      engineHooks.showToast(err.message || '摘要失敗', 'error');
+    }
     return false;
   } finally {
+    endAuxTask('summarize', auxController);
     stopBtnTimer();
   }
 }
@@ -380,10 +457,15 @@ export async function handleOrganizeClues() {
     return false;
   }
 
+  const auxController = beginAuxTask('clues');
+  if (!auxController) {
+    engineHooks.showToast('已取消線索整理', 'info');
+    return false;
+  }
   const stopBtnTimer = startButtonSpinnerTimer(
     typeof document !== 'undefined' ? document.getElementById('btnOrganizeClues') : null,
     '整理中',
-    { compact: true }
+    { compact: true, cancellable: true }
   );
 
   try {
@@ -439,7 +521,7 @@ ${clueLines}
 
 【近期對話紀錄】
 ${recentMsgs.length > 0 ? formatRecentTranscript(recentMsgs, 25) : '（暫無近期對話）'}`;
-      parsed = parseOrganizedCluesJson(await requestSingleTurnPrompt(prompt, '整理線索', 0.3));
+      parsed = parseOrganizedCluesJson(await requestSingleTurnPrompt(prompt, '整理線索', 0.3, { signal: auxController.signal }));
     }
 
     const preview = previewClueOrganization(script.clues, parsed);
@@ -472,9 +554,14 @@ ${recentMsgs.length > 0 ? formatRecentTranscript(recentMsgs, 25) : '（暫無近
     });
     return true;
   } catch (err) {
-    engineHooks.showToast(err.message || '整理線索失敗', 'error');
+    if (err?.isUserAborted) {
+      engineHooks.showToast('已取消線索整理', 'info');
+    } else {
+      engineHooks.showToast(err.message || '整理線索失敗', 'error');
+    }
     return false;
   } finally {
+    endAuxTask('clues', auxController);
     stopBtnTimer();
   }
 }
@@ -622,7 +709,16 @@ export async function handleSyncCharacterStatus() {
     return;
   }
 
-  const stopBtnTimer = startButtonSpinnerTimer(document.getElementById('btnSyncCharStatus'), '整理中');
+  const auxController = beginAuxTask('charSync');
+  if (!auxController) {
+    engineHooks.showToast('已取消人物狀態整理', 'info');
+    return;
+  }
+  const stopBtnTimer = startButtonSpinnerTimer(
+    typeof document !== 'undefined' ? document.getElementById('btnSyncCharStatus') : null,
+    '整理中',
+    { cancellable: true }
+  );
   try {
     let updates;
     if (appState.aiConfig.provider === 'mock') {
@@ -657,7 +753,7 @@ ${charLines}
 
 【近期對話紀錄】
 ${formatRecentTranscript(validMsgs, 25)}`;
-      updates = parseCharacterSyncJson(await requestSingleTurnPrompt(prompt, '人物狀態整理', 0.3));
+      updates = parseCharacterSyncJson(await requestSingleTurnPrompt(prompt, '人物狀態整理', 0.3, { signal: auxController.signal }));
     }
 
     confirmAndApplyCharacterSync(script, updates, {
@@ -666,8 +762,13 @@ ${formatRecentTranscript(validMsgs, 25)}`;
       successMsg: n => `已同步更新 ${n} 位人物狀態`
     });
   } catch (err) {
-    engineHooks.showToast(err.message || '整理人物狀態失敗', 'error');
+    if (err?.isUserAborted) {
+      engineHooks.showToast('已取消人物狀態整理', 'info');
+    } else {
+      engineHooks.showToast(err.message || '整理人物狀態失敗', 'error');
+    }
   } finally {
+    endAuxTask('charSync', auxController);
     stopBtnTimer();
   }
 }
@@ -683,7 +784,13 @@ export async function handleSyncSingleCharacterStatus(charId, triggerBtn = null)
     return;
   }
 
-  const stopBtn = startButtonSpinnerTimer(triggerBtn, '整理中', { compact: true });
+  const auxKey = `charSingle:${charId}`;
+  const auxController = beginAuxTask(auxKey);
+  if (!auxController) {
+    engineHooks.showToast(`已取消整理「${targetChar.name}」檔案`, 'info');
+    return;
+  }
+  const stopBtn = startButtonSpinnerTimer(triggerBtn, '整理中', { compact: true, cancellable: true });
   try {
     const isProtag = script.characters[0]?.id === targetChar.id;
     let updates;
@@ -742,7 +849,7 @@ ${summaryText || '（無）'}
 
 【相關劇情與近期對話】
 ${transcriptBlock}`;
-      const parsedList = parseCharacterSyncJson(await requestSingleTurnPrompt(prompt, `整理「${targetChar.name}」檔案`, 0.3));
+      const parsedList = parseCharacterSyncJson(await requestSingleTurnPrompt(prompt, `整理「${targetChar.name}」檔案`, 0.3, { signal: auxController.signal }));
       updates = parsedList[0] && typeof parsedList[0] === 'object' ? [{ ...parsedList[0], name: targetChar.name }] : [];
     }
 
@@ -753,8 +860,13 @@ ${transcriptBlock}`;
       syncOptions: { includeProfile: true }
     });
   } catch (err) {
-    engineHooks.showToast(err.message || '整理人物檔案失敗', 'error');
+    if (err?.isUserAborted) {
+      engineHooks.showToast(`已取消整理「${targetChar.name}」檔案`, 'info');
+    } else {
+      engineHooks.showToast(err.message || '整理人物檔案失敗', 'error');
+    }
   } finally {
+    endAuxTask(auxKey, auxController);
     stopBtn();
   }
 }
@@ -975,7 +1087,12 @@ export async function handleRefreshSuggestions(mode = appState.inputMode) {
     engineHooks.showToast('劇情推演中，請稍後再刷新選項', 'info');
     return false;
   }
-  if (runtime.refreshingSuggestionsMode) return false;
+  if (runtime.refreshingSuggestionsMode) {
+    if (abortAuxiliaryRequests('refresh')) {
+      engineHooks.showToast('已取消刷新選項', 'info');
+    }
+    return false;
+  }
 
   appState.inputMode = targetMode;
   if (!appState.uiPrefs.showSuggestions) {
@@ -991,6 +1108,9 @@ export async function handleRefreshSuggestions(mode = appState.inputMode) {
   const key = targetMode === 'director' ? 'directorIdeas' : 'suggestions';
   const currentOptions = getCurrentSuggestionItems(script, targetMode);
 
+  const auxController = beginAuxTask('refresh');
+  if (!auxController) return false;
+
   runtime.refreshingSuggestionsMode = targetMode;
   engineHooks.renderInputModeButtons();
 
@@ -1002,7 +1122,7 @@ export async function handleRefreshSuggestions(mode = appState.inputMode) {
     } else {
       const prompt = buildRefreshSuggestionsPrompt(script, targetMode, currentOptions, getRecentValidMessagesAcrossActs(script));
       const temp = Math.min(1, Math.max(0.85, Number(appState.aiConfig.temperature) || 0.9));
-      const rawReply = await requestSingleTurnPrompt(prompt, targetMode === 'director' ? '刷新導演靈感' : '刷新行動選項', temp);
+      const rawReply = await requestSingleTurnPrompt(prompt, targetMode === 'director' ? '刷新導演靈感' : '刷新行動選項', temp, { signal: auxController.signal });
       nextItems = parseRefreshedSuggestions(rawReply, targetMode);
     }
 
@@ -1024,9 +1144,14 @@ export async function handleRefreshSuggestions(mode = appState.inputMode) {
     engineHooks.showToast(targetMode === 'director' ? '已刷新導演指令選項' : '已刷新行動 / 對話選項', 'success');
     return true;
   } catch (err) {
-    engineHooks.showToast(err?.message || '刷新選項失敗', 'error');
+    if (err?.isUserAborted) {
+      engineHooks.showToast('已取消刷新選項', 'info');
+    } else {
+      engineHooks.showToast(err?.message || '刷新選項失敗', 'error');
+    }
     return false;
   } finally {
+    endAuxTask('refresh', auxController);
     runtime.refreshingSuggestionsMode = null;
     engineHooks.renderInputModeButtons();
   }

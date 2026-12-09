@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appState, STORAGE_KEY, SESSION_KEY_STORAGE } from '../js/state.js';
-import { sanitizeImportedScript, saveState, loadState, getStorageUsageInfo } from '../js/storage.js';
+import { appState, STORAGE_KEY, SESSION_KEY_STORAGE, migrateLegacyModelId, PROVIDER_DEFAULT_MODELS, defaultModelForBaseUrl } from '../js/state.js';
+import { sanitizeImportedScript, saveState, loadState, getStorageUsageInfo, getStorageLoadError, clearStorageLoadError, resetCorruptedStorage } from '../js/storage.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -80,4 +80,58 @@ test('saveState & loadState isolate API keys in sessionStorage by default and ne
   const usage = getStorageUsageInfo(globalThis.localStorage);
   assert.ok(usage.bytes > 0);
   assert.ok(usage.pct >= 0 && usage.pct <= 100);
+});
+
+test('loadState preserves corrupted JSON in localStorage and blocks saveState from overwriting', () => {
+  globalThis.localStorage = createMemoryStorage();
+  globalThis.sessionStorage = createMemoryStorage();
+  const brokenRaw = '{"scripts": [{"title": "未寫完的長篇劇本"';
+  globalThis.localStorage.setItem(STORAGE_KEY, brokenRaw);
+
+  const ok = loadState();
+  assert.equal(ok, false);
+  const err = getStorageLoadError();
+  assert.ok(err, 'storageLoadError should be populated');
+  assert.equal(err.rawData, brokenRaw);
+
+  // Subsequent saveState must NOT overwrite the original corrupted raw string
+  const saved = saveState();
+  assert.equal(saved, false);
+  assert.equal(globalThis.localStorage.getItem(STORAGE_KEY), brokenRaw);
+
+  // Explicit reset unlocks saving cleanly
+  resetCorruptedStorage();
+  assert.equal(getStorageLoadError(), null);
+  assert.notEqual(globalThis.localStorage.getItem(STORAGE_KEY), brokenRaw);
+});
+
+test('loadState rejects invalid structure (non-object root or non-array scripts) without overwriting raw data', () => {
+  globalThis.localStorage = createMemoryStorage();
+  globalThis.sessionStorage = createMemoryStorage();
+
+  const badStruct = JSON.stringify({ scripts: 'corrupted-not-array' });
+  globalThis.localStorage.setItem(STORAGE_KEY, badStruct);
+
+  assert.equal(loadState(), false);
+  const err = getStorageLoadError();
+  assert.ok(err);
+  assert.match(err.message, /scripts 必須為陣列/);
+  assert.equal(err.rawData, badStruct);
+  assert.equal(saveState(), false);
+  assert.equal(globalThis.localStorage.getItem(STORAGE_KEY), badStruct);
+
+  clearStorageLoadError();
+  assert.equal(getStorageLoadError(), null);
+});
+
+test('OpenAI default model and legacy migration transition retiring GPT-4.1 / GPT-4o models to gpt-6-luna', () => {
+  assert.equal(PROVIDER_DEFAULT_MODELS.openai, 'gpt-6-luna');
+  assert.equal(defaultModelForBaseUrl('https://api.openai.com/v1'), 'gpt-6-luna');
+  assert.equal(migrateLegacyModelId('gpt-4.1-mini'), 'gpt-6-luna');
+  assert.equal(migrateLegacyModelId('gpt-4.1'), 'gpt-6-luna');
+  assert.equal(migrateLegacyModelId('gpt-4.1-nano'), 'gpt-6-luna');
+  assert.equal(migrateLegacyModelId('gpt-4.1-mini-2025-04-14'), 'gpt-6-luna');
+  assert.equal(migrateLegacyModelId('gpt-4o'), 'gpt-6-luna');
+  assert.equal(migrateLegacyModelId('gpt-4o-mini'), 'gpt-6-luna');
+  assert.equal(migrateLegacyModelId('gpt-6.1-sol'), 'gpt-6.1-sol');
 });

@@ -71,6 +71,18 @@
     </div>
   </header>
 
+  <!-- Storage Load Error Recovery Banner -->
+  <div id="storageErrorBanner" class="hidden shrink-0 bg-amber-500/15 border-b border-amber-500/40 px-3 sm:px-4 py-2 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2 z-20" role="alert">
+    <div class="flex items-center gap-2 min-w-0">
+      <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-500 shrink-0"></i>
+      <span id="storageErrorMsg" class="leading-snug">偵測到本機劇本資料載入失敗，已暫停自動儲存以避免覆蓋原始資料。</span>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btnDownloadCorruptedStorage" type="button" class="px-2.5 py-1 rounded-md bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 font-medium transition">下載原始資料</button>
+      <button id="btnResetCorruptedStorage" type="button" class="px-2.5 py-1 rounded-md bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-800 dark:text-rose-200 font-medium transition">重設並恢復儲存</button>
+    </div>
+  </div>
+
   <!-- Main Workspace -->
   <div id="mainWorkspace" class="flex-1 flex min-h-0 relative overflow-hidden">
 
@@ -517,7 +529,7 @@
         <div id="apiConfigFields" class="space-y-3 hidden">
           <div id="openaiPresetsWrap" class="hidden ai-preset-bar">
             <span class="text-[11px] text-slate-400 shrink-0">一鍵套用站點：</span>
-            <button type="button" data-preset-key="openai" data-preset-url="https://api.openai.com/v1" data-preset-model="gpt-4.1-mini" data-preset-name="OpenAI GPT" class="ai-preset-btn tone-emerald">OpenAI GPT</button>
+            <button type="button" data-preset-key="openai" data-preset-url="https://api.openai.com/v1" data-preset-model="gpt-6-luna" data-preset-name="OpenAI GPT" class="ai-preset-btn tone-emerald">OpenAI GPT</button>
             <button type="button" data-preset-key="deepseek" data-preset-url="https://api.deepseek.com/v1" data-preset-model="deepseek-flash" data-preset-name="DeepSeek" class="ai-preset-btn tone-sky">DeepSeek</button>
             <button type="button" data-preset-key="openrouter" data-preset-url="https://openrouter.ai/api/v1" data-preset-model="meta/muse-ember-1.1:free" data-preset-name="OpenRouter" class="ai-preset-btn tone-violet">OpenRouter</button>
             <button type="button" data-preset-key="meta" data-preset-url="https://api.meta.ai/v1" data-preset-model="muse-ember-1.1" data-preset-name="Meta 官方" class="ai-preset-btn tone-blue">Meta 官方</button>

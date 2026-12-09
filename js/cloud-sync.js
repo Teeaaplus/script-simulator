@@ -132,18 +132,48 @@ async function translateGithubError(res) {
   return new Error(`GitHub Gist 同步失敗（HTTP ${res.status}），請稍後再試`);
 }
 
-export async function findExistingBackupGist(token) {
-  const res = await fetch(`${GIST_API_BASE}?per_page=30`, {
+const GIST_PAGE_SIZE = 100;
+const GIST_MAX_PAGES = 20;
+
+function hasNextPageLink(res) {
+  const link = res?.headers?.get?.('link') || res?.headers?.get?.('Link') || '';
+  return /rel="next"/i.test(link);
+}
+
+export async function verifyGistIsSecret(token, gistId) {
+  const res = await fetch(`${GIST_API_BASE}/${encodeURIComponent(gistId)}`, {
     method: 'GET',
     headers: buildGithubHeaders(token)
   });
   if (!res.ok) {
     throw await translateGithubError(res);
   }
-  const list = await res.json();
-  if (!Array.isArray(list)) return '';
-  const match = list.find(g => g && g.id && g.files && Object.prototype.hasOwnProperty.call(g.files, BACKUP_FILENAME));
-  return match ? String(match.id) : '';
+  const data = await res.json();
+  if (data?.public !== false) {
+    throw new Error('拒絕寫入公開 Gist：偵測到目標 Gist 為公開狀態，為避免私人劇本外洩已中止同步。請清空 Gist ID 讓系統自動建立新的私人 Secret Gist。');
+  }
+  return data;
+}
+
+export async function findExistingBackupGist(token) {
+  const headers = buildGithubHeaders(token);
+  for (let page = 1; page <= GIST_MAX_PAGES; page++) {
+    const res = await fetch(`${GIST_API_BASE}?per_page=${GIST_PAGE_SIZE}&page=${page}`, {
+      method: 'GET',
+      headers
+    });
+    if (!res.ok) {
+      throw await translateGithubError(res);
+    }
+    const list = await res.json();
+    if (!Array.isArray(list) || list.length === 0) return '';
+    const match = list.find(
+      g => g && g.id && g.public === false && g.files && Object.prototype.hasOwnProperty.call(g.files, BACKUP_FILENAME)
+    );
+    if (match) return String(match.id);
+    if (!hasNextPageLink(res) && list.length < GIST_PAGE_SIZE) break;
+  }
+  return '';
 }
 
 export async function pushToGist({ token, gistId = '', state }) {
@@ -167,6 +197,7 @@ export async function pushToGist({ token, gistId = '', state }) {
       })
     });
   } else {
+    await verifyGistIsSecret(token, targetId);
     res = await fetch(`${GIST_API_BASE}/${encodeURIComponent(targetId)}`, {
       method: 'PATCH',
       headers,

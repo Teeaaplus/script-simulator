@@ -2,7 +2,7 @@
 import { appState, runtime, normalizeBaseUrlKey, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
 import { createApiError, createStreamError, parseApiErrorBody, classifyApiErrorReason } from './error-utils.js';
-import { createStreamGuard, readSseStream } from './stream-utils.js';
+import { createStreamGuard, readSseStream, fetchWithTimeout, DEFAULT_AUX_TIMEOUT_MS } from './stream-utils.js';
 
 export const GROQ_CURATED_FALLBACKS = [
   'openai/gpt-oss-120b',
@@ -416,6 +416,8 @@ export async function requestGroqSingleTurn(
     baseUrl = 'https://api.groq.com/openai/v1',
     apiKey,
     model: primaryModelArg,
+    signal,
+    timeoutMs = DEFAULT_AUX_TIMEOUT_MS,
     sleep = (ms) => new Promise(r => setTimeout(r, ms))
   } = {}
 ) {
@@ -441,19 +443,31 @@ export async function requestGroqSingleTurn(
     for (let attempt = 0; attempt < attemptsForThisModel; attempt++) {
       let res;
       try {
-        res = await fetch(`${baseUrl}/chat/completions`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-          body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature, stream: false })
-        });
+        res = await fetchWithTimeout(
+          `${baseUrl}/chat/completions`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+            body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature, stream: false })
+          },
+          {
+            signal,
+            timeoutMs,
+            timeoutMessage: `Groq ${errPrefix}逾時（超過 ${Math.max(1, Math.round(timeoutMs / 1000))} 秒未回應）`
+          }
+        );
       } catch (netErr) {
+        if (netErr?.isUserAborted || signal?.aborted) {
+          throw netErr;
+        }
         if (attempt < attemptsForThisModel - 1) {
           await sleep(800);
           continue;
         }
-        failureSummary.push(`${model}(網路錯誤)`);
-        failureReasons.push(classifyApiErrorReason(null, '網路錯誤'));
-        if (netErr?.message) failureDetails.push(`Network Error · Model: ${model}\n${netErr.message}`);
+        const reasonTag = netErr?.isTimeout ? '請求逾時' : '網路錯誤';
+        failureSummary.push(`${model}(${reasonTag})`);
+        failureReasons.push(classifyApiErrorReason(null, reasonTag));
+        if (netErr?.message) failureDetails.push(`${reasonTag} · Model: ${model}\n${netErr.message}`);
         break;
       }
 

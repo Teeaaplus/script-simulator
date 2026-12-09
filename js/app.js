@@ -38,6 +38,9 @@ import {
   setStorageHooks,
   loadState,
   saveState,
+  getStorageLoadError,
+  clearStorageLoadError,
+  resetCorruptedStorage,
   sanitizeImportedScript,
   updateStorageUsageMeter,
   getCloudSyncToken,
@@ -955,9 +958,9 @@ const MODEL_GUIDES = {
   openai: {
     title: 'OpenAI GPT・選型攻略',
     items: [
-      { tone: 'emerald', heading: '1. 性價比主力：gpt-4.1-mini', model: 'gpt-4.1-mini', url: 'https://api.openai.com/v1', desc: '繁中語感自然、長對話與 <thinking> / <suggestions> 標籤服從度極穩，日常扮演 CP 值最高。' },
-      { tone: 'indigo', heading: '2. 旗艦細膩敘事：gpt-4.1', model: 'gpt-4.1', url: 'https://api.openai.com/v1', desc: '複雜群像戲、多線伏筆推進與角色個性一致性最強，適合重視文筆深度與邏輯的長劇本。' },
-      { tone: 'slate', heading: '3. 輕快極省備選：gpt-4.1-nano', model: 'gpt-4.1-nano', url: 'https://api.openai.com/v1', desc: '延遲低、單價極低，適合快速測試劇本分支或短回合高頻互動。' }
+      { tone: 'emerald', heading: '1. 性價比主力：gpt-6-luna', model: 'gpt-6-luna', url: 'https://api.openai.com/v1', desc: '官方指定接替 GPT-4o / GPT-4.1 系列的次世代高性價比主力（輸入 $0.10 / 輸出 $0.50），日常扮演與標籤服從度極穩。' },
+      { tone: 'indigo', heading: '2. 旗艦細膩敘事：gpt-6.1-sol', model: 'gpt-6.1-sol', url: 'https://api.openai.com/v1', desc: '複雜群像戲、多線伏筆推進與角色個性一致性最強，適合重視文筆深度與邏輯的長劇本。' },
+      { tone: 'slate', heading: '3. 進階旗艦備選：gpt-6.2-sol', model: 'gpt-6.2-sol', url: 'https://api.openai.com/v1', desc: '最新高階規劃與長上下文模型，適合大型多幕推理與高密度世界觀推演。' }
     ],
     tip: '點上方「套用」會切換至 OpenAI 官方端點並切到 OpenAI 專屬金鑰，不會把別家 Key 帶過來。',
     linkText: '前往 OpenAI Platform →',
@@ -1195,9 +1198,9 @@ const OPENAI_ENDPOINT_QUICK_MODELS = {
   openai: {
     label: 'OpenAI 推薦模型：',
     models: [
-      { id: 'gpt-4.1-mini', tone: 'tone-emerald', tag: '主力' },
-      { id: 'gpt-4.1', tone: '' },
-      { id: 'gpt-4.1-nano', tone: '' }
+      { id: 'gpt-6-luna', tone: 'tone-emerald', tag: '主力' },
+      { id: 'gpt-6.1-sol', tone: '' },
+      { id: 'gpt-6.2-sol', tone: '' }
     ]
   },
   deepseek: {
@@ -1228,7 +1231,7 @@ const OPENAI_ENDPOINT_QUICK_MODELS = {
   custom: {
     label: '常用相容模型：',
     models: [
-      { id: 'gpt-4.1-mini', tone: 'tone-emerald' },
+      { id: 'gpt-6-luna', tone: 'tone-emerald' },
       { id: 'deepseek-flash', tone: 'tone-sky' },
       { id: 'meta/muse-ember-1.1:free', tone: 'tone-fuchsia', url: 'https://openrouter.ai/api/v1' },
       { id: 'muse-ember-1.1', tone: 'tone-blue', url: 'https://api.meta.ai/v1' }
@@ -2696,6 +2699,8 @@ function bindEvents() {
           appState.activeScriptId = pulled.activeScriptId;
           appState.cloudSync.gistId = pulled.gistId;
           appState.cloudSync.lastSyncedAt = pulled.updatedAt || new Date().toISOString();
+          clearStorageLoadError();
+          renderStorageErrorBanner();
           saveState();
           renderAll();
           renderScriptManagerList();
@@ -2791,6 +2796,50 @@ window.addEventListener('resize', syncViewportHeight);
 window.addEventListener('orientationchange', () => setTimeout(syncViewportHeight, 120));
 window.visualViewport?.addEventListener('resize', syncViewportHeight);
 
+function renderStorageErrorBanner() {
+  const banner = $('storageErrorBanner');
+  if (!banner) return;
+  const err = getStorageLoadError();
+  if (!err) {
+    banner.classList.add('hidden');
+    return;
+  }
+  const msgEl = $('storageErrorMsg');
+  if (msgEl) {
+    msgEl.textContent = `偵測到本機劇本資料載入失敗（${err.message}），已暫停自動儲存以避免覆蓋原始資料。`;
+  }
+  const dlBtn = $('btnDownloadCorruptedStorage');
+  if (dlBtn) dlBtn.classList.toggle('hidden', !err.rawData);
+  banner.classList.remove('hidden');
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function bindStorageRecoveryEvents() {
+  $('btnDownloadCorruptedStorage')?.addEventListener('click', () => {
+    const err = getStorageLoadError();
+    if (!err?.rawData) {
+      showToast('目前沒有可匯出的原始儲存字串', 'warn');
+      return;
+    }
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    downloadTextFile(`script-simulator-corrupted-backup-${stamp}.json`, err.rawData, 'application/json;charset=utf-8');
+    showToast('已下載原始損壞資料備份，建議檢修後再透過「匯入」還原', 'info');
+  });
+
+  $('btnResetCorruptedStorage')?.addEventListener('click', () => {
+    openConfirm(
+      '確認重設本機儲存並恢復自動儲存？',
+      '這會以目前的預設劇本覆蓋損壞的本機儲存資料。若尚未備份，建議先點選「下載原始資料」保存檔案。',
+      () => {
+        resetCorruptedStorage();
+        renderStorageErrorBanner();
+        updateStorageUsageMeter();
+        showToast('已重設並恢復自動儲存', 'success');
+      }
+    );
+  });
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   setStorageHooks({ showToast });
   setExportHooks({ showToast });
@@ -2799,5 +2848,7 @@ window.addEventListener('DOMContentLoaded', () => {
   syncViewportHeight();
   loadState();
   bindEvents();
+  bindStorageRecoveryEvents();
   renderAll();
+  renderStorageErrorBanner();
 });

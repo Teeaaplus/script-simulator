@@ -22,9 +22,23 @@ import {
 } from './state.js';
 
 const storageHooks = { showToast: () => {} };
+let storageLoadError = null;
 
 export function setStorageHooks(hooks = {}) {
   Object.assign(storageHooks, hooks);
+}
+
+export function getStorageLoadError() {
+  return storageLoadError ? { ...storageLoadError } : null;
+}
+
+export function clearStorageLoadError() {
+  storageLoadError = null;
+}
+
+export function resetCorruptedStorage() {
+  storageLoadError = null;
+  return saveState(false);
 }
 
 const safeRun = (fn, fallback = undefined) => {
@@ -39,7 +53,9 @@ export function getStorageUsageInfo(storage = typeof localStorage !== 'undefined
 }
 
 export function loadState() {
+  storageLoadError = null;
   let migrated = false;
+  let raw = null;
   const migrateModelMap = (map) => {
     Object.keys(map).forEach(k => {
       const next = migrateLegacyModelId(map[k]);
@@ -51,9 +67,15 @@ export function loadState() {
   };
 
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('本機儲存資料格式異常（根節點必須為物件）');
+      }
+      if ('scripts' in parsed && !Array.isArray(parsed.scripts)) {
+        throw new Error('本機儲存資料結構異常（scripts 必須為陣列）');
+      }
       if (Array.isArray(parsed.scripts) && parsed.scripts.length > 0) {
         appState.scripts = parsed.scripts;
       }
@@ -181,12 +203,21 @@ export function loadState() {
       }
     }
     if (migrated) saveState();
-  } catch {
-    // Fallback silently to default in-memory state
+    return true;
+  } catch (err) {
+    storageLoadError = {
+      message: err?.message || '本機劇本資料損壞或無法讀取',
+      rawData: typeof raw === 'string' ? raw : '',
+      timestamp: new Date().toISOString()
+    };
+    return false;
   }
 }
 
 export function saveState(showIndicator = false) {
+  if (storageLoadError) {
+    return false;
+  }
   try {
     if (Array.isArray(appState.scripts)) {
       appState.scripts.forEach(s => syncActiveActFromScript(s));

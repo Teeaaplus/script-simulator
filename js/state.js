@@ -309,7 +309,7 @@ export let appState = {
     model: 'gemini-3.5-flash-lite',
     modelsByProvider: {
       gemini: 'gemini-3.5-flash-lite',
-      openai: 'gpt-4.1-mini',
+      openai: 'gpt-6-luna',
       claude: 'claude-sonnet-5-5',
       xai: 'grok-4.3'
     },
@@ -350,7 +350,7 @@ export function defaultModelForBaseUrl(url) {
   if (u.includes('groq.com')) return 'openai/gpt-oss-120b';
   if (u.includes('api.meta.ai')) return 'muse-ember-1.1';
   if (u.includes('openrouter.ai')) return 'anthropic/claude-sonnet-5.5';
-  return 'gpt-4.1-mini';
+  return 'gpt-6-luna';
 }
 
 export function migrateLegacyModelId(modelId) {
@@ -367,6 +367,7 @@ export function migrateLegacyModelId(modelId) {
   if (m === 'deepseek-chat') return 'deepseek-flash';
   if (m === 'llama-3.3-70b-versatile' || m === 'llama-3.1-8b-instant') return 'openai/gpt-oss-120b';
   if (m === 'gemini-2.5-flash') return 'gemini-3.5-flash-lite';
+  if (/^gpt-4(?:o|\.1)(?:-(?:mini|nano))?(?:-\d{4}-\d{2}-\d{2})?$/i.test(m)) return 'gpt-6-luna';
   return m;
 }
 
@@ -439,7 +440,7 @@ export function hexToRgba(hex, alpha) {
 
 export const PROVIDER_DEFAULT_MODELS = {
   gemini: 'gemini-3.5-flash-lite',
-  openai: 'gpt-4.1-mini',
+  openai: 'gpt-6-luna',
   claude: 'claude-sonnet-5-5',
   xai: 'grok-4.3'
 };
