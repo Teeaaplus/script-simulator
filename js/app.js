@@ -750,8 +750,8 @@ function renderMessages() {
       const isDirector = m.role === 'director';
       return `
         <article class="group flex justify-end fade-in">
-          <div class="w-full max-w-[92%] sm:max-w-[85%] rounded-2xl border ${isDirector ? 'bg-amber-50/80 dark:bg-amber-950/25 border-amber-200 dark:border-amber-500/30' : 'bg-indigo-600/10 dark:bg-indigo-500/15 border-indigo-200 dark:border-indigo-500/30'} p-3.5 sm:p-4">
-            <div class="flex items-center justify-between gap-2 mb-1.5 text-[11px]">
+          <div class="${isEditing ? 'w-full' : 'w-fit'} max-w-[92%] sm:max-w-[85%] rounded-2xl border ${isDirector ? 'bg-amber-50/80 dark:bg-amber-950/25 border-amber-200 dark:border-amber-500/30' : 'bg-indigo-600/10 dark:bg-indigo-500/15 border-indigo-200 dark:border-indigo-500/30'} p-3.5 sm:p-4">
+            <div class="flex items-center justify-between gap-4 mb-1.5 text-[11px]">
               <div class="flex items-center gap-1.5 font-semibold ${isDirector ? 'text-amber-700 dark:text-amber-300' : 'text-indigo-700 dark:text-indigo-300'}">
                 <i data-lucide="${isDirector ? 'clapperboard' : 'user'}" class="w-3.5 h-3.5"></i>
                 <span>${isDirector ? '導演指令 (OOC)' : '玩家行動 / 對話'}</span>
