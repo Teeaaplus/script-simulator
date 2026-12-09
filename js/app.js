@@ -505,7 +505,6 @@ function renderPlotTab() {
   $('inputStyleRules').value = s.styleRules;
   renderSummaryPagesSection(s);
 
-  $('stageGenreBadge').textContent = s.genre || '未分類';
   renderActsBar();
   const autoClueEl = $('toggleAutoClues');
   if (autoClueEl) autoClueEl.checked = appState.aiConfig.autoUpdateClues !== false;
@@ -1524,7 +1523,7 @@ function bindEvents() {
     });
   };
   bindPlotField('inputScriptTitle', 'title', renderScriptSelector);
-  bindPlotField('inputGenre', 'genre', (s) => { $('stageGenreBadge').textContent = s.genre || '未分類'; });
+  bindPlotField('inputGenre', 'genre');
   bindPlotField('inputCurrentScene', 'currentScene', (s) => { syncActiveActFromScript(s); renderActsBar(); lucide.createIcons(); });
   bindPlotField('inputWorldview', 'worldview');
   bindPlotField('inputStyleRules', 'styleRules');
@@ -1678,7 +1677,7 @@ function bindEvents() {
       return;
     }
     saveState(true);
-    renderActsBar();
+    renderPlotTab();
     lucide.createIcons();
     closeModal('modalRenameAct');
     showToast(`已重新命名為「${renamed.title}」`, 'success');
@@ -1754,8 +1753,11 @@ function bindEvents() {
     const s = getActiveScript();
     if (!s) return;
     ensureScriptActs(s);
-    $('inputNewActTitle').value = nextDefaultActTitle(s);
-    $('inputNewActScene').value = s.currentScene || '';
+    const curAct = (s.acts || []).find(a => a.id === s.activeActId);
+    const nextTitle = nextDefaultActTitle(s);
+    const curScene = String(s.currentScene || '').trim();
+    $('inputNewActTitle').value = nextTitle;
+    $('inputNewActScene').value = (!curScene || (curAct && curScene === curAct.title)) ? nextTitle : curScene;
     $('toggleSummarizeBeforeNewAct').checked = true;
     const sel = $('selectNewActSummaryLimit');
     if (sel) sel.value = lastNewActSummaryLimit;

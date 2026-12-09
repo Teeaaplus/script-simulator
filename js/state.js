@@ -549,6 +549,11 @@ export function ensureScriptActs(script) {
 
 function bindActiveActToScript(script, act) {
   script.activeActId = act.id;
+  const trimmedScene = String(act.scene || '').trim();
+  const isOtherActTitle = trimmedScene && trimmedScene !== act.title && (script.acts || []).some(a => a && a.id !== act.id && a.title === trimmedScene);
+  if (isOtherActTitle) {
+    act.scene = act.title;
+  }
   script.currentScene = act.scene || '';
   script.messages = Array.isArray(act.messages) ? act.messages : (act.messages = []);
   script.snapshots = Array.isArray(act.snapshots) ? act.snapshots : (act.snapshots = []);
@@ -584,11 +589,16 @@ export function switchAct(script, actId) {
 
 export function createNewAct(script, { title = '', scene = '' } = {}) {
   if (!script || typeof script !== 'object') return null;
-  syncActiveActFromScript(script);
+  const prevAct = syncActiveActFromScript(script);
+  const nextTitle = String(title || '').trim().slice(0, 60) || nextDefaultActTitle(script);
+  let nextScene = String(scene ?? script.currentScene ?? '').trim().slice(0, 200);
+  if (!nextScene || (prevAct && nextScene === prevAct.title)) {
+    nextScene = nextTitle;
+  }
   const newAct = {
     id: uid('act'),
-    title: String(title || '').trim().slice(0, 60) || nextDefaultActTitle(script),
-    scene: String(scene ?? script.currentScene ?? '').trim().slice(0, 200),
+    title: nextTitle,
+    scene: nextScene,
     messages: [],
     snapshots: []
   };
@@ -602,7 +612,12 @@ export function renameAct(script, actId, newTitle) {
   const clean = String(newTitle || '').trim().slice(0, 60);
   const act = clean ? (script.acts || []).find(a => a.id === actId) : null;
   if (!act) return null;
+  const prevTitle = act.title;
   act.title = clean;
+  if (String(act.scene || '').trim() === prevTitle) {
+    act.scene = clean;
+    if (act.id === script.activeActId) script.currentScene = clean;
+  }
   return act;
 }
 

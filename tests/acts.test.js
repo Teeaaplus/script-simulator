@@ -241,3 +241,24 @@ test('estimateNewActSummaryMetrics classifies volume tiers and flags Groq TPM / 
   assert.equal(mAll.coveragePct, 100);
   assert.equal(mAll.currentModelStatus, 'ok');
 });
+
+test('act scene sync avoids carrying stale previous-act title into new act and repairs existing stale scene', () => {
+  const script = structuredClone(DEFAULT_SCRIPTS[0]);
+  ensureScriptActs(script);
+  script.currentScene = '第一幕';
+  const act2 = createNewAct(script, { title: '第二幕', scene: '第一幕' });
+  assert.equal(act2.scene, '第二幕');
+  assert.equal(script.currentScene, '第二幕');
+
+  const renamed = renameAct(script, act2.id, '第二幕：永夜之塔');
+  assert.equal(renamed.scene, '第二幕：永夜之塔');
+  assert.equal(script.currentScene, '第二幕：永夜之塔');
+
+  // Simulate legacy save where act2 accidentally stored act1 title as its scene
+  renamed.scene = '第一幕';
+  script.currentScene = '第一幕';
+  switchAct(script, 'act-1');
+  const switched = switchAct(script, act2.id);
+  assert.equal(switched.scene, '第二幕：永夜之塔');
+  assert.equal(script.currentScene, '第二幕：永夜之塔');
+});
