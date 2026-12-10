@@ -23,8 +23,10 @@ export function createSnapshotRecord(script, label = '') {
     label: label || `手動存檔（共 ${script.messages.length} 則紀錄）`,
     createdAt: nowTimeStr(),
     currentScene: script.currentScene,
+    // 快照屬於哪一幕：還原時用來判斷是否跨幕，舊快照沒有此欄位時視為同幕。
+    actId: activeAct ? activeAct.id : (script.activeActId || ''),
+    actTitle: activeAct ? String(activeAct.title || '') : '',
     messageCount: script.messages.length,
-    ...(activeAct ? { actId: activeAct.id, actTitle: activeAct.title } : {}),
     messages: JSON.parse(JSON.stringify(script.messages)),
     ...(Array.isArray(script.characters) ? { characters: JSON.parse(JSON.stringify(script.characters)) } : {}),
     ...(Array.isArray(script.clues) ? { clues: JSON.parse(JSON.stringify(script.clues)) } : {})
@@ -120,6 +122,14 @@ export function undoLastTurn() {
   timelineHooks.renderMessages();
   timelineHooks.renderSnapshots();
   timelineHooks.showToast('已回朔上一輪輸出，原輸入已放回輸入框', 'info');
+}
+
+export function applyDeleteMessage(script, msgId) {
+  const idx = script.messages.findIndex(m => m.id === msgId);
+  if (idx === -1) return { ok: false, backup: null };
+  const backup = createSnapshotRecord(script, `刪除前自動備份（原 ${script.messages.length} 則）`);
+  script.messages.splice(idx, 1);
+  return { ok: true, backup };
 }
 
 export function deleteMessage(msgId) {

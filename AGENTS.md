@@ -5,7 +5,7 @@
 ## 1. 專案定位與執行環境
 - **純前端、零建置、零執行期依賴**：原生瀏覽器 ES Modules（`<script type="module">`），直接開靜態伺服器（`python3 -m http.server 8080`）即可運行。
 - **CSS 規則（重要）**：`tailwind.min.css` 為**預編譯靜態檔**，專案沒有 Tailwind CLI 建置流程。新增自訂樣式、主題色或動畫請一律寫在 `css/app.css`，**切勿假設未編譯過的 Tailwind 任意值類別（arbitrary classes）會生效**。
-- **測試環境**：Node.js 18+ 原生 `node:test`，執行 `npm test`（目前 13 個測試檔、111 項測試）。
+- **測試環境**：Node.js 18+ 原生 `node:test`，執行 `npm test`（目前 13 個測試檔、124 項測試）。
 
 ## 2. 模組地圖與核心資料流
 資料流向：`state.js`（單一狀態源）→ `prompt-builder.js`（提示詞組裝＋XML 解析）→ `story-engine.js`（串流協調與自動同步）→ `providers/*`（各家 API 實作）→ `storage.js`（分離持久化）。
@@ -22,7 +22,9 @@
 | `js/timeline.js` | 存檔快照（含 `actId`/`actTitle`）、跨幕還原確認、刪除前自動備份、回朔、撤銷、分支對比與跨幕全文搜尋 |
 | `js/cloud-sync.js` | GitHub Secret Gist 私人備份、合併計畫（`planCloudMerge`）與衝突處理 |
 | `js/providers/*` | `stream-utils.js`（SSE 讀取、429/503 重試退避、逾時守衛）、`error-utils.js`、各供應商實作（`gemini`/`groq`/`openai`/`claude`/`xai`/`mock`） |
-| `js/app.js` | DOM 渲染、事件綁定、主題切換（記憶上次深／淺色預設）、快速模型切換、跨幕搜尋與啟動流程 |
+| `js/app.js` | 精簡啟動入口（初始化狀態、註冊引擎與時間軸 hooks、觸發首屏渲染與事件綁定） |
+| `js/ui/*` | UI 模組化層：`dom.js`、`feedback.js`（`refreshIcons`／Toast／彈窗）、`render.js`、`bindings.js`、`ai-settings.js`、`avatar-picker.js`、`model-guide.js` |
+| `js/vendor/lucide.min.js` | 本地化 Lucide 圖示庫（完全脫離外部 CDN） |
 
 ## 3. AI 輸出 XML 契約（修改提示詞或解析器時必須同步維護）
 `js/prompt-builder.js` 依賴以下 6 組標籤，改動任何標籤格式都須同步更新 `extractLiveStreamPreview`、`parseAiOutput` 與 `tests/parser.test.js`：
@@ -40,13 +42,14 @@
 - **時間軸資料安全**：會改動或刪減對話的操作（回朔、撤銷、還原快照、刪除訊息）皆須先呼叫 `createSnapshotRecord` 自動備份。
 - **人物角色約定**：`script.characters[0]` 永遠代表主角；「鎖定狀態與服裝（`statusLocked`）」仍須允許 `active`（在場／離場）同步；`relationship` 僅適用於非主角。
 
-## 5. 已知延後項目（未經明確指示勿擅自大改）
-- **不要擅自拆分 `js/app.js`、批量移除 `css/app.css` 的 `!important` 或大幅改寫 `index.html` 的 CSP**：這三項已排定留待未來 UI 大改版一併處理，避免無預警引發大面積回歸。
+## 5. 架構與樣式邊界（請持續遵守）
+- **嚴格 CSP 與零內聯樣式**：`index.html` 已收緊為 `script-src 'self'` 且 `style-src` 不含 `'unsafe-inline'`，禁止在 HTML 或 JS 模板中寫入內聯 `style="..."` 屬性（動態排版改用 CSS class 或 DOM `.style` 屬性）。
+- **零 `!important` 原則**：`css/app.css` 已全面移除 `!important`，新增覆蓋樣式請以合理選擇器權重處理，避免重新引入 `!important`。
 - **維持既有 `tests/` 相容性**：不要破壞既有測試對提示詞關鍵欄位（如 `【主角／玩家】`、`核對所有在場角色的精確位置與相對距離`、`外觀：`、`性格：` 等）的斷言。
 
 ## 6. 修改後的必做驗收
 每次改動完成後，請務必執行以下檢查並確認 0 錯誤：
 ```bash
-node --check js/*.js js/providers/*.js
+node --check js/*.js js/providers/*.js js/ui/*.js
 npm test
 ```

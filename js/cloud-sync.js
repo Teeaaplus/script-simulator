@@ -15,7 +15,7 @@ const SENSITIVE_KEYS = new Set([
   'persistToken'
 ]);
 
-function stripSensitiveKeys(node) {
+export function stripSensitiveKeys(node) {
   if (Array.isArray(node)) {
     for (const item of node) stripSensitiveKeys(item);
     return node;

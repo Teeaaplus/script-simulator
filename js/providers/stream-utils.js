@@ -46,6 +46,31 @@ export function createStreamGuard(timeoutMs = 25000) {
 
 export const DEFAULT_AUX_TIMEOUT_MS = 45000;
 
+// 429/503/5xx 重試共用：讀 Retry-After（秒或 HTTP 日期），否則回 fallback。
+// 傳 Response 會先讀 retry-after 標頭；傳字串則直接解析該值。
+// 與 groq.js 的 parseRetryAfterMs 同一規則，抽到這裡讓 OpenAI 相容路徑、Claude 與 fetchWithRateLimitRetry 共用。
+export function parseRetryAfterMs(resOrHeader, fallbackMs = null) {
+  const raw = typeof resOrHeader === 'string' ? resOrHeader : resOrHeader?.headers?.get?.('retry-after');
+  if (!raw) return fallbackMs;
+  const trimmed = String(raw).trim();
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(15000, Math.max(500, Math.round(seconds * 1000)));
+  const targetMs = Date.parse(trimmed);
+  if (Number.isFinite(targetMs)) {
+    const diff = targetMs - Date.now();
+    if (diff > 0) return Math.min(15000, Math.max(500, diff));
+  }
+  return fallbackMs;
+}
+
+export function isRetryableApiStatus(status) {
+  return status === 429 || status === 503 || status >= 500;
+}
+
+export function retryDelayMs(res, attempt) {
+  return Math.min(5000, parseRetryAfterMs(res) || 1200 * Math.pow(2, attempt));
+}
+
 export async function fetchWithTimeout(
   url,
   options = {},
@@ -164,21 +189,6 @@ export function recoverAbortedOrThrow({ err, guard, script, rawContent, reasonin
   }
   if (guard.isTimedOut()) throw new Error(timeoutMsg);
   throw err;
-}
-
-export function parseRetryAfterMs(headerVal, fallbackMs = 1500) {
-  if (!headerVal) return fallbackMs;
-  const trimmed = String(headerVal).trim();
-  const seconds = Number(trimmed);
-  if (Number.isFinite(seconds) && seconds >= 0) {
-    return Math.min(15000, Math.max(500, Math.round(seconds * 1000)));
-  }
-  const targetMs = Date.parse(trimmed);
-  if (Number.isFinite(targetMs)) {
-    const diff = targetMs - Date.now();
-    if (diff > 0) return Math.min(15000, Math.max(500, diff));
-  }
-  return fallbackMs;
 }
 
 export function sleepWithAbort(ms, signal) {

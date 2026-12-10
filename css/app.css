@@ -19,6 +19,33 @@
   --ui-dialogue: #a5b4fc;
 }
 
+/* CSP-safe replacements for removed inline styles (no style attributes remain
+   in index.html or JS templates; dynamic widths/positions still use CSSOM). */
+#storageUsageBar {
+  width: 0;
+}
+
+.border-ui {
+  border-color: var(--ui-border);
+}
+
+.border-accent {
+  border-color: var(--ui-accent-border);
+}
+
+.surface-preset-btn[data-surface-preset="midnight"] .theme-dot { background: #0d1017; }
+.surface-preset-btn[data-surface-preset="obsidian"] .theme-dot { background: #070709; }
+.surface-preset-btn[data-surface-preset="sepia-dark"] .theme-dot { background: #1c1917; }
+.surface-preset-btn[data-surface-preset="slate-light"] .theme-dot { background: #f8fafc; }
+.surface-preset-btn[data-surface-preset="parchment"] .theme-dot { background: #f4efe6; }
+
+.accent-swatch[data-accent-swatch="#6366f1"] { background: #6366f1; }
+.accent-swatch[data-accent-swatch="#10b981"] { background: #10b981; }
+.accent-swatch[data-accent-swatch="#f59e0b"] { background: #f59e0b; }
+.accent-swatch[data-accent-swatch="#f43f5e"] { background: #f43f5e; }
+.accent-swatch[data-accent-swatch="#06b6d4"] { background: #06b6d4; }
+.accent-swatch[data-accent-swatch="#8b5cf6"] { background: #8b5cf6; }
+
 html, body {
   margin: 0;
   padding: 0;
@@ -30,53 +57,62 @@ html, body {
   overscroll-behavior: none;
 }
 
+/* Theme overrides. No !important here on purpose: app.css loads after
+   tailwind.min.css, so at equal specificity (single class, 0-1-0) these
+   rules already win ties against Tailwind utilities. The one exception is
+   .ui-input, doubled below — see the note there. */
 body {
   font-family: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   position: fixed;
   inset: 0;
-  background-color: var(--ui-canvas) !important;
-  color: var(--ui-text) !important;
+  background-color: var(--ui-canvas);
+  color: var(--ui-text);
 }
 
 .ui-canvas {
-  background-color: var(--ui-canvas) !important;
-  color: var(--ui-text) !important;
+  background-color: var(--ui-canvas);
+  color: var(--ui-text);
 }
 
 .ui-surface {
-  background-color: var(--ui-surface) !important;
-  border-color: var(--ui-border) !important;
-  color: var(--ui-text) !important;
+  background-color: var(--ui-surface);
+  border-color: var(--ui-border);
+  color: var(--ui-text);
 }
 
 .ui-card {
-  background-color: var(--ui-card) !important;
-  border-color: var(--ui-border) !important;
+  background-color: var(--ui-card);
+  border-color: var(--ui-border);
 }
 
 .ui-card-head {
-  background-color: var(--ui-card-head) !important;
-  border-color: var(--ui-border) !important;
+  background-color: var(--ui-card-head);
+  border-color: var(--ui-border);
 }
 
-.ui-input {
-  background-color: var(--ui-input) !important;
-  border-color: var(--ui-border) !important;
-  color: var(--ui-text) !important;
+/* Doubled class (0-2-0) instead of !important: #btnUiSettings carries
+   hover:bg-slate-500/15, which compiles to a 0-2-0 selector and would beat
+   a plain .ui-input on hover, showing a slate tint. Tied at 0-2-0, this
+   rule wins because app.css loads after tailwind.min.css — hover shows no
+   background change, exactly as before. */
+.ui-input.ui-input {
+  background-color: var(--ui-input);
+  border-color: var(--ui-border);
+  color: var(--ui-text);
 }
 
 .btn-accent {
-  background-color: var(--ui-accent) !important;
-  color: #ffffff !important;
+  background-color: var(--ui-accent);
+  color: #ffffff;
 }
 .btn-accent:hover:not(:disabled) {
   filter: brightness(1.08);
 }
 
 .pill-accent {
-  background-color: var(--ui-accent-soft) !important;
-  border-color: var(--ui-accent-border) !important;
-  color: var(--ui-accent) !important;
+  background-color: var(--ui-accent-soft);
+  border-color: var(--ui-accent-border);
+  color: var(--ui-accent);
 }
 
 .dialogue-quote {
@@ -98,11 +134,14 @@ body {
     flex-shrink: 0;
     transition: width 0.2s ease, opacity 0.18s ease, transform 0.2s ease;
   }
+  /* No !important needed: #leftSidebar.desktop-collapsed is 1-1-0 (ID +
+     class), already above the w-[310px]/sm:w-[340px]/border-r utilities
+     (0-1-0) and the #leftSidebar width rule (1-0-0). */
   #leftSidebar.desktop-collapsed {
-    width: 0 !important;
-    min-width: 0 !important;
-    border-width: 0 !important;
-    overflow: hidden !important;
+    width: 0;
+    min-width: 0;
+    border-width: 0;
+    overflow: hidden;
     opacity: 0;
     pointer-events: none;
   }

@@ -75,8 +75,8 @@ node --test tests/*.test.js
 ## 隱私與安全設計
 
 - **金鑰分流與不落地預設**：各供應商與 OpenAI 相容 `Base URL` 的 API Key 皆獨立儲存，切換站點不混用；API Key 與 GitHub Gist Token 預設僅暫存於目前分頁的 `sessionStorage`（關閉分頁即清除），需長期保留才手動勾選寫入 `localStorage`。
-- **零機密雲端備份與去敏還原**：GitHub Secret Gist 同步強制建立私密 Gist（`public: false`），並在序列化前遞迴移除所有 API Key 與 Token 欄位；本機儲存損壞時下載原始備份亦會先執行去敏／遮蔽處理。
-- **前端防護**：採用預編譯本地 `./tailwind.min.css`、設定 `Content-Security-Policy` 與 `no-referrer`、Lucide CDN 啟用 `sha384` SRI 驗證、相容端點強制 `https://`，所有文本輸出與 JSON 匯入（上限 5 MB）皆經轉義與結構消毒。
+- **零機密雲端備份與去敏還原**：匯出 JSON 與 GitHub Secret Gist 同步皆強制建立私密 Gist（`public: false`），並在序列化前遞迴移除所有 API Key 與 Token 欄位；本機儲存損壞時下載原始備份亦會先執行去敏／遮蔽處理。
+- **前端防護**：採用預編譯本地 `./tailwind.min.css`、Lucide 改由本地 `js/vendor/lucide.min.js` 載入（無外部 CDN）、設定 `Content-Security-Policy`（`script-src 'self'`，`style-src` 不含 `unsafe-inline`）與 `no-referrer`、相容端點強制 `https://`，所有文本輸出與 JSON 匯入（上限 5 MB）皆經轉義與結構消毒。
 
 ## 專案結構
 
@@ -92,15 +92,25 @@ script-simulator/
 ├── css/
 │   └── app.css                 # 主題色票、閱讀排版、人物卡配色與動畫
 ├── js/
-│   ├── app.js                  # 主控制器：渲染、主題偏好、彈窗、快切與事件綁定
+│   ├── app.js                  # 啟動入口：初始化狀態、串接 hooks 並綁定事件
 │   ├── state.js                # 預設劇本、多幕與摘要分頁狀態管理、工具函式
-│   ├── storage.js              # 本機／分頁隔離儲存、匯入消毒、去敏匯出與容量監控
-│   ├── story-engine.js         # 串流協調器、多引擎分派、摘要與狀態同步
-│   ├── character-manager.js    # 角色 CRUD、排序、自動登場與狀態／關係更新
+│   ├── storage.js              # 本機／分頁隔離儲存（含節流寫入）、匯入消毒與去敏匯出
+│   ├── story-engine.js         # 串流協調器、多引擎分派、Token 規格估算與狀態同步
+│   ├── character-manager.js    # 角色 CRUD、排序、自動登場與暫態高亮管理
 │   ├── prompt-builder.js       # 系統提示詞模板、串流預覽與 XML 標籤解析
 │   ├── timeline.js             # 分支快照、跨幕搜尋、回朔、撤銷與分支對比
 │   ├── cloud-sync.js           # GitHub Secret Gist 私人雲端備份與還原
 │   ├── export.js               # Markdown 小說匯出、檔案下載與剪貼簿工具
+│   ├── ui/                     # UI 模組化層（DOM、回饋、渲染、事件、設定與指南）
+│   │   ├── dom.js              # DOM 查詢與基礎工具
+│   │   ├── feedback.js         # Toast、彈窗開關、確認框與 Lucide 圖示刷新
+│   │   ├── render.js           # 主畫面、角色卡、線索、快照與主題／字體渲染
+│   │   ├── bindings.js         # 全域事件綁定、快捷鍵、跨幕搜尋與多幕切換
+│   │   ├── ai-settings.js      # AI 供應商／模型設定、快速切換與自訂端點管理
+│   │   ├── avatar-picker.js    # 角色頭像 Emoji 分類選擇器
+│   │   └── model-guide.js      # 免費與主力模型設定教學與一鍵套用
+│   ├── vendor/
+│   │   └── lucide.min.js       # 本地化 Lucide 圖示庫（無外部 CDN 依賴）
 │   └── providers/
 │       ├── stream-utils.js     # 共用 SSE 串流讀取、429/503 重試退避與逾時守衛
 │       ├── error-utils.js      # API／串流錯誤解析與中文原因分類
@@ -110,7 +120,7 @@ script-simulator/
 │       ├── claude.js           # Anthropic Claude 原生 Messages 串流
 │       ├── xai.js              # xAI Grok 串流介面
 │       └── mock.js             # 內建離線模擬引擎
-└── tests/                      # 13 個測試檔、共 111 項 Node 原生單元測試
+└── tests/                      # 13 個測試檔、共 124 項 Node 原生單元測試
     ├── acts.test.js            # 多幕章節遷移、切換與刪除
     ├── backlog-v3.test.js      # 跨幕快照防呆、刪除備份、重試退避、去敏與人設模板
     ├── character.test.js       # 角色排序、自動登場與狀態／服裝／位置同步

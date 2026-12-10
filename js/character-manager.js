@@ -273,6 +273,13 @@ export function toggleCharacterActive(script, charId) {
   const c = script.characters.find(x => x.id === charId);
   if (!c) return null;
   c.active = !c.active;
+  if (!c.active) {
+    delete c.isNew;
+    delete c.statusUpdated;
+    delete c.outfitUpdated;
+    delete c.locationUpdated;
+    delete c.relationshipUpdated;
+  }
   return c;
 }
 

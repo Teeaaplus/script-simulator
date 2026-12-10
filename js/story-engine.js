@@ -1081,6 +1081,7 @@ export async function triggerAiResponse() {
       directorIdeas: result.directorIdeas,
       usedModel: result.usedModel || '',
       usage: computedUsage,
+      ...(result.debugNotes ? { debugNotes: result.debugNotes } : {}),
       timestamp: nowTimeStr()
     });
     const hadPrevHighlights = clearCharacterTransientHighlights(script);
