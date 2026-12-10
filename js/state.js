@@ -641,6 +641,7 @@ export function ensureScriptActs(script) {
       id: 'act-1',
       title: '第一幕',
       scene: String(script.currentScene || ''),
+      sceneLayout: String(script.sceneLayout || '').slice(0, 300),
       messages: Array.isArray(script.messages) ? script.messages : [],
       snapshots: Array.isArray(script.snapshots) ? script.snapshots : []
     };
@@ -662,6 +663,7 @@ export function ensureScriptActs(script) {
           id,
           title: String(a.title || '').trim().slice(0, 60) || formatActTitle(idx + 1),
           scene: String(a.scene || '').slice(0, 200),
+          sceneLayout: String(a.sceneLayout || '').slice(0, 300),
           messages: Array.isArray(a.messages) ? a.messages : [],
           snapshots: Array.isArray(a.snapshots) ? a.snapshots : []
         };
@@ -691,6 +693,7 @@ function bindActiveActToScript(script, act) {
     act.scene = act.title;
   }
   script.currentScene = act.scene || '';
+  script.sceneLayout = String(act.sceneLayout || '');
   script.messages = Array.isArray(act.messages) ? act.messages : (act.messages = []);
   script.snapshots = Array.isArray(act.snapshots) ? act.snapshots : (act.snapshots = []);
   return act;
@@ -705,6 +708,7 @@ export function syncActiveActFromScript(script) {
   const active = script.acts.find(a => a.id === script.activeActId) || script.acts[0];
   script.activeActId = active.id;
   active.scene = String(script.currentScene || '').slice(0, 200);
+  active.sceneLayout = String(script.sceneLayout || '').slice(0, 300);
   active.messages = Array.isArray(script.messages) ? script.messages : [];
   active.snapshots = Array.isArray(script.snapshots) ? script.snapshots : [];
   script.messages = active.messages;

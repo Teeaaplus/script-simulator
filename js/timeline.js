@@ -1,5 +1,5 @@
 // Timeline, snapshot branching, rewind, undo, and message deletion
-import { getActiveScript, runtime, uid, nowTimeStr } from './state.js';
+import { getActiveScript, getActiveAct, runtime, uid, nowTimeStr } from './state.js';
 import { saveState } from './storage.js';
 
 const timelineHooks = {
@@ -17,12 +17,14 @@ export function setTimelineHooks(hooks = {}) {
 
 // Pure testable helpers
 export function createSnapshotRecord(script, label = '') {
+  const activeAct = Array.isArray(script?.acts) && script.acts.length > 0 ? getActiveAct(script) : null;
   const snap = {
     id: uid('snap'),
     label: label || `手動存檔（共 ${script.messages.length} 則紀錄）`,
     createdAt: nowTimeStr(),
     currentScene: script.currentScene,
     messageCount: script.messages.length,
+    ...(activeAct ? { actId: activeAct.id, actTitle: activeAct.title } : {}),
     messages: JSON.parse(JSON.stringify(script.messages)),
     ...(Array.isArray(script.characters) ? { characters: JSON.parse(JSON.stringify(script.characters)) } : {}),
     ...(Array.isArray(script.clues) ? { clues: JSON.parse(JSON.stringify(script.clues)) } : {})
@@ -124,10 +126,12 @@ export function deleteMessage(msgId) {
   const script = getActiveScript();
   const idx = script.messages.findIndex(m => m.id === msgId);
   if (idx === -1) return;
+  createSnapshotRecord(script, `刪除前自動備份（第 ${idx + 1} 則）`);
   script.messages.splice(idx, 1);
   saveState();
   timelineHooks.renderMessages();
-  timelineHooks.showToast('已刪除該則紀錄', 'info');
+  timelineHooks.renderSnapshots();
+  timelineHooks.showToast('已刪除該則紀錄（刪除前已自動備份至存檔點）', 'info');
 }
 
 export function restoreSnapshot(snapId) {
@@ -135,9 +139,16 @@ export function restoreSnapshot(snapId) {
   const snap = script.snapshots.find(s => s.id === snapId);
   if (!snap) return;
 
+  const activeAct = Array.isArray(script?.acts) && script.acts.length > 0 ? getActiveAct(script) : null;
+  const isCrossAct = Boolean(snap.actId && activeAct?.id && snap.actId !== activeAct.id);
+  const confirmTitle = isCrossAct ? '跨幕恢復存檔分支？' : '恢復此存檔分支？';
+  const confirmMsg = isCrossAct
+    ? `⚠️ 此存檔屬於「${snap.actTitle || '其他幕次'}」，目前位於「${activeAct.title}」。確定要將目前這一幕的劇情替換為「${snap.label}」（${snap.messageCount} 則紀錄）嗎？您目前的進度仍會先自動備份。`
+    : `將把目前劇情替換為「${snap.label}」（${snap.messageCount} 則紀錄）。您目前的進度會先自動備份。`;
+
   timelineHooks.openConfirm(
-    '恢復此存檔分支？',
-    `將把目前劇情替換為「${snap.label}」（${snap.messageCount} 則紀錄）。您目前的進度會先自動備份。`,
+    confirmTitle,
+    confirmMsg,
     () => {
       timelineHooks.abortActiveGeneration();
       applyRestoreSnapshot(script, snapId);
@@ -180,4 +191,37 @@ export function compareSnapshotWithCurrent(script, snapId) {
     currentLatestPreview: lastCur ? String(lastCur.content || '').slice(0, 72) : '（無紀錄）',
     snapshotLatestPreview: lastSnap ? String(lastSnap.content || '').slice(0, 72) : '（無紀錄）'
   };
+}
+
+export function searchMessagesAcrossActs(script, query, maxResults = 60) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!script || !q) return [];
+  const acts = Array.isArray(script.acts) && script.acts.length > 0
+    ? script.acts
+    : [{ id: script.activeActId || 'act_default', title: '第一幕', messages: Array.isArray(script.messages) ? script.messages : [] }];
+  const results = [];
+  for (const act of acts) {
+    const msgs = Array.isArray(act.messages) ? act.messages : [];
+    for (let i = 0; i < msgs.length; i++) {
+      const m = msgs[i];
+      if (!m || m.isError) continue;
+      const text = String(m.content || '');
+      const idx = text.toLowerCase().indexOf(q);
+      if (idx === -1) continue;
+      const start = Math.max(0, idx - 28);
+      const end = Math.min(text.length, idx + q.length + 52);
+      const excerpt = (start > 0 ? '…' : '') + text.slice(start, end).replace(/\s+/g, ' ') + (end < text.length ? '…' : '');
+      results.push({
+        actId: act.id,
+        actTitle: act.title || '第一幕',
+        msgId: m.id,
+        msgIndex: i,
+        role: m.role || 'ai',
+        timestamp: m.timestamp || '',
+        excerpt
+      });
+      if (results.length >= maxResults) return results;
+    }
+  }
+  return results;
 }

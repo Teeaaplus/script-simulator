@@ -106,6 +106,11 @@ export function previewCharacterStateSync(script, updates, { respectLock = false
     const nextLocation = rawLocation || prevLocation;
     const locationChanged = Boolean(rawLocation && nextLocation !== prevLocation);
 
+    const prevRelationship = target.relationship || '';
+    const rawRelationship = locked ? '' : (typeof u.relationship === 'string' ? u.relationship.trim().slice(0, 150) : '');
+    const nextRelationship = rawRelationship || prevRelationship;
+    const relationshipChanged = Boolean(rawRelationship && nextRelationship !== prevRelationship);
+
     const prevActive = target.active !== false;
     const parsedActive = parseOptionalActive(u.active);
     const nextActive = typeof parsedActive === 'boolean' ? parsedActive : prevActive;
@@ -132,7 +137,7 @@ export function previewCharacterStateSync(script, updates, { respectLock = false
     const motivationChanged = nextMotivation !== prevMotivation;
 
     if (
-      !statusChanged && !outfitChanged && !locationChanged && !activeChanged && !motivationChanged &&
+      !statusChanged && !outfitChanged && !locationChanged && !relationshipChanged && !activeChanged && !motivationChanged &&
       !roleDiff.changed && !appDiff.changed && !phyDiff.changed && !traitsDiff.changed
     ) {
       continue;
@@ -144,6 +149,7 @@ export function previewCharacterStateSync(script, updates, { respectLock = false
       prevStatus, nextStatus, statusChanged,
       prevOutfit, nextOutfit, outfitChanged,
       prevLocation, nextLocation, locationChanged,
+      prevRelationship, nextRelationship, relationshipChanged,
       prevActive, nextActive, activeChanged,
       prevRole: roleDiff.prev, nextRole: roleDiff.next, roleChanged: roleDiff.changed,
       prevAppearance: appDiff.prev, nextAppearance: appDiff.next, appearanceChanged: appDiff.changed,
@@ -174,6 +180,10 @@ export function applyCharacterStateSync(script, updates, options = {}) {
       target.location = ch.nextLocation;
       target.locationUpdated = true;
     }
+    if (ch.relationshipChanged) {
+      target.relationship = ch.nextRelationship;
+      target.relationshipUpdated = true;
+    }
     if (ch.activeChanged) target.active = ch.nextActive;
     if (ch.roleChanged) target.role = ch.nextRole;
     if (ch.appearanceChanged) target.appearance = ch.nextAppearance;
@@ -190,6 +200,7 @@ export function applyCharacterStatusUpdates(script, updates) {
     delete c.statusUpdated;
     delete c.outfitUpdated;
     delete c.locationUpdated;
+    delete c.relationshipUpdated;
   });
   return applyCharacterStateSync(script, updates, { respectLock: true, includeMotivation: false }).map(ch => ({
     id: ch.id,
@@ -200,6 +211,8 @@ export function applyCharacterStatusUpdates(script, updates) {
     outfit: ch.nextOutfit,
     prevLocation: ch.prevLocation,
     location: ch.nextLocation,
+    prevRelationship: ch.prevRelationship,
+    relationship: ch.nextRelationship,
     prevActive: ch.prevActive,
     active: ch.nextActive,
     activeChanged: ch.activeChanged
@@ -226,6 +239,7 @@ export function insertNewCharactersBelowProtagonist(script, newCharacters) {
       physique: nc.physique || '',
       outfit: nc.outfit || '',
       location: nc.location || '',
+      relationship: nc.relationship || '',
       status: nc.status || '剛登場',
       traits: nc.traits || '',
       motivation: nc.motivation || '',
@@ -256,6 +270,7 @@ export function upsertCharacter(script, payload) {
     physique: (payload.physique || '').trim(),
     outfit: (payload.outfit || '').trim(),
     location: (payload.location || '').trim(),
+    relationship: (payload.relationship || '').trim(),
     status: (payload.status || '').trim(),
     traits: (payload.traits || '').trim(),
     motivation: (payload.motivation || '').trim(),

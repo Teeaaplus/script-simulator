@@ -2,7 +2,7 @@
 import { appState, resolveApiKeyForConfig, defaultModelForBaseUrl, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
 import { createApiError, createStreamError } from './error-utils.js';
-import { createStreamGuard, readSseStream, recoverAbortedOrThrow } from './stream-utils.js';
+import { createStreamGuard, readSseStream, recoverAbortedOrThrow, fetchWithRateLimitRetry } from './stream-utils.js';
 import { isGroqBaseUrl, callRealGroq } from './groq.js';
 
 export async function callRealOpenAI(script, overrides = {}, { updateStreamingDraft = () => {} } = {}) {
@@ -37,12 +37,25 @@ export async function callRealOpenAI(script, overrides = {}, { updateStreamingDr
   let reasoning = '';
 
   try {
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model, messages: msgs, temperature: Number(cfg.temperature) || 0.8, stream: true }),
-      signal: guard.signal
-    });
+    const res = await fetchWithRateLimitRetry(
+      () => fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({ model, messages: msgs, temperature: Number(cfg.temperature) || 0.8, stream: true }),
+        signal: guard.signal
+      }),
+      {
+        maxRetries: 2,
+        signal: guard.signal,
+        onRetry: ({ attempt, maxRetries, status, delayMs }) => {
+          guard.resetTimeout();
+          updateStreamingDraft({
+            model,
+            statusText: `${providerLabel} 暫時限流 (${status})，${(delayMs / 1000).toFixed(1)} 秒後自動重試 (${attempt}/${maxRetries})...`
+          });
+        }
+      }
+    );
 
     if (!res.ok) {
       throw createApiError(`${providerLabel} API 錯誤`, res.status, await res.text().catch(() => ''), { model });

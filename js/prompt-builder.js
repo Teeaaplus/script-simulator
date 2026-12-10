@@ -16,6 +16,7 @@ const CHAR_FIELD_LABELS = [
   ['physique', '身材'],
   ['outfit', '服裝'],
   ['location', '位置'],
+  ['relationship', '與主角關係'],
   ['status', '狀態'],
   ['traits', '性格'],
   ['motivation', '動機']
@@ -82,12 +83,12 @@ export function buildSystemPrompt(script, options = {}) {
     ? `；若劇情以第一人稱「我」描寫主角換裝或狀態變化，也請使用角色名「${protagonist.name}」一併更新`
     : '';
   const formatRules = [
-    '請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（先核對所有在場角色的精確位置與相對距離，確認互動、視線與移動合理不瞬移；再分析玩家意圖、各角色內心動機與戲劇張力）。',
+    '請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（先核對所有在場角色的精確位置與相對距離，並對照【本幕空間格局】嚴禁憑空變出不存在的房間或出口，確認互動、視線與移動合理不瞬移；再分析玩家意圖、各角色與主角關係、內心動機與戲劇張力）。',
     `在 </thinking> 之後，直接輸出沉浸式正文劇情（繁體中文），${lengthRule}。`,
-    '若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","appearance":"外表特徵","physique":"身材體態","outfit":"當前服裝","location":"目前站位或所在位置","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。'
+    '若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","appearance":"外表特徵","physique":"身材體態","outfit":"當前服裝","location":"目前站位或所在位置","relationship":"與主角的關係或態度（非主角填寫）","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。'
   ];
   if (autoStatus) {
-    formatRules.push(`若本輪劇情推進或場景切換後，既有角色的「在場狀態」（離開現場填 false；進場填 true）、「所在位置／站位」（如走到門外、退至窗邊、坐到桌對面）、「當前狀態／情緒」或「當前服裝」（如換裝、淋濕、破損、配戴新物件）發生了變化，請在正文後附加 <character_updates>[{"name":"角色名","active":true,"location":"更新後的站位或相對位置（有變化再填）","status":"更新後的簡短狀態與情緒（有變化再填）","outfit":"更新後的服裝（有變化再填）"}]</character_updates>（必須為合法 JSON 陣列，active 僅在有進出場變化時填布林值 true/false；僅列出本輪確實有變化的既有角色與欄位，若無變化則省略此標籤${protagOutfitHint}${lockedNames.length > 0 ? `；以下角色已鎖定狀態與服裝請勿更新：${lockedNames.join('、')}` : ''}）。`);
+    formatRules.push(`若本輪劇情推進或場景切換後，既有角色的「在場狀態」（離開現場填 false；進場填 true）、「所在位置／站位」（如走到門外、退至窗邊、坐到桌對面）、「與主角關係」（如態度軟化、產生猜忌、結為同盟）、「當前狀態／情緒」或「當前服裝」（如換裝、淋濕、破損、配戴新物件）發生了變化，請在正文後附加 <character_updates>[{"name":"角色名","active":true,"location":"更新後的站位或相對位置（有變化再填）","relationship":"更新後的與主角關係（有變化再填）","status":"更新後的簡短狀態與情緒（有變化再填）","outfit":"更新後的服裝（有變化再填）"}]</character_updates>（必須為合法 JSON 陣列，active 僅在有進出場變化時填布林值 true/false；僅列出本輪確實有變化的既有角色與欄位，若無變化則省略此標籤${protagOutfitHint}${lockedNames.length > 0 ? `；以下角色已鎖定狀態與服裝請勿更新：${lockedNames.join('、')}` : ''}）。`);
   }
   const clueCount = Array.isArray(script.clues) ? script.clues.length : 0;
   if (autoClues) {
@@ -130,7 +131,8 @@ ${activeSnapshots}${lastAiExcerpt ? `\n- 上一段劇情尾聲（請直接由此
   return `你是一位頂尖的互動文字劇本主持人（GM）與小說作家。請嚴格根據以下即時劇本設定與人物狀態推進故事。敘事必須緊扣【當前場景】、【前情提要】與【關鍵線索 / 劇情變數】，嚴禁遺忘已發生的劇情或與前文矛盾。
 
 【劇本名稱】${script.title}（${script.genre}）
-【當前場景】${script.currentScene}
+【當前場景】${script.currentScene}${script.sceneLayout && String(script.sceneLayout).trim() ? `
+【本幕空間格局】${String(script.sceneLayout).trim()}` : ''}
 【世界觀與劇情背景】
 ${script.worldview}
 
@@ -378,6 +380,7 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
           physique: String(c.physique || '').trim().slice(0, 200),
           outfit: String(c.outfit || '').trim().slice(0, 300),
           location: String(c.location || '').trim().slice(0, 150),
+          relationship: String(c.relationship || '').trim().slice(0, 150),
           status: String(c.status || '剛登場').trim(),
           traits: String(c.traits || '').trim(),
           motivation: String(c.motivation || '').trim(),
@@ -400,9 +403,10 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
           if (typeof c.status === 'string' && c.status.trim()) entry.status = c.status.trim().slice(0, 120);
           if (typeof c.outfit === 'string' && c.outfit.trim()) entry.outfit = c.outfit.trim().slice(0, 300);
           if (typeof c.location === 'string' && c.location.trim()) entry.location = c.location.trim().slice(0, 150);
+          if (typeof c.relationship === 'string' && c.relationship.trim()) entry.relationship = c.relationship.trim().slice(0, 150);
           return entry;
         })
-        .filter(e => Boolean(e.status || e.outfit || e.location || typeof e.active === 'boolean'));
+        .filter(e => Boolean(e.status || e.outfit || e.location || e.relationship || typeof e.active === 'boolean'));
     }
     content = updateRes.rest;
   }

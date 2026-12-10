@@ -2,7 +2,7 @@
 import { appState, resolveApiKeyForConfig, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
 import { createApiError, createStreamError } from './error-utils.js';
-import { createStreamGuard, readSseStream, recoverAbortedOrThrow } from './stream-utils.js';
+import { createStreamGuard, readSseStream, recoverAbortedOrThrow, fetchWithRateLimitRetry } from './stream-utils.js';
 
 export function normalizeClaudeMessages(rawSlice, hasOlderHistory = false) {
   const normalized = [];
@@ -23,8 +23,12 @@ export function normalizeClaudeMessages(rawSlice, hasOlderHistory = false) {
     }];
   }
   if (normalized[0].role === 'assistant') {
-    if (hasOlderHistory && normalized.length > 1) normalized.shift();
-    else normalized.unshift({ role: 'user', content: '（以下為劇本既有開場段落，請作為前文背景承接，勿重複開場）' });
+    normalized.unshift({
+      role: 'user',
+      content: hasOlderHistory
+        ? '（以下為前文延續段落，請作為前文背景承接）'
+        : '（以下為劇本既有開場段落，請作為前文背景承接，勿重複開場）'
+    });
   }
   if (normalized[normalized.length - 1].role === 'assistant') {
     normalized.push({ role: 'user', content: '請承接上述劇情繼續自然推進下一段發展。' });
@@ -49,23 +53,36 @@ export async function callRealClaude(script, { updateStreamingDraft }) {
   let reasoning = '';
 
   try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true'
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 4096,
-        system: buildSystemPrompt(script, { targetModel: model }),
-        messages: normalizedMsgs,
-        stream: true
+    const res = await fetchWithRateLimitRetry(
+      () => fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 4096,
+          system: buildSystemPrompt(script, { targetModel: model }),
+          messages: normalizedMsgs,
+          stream: true
+        }),
+        signal: guard.signal
       }),
-      signal: guard.signal
-    });
+      {
+        maxRetries: 2,
+        signal: guard.signal,
+        onRetry: ({ attempt, maxRetries, status, delayMs }) => {
+          guard.resetTimeout();
+          updateStreamingDraft({
+            model,
+            statusText: `Claude 暫時限流 (${status})，${(delayMs / 1000).toFixed(1)} 秒後自動重試 (${attempt}/${maxRetries})...`
+          });
+        }
+      }
+    );
 
     if (!res.ok) {
       throw createApiError('Claude API 錯誤', res.status, await res.text().catch(() => ''), { model });

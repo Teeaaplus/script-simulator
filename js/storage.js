@@ -49,9 +49,47 @@ const safeRun = (fn, fallback = undefined) => {
   try { return fn(); } catch { return fallback; }
 };
 
+export function computeUtf8ByteSize(str) {
+  const s = String(str || '');
+  if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s).length;
+  if (typeof Blob !== 'undefined') return new Blob([s]).size;
+  return s.length * 2;
+}
+
+const SENSITIVE_RAW_KEYS = new Set([
+  'apiKey', 'apiKeys', 'apiKeysByBaseUrl', 'token', 'githubToken', 'cloudToken', 'secret'
+]);
+
+function stripSensitiveDeep(value) {
+  if (Array.isArray(value)) return value.map(stripSensitiveDeep);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (SENSITIVE_RAW_KEYS.has(k)) continue;
+      out[k] = stripSensitiveDeep(v);
+    }
+    return out;
+  }
+  return value;
+}
+
+export function sanitizeRawStorageForExport(rawStr) {
+  const raw = String(rawStr || '');
+  try {
+    const parsed = JSON.parse(raw);
+    const cleaned = stripSensitiveDeep(parsed);
+    return { text: JSON.stringify(cleaned, null, 2), sanitized: true };
+  } catch {
+    const redacted = raw
+      .replace(/"(apiKey|token|githubToken|cloudToken|secret)"\s*:\s*"[^"]*"/gi, '"$1":"[REDACTED]"')
+      .replace(/(sk-[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{20,}|gsk_[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9_-]{12,}|xai-[A-Za-z0-9_-]{12,})/g, '[REDACTED]');
+    return { text: redacted, sanitized: false };
+  }
+}
+
 export function getStorageUsageInfo(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
   const raw = safeRun(() => (storage ? (storage.getItem(STORAGE_KEY) || '') : ''), '');
-  const bytes = raw.length * 2;
+  const bytes = computeUtf8ByteSize(raw);
   const limitBytes = 5 * 1024 * 1024;
   return { bytes, limitBytes, kb: Math.round(bytes / 1024), pct: Math.min(100, Math.round((bytes / limitBytes) * 100)) };
 }
@@ -216,7 +254,6 @@ export function loadState() {
         else delete s.aiPreset;
       });
     }
-    applyActiveScriptAiPreset(appState);
     if (migrated) saveState();
     return true;
   } catch (err) {
@@ -325,6 +362,7 @@ export function sanitizeImportedScript(raw) {
     physique: String(c.physique || '').slice(0, 200),
     outfit: String(c.outfit || '').slice(0, 300),
     location: String(c.location || '').slice(0, 150),
+    relationship: String(c.relationship || '').slice(0, 150),
     status: String(c.status || '').slice(0, 120),
     traits: String(c.traits || '').slice(0, 400),
     motivation: String(c.motivation || '').slice(0, 800),
@@ -337,6 +375,8 @@ export function sanitizeImportedScript(raw) {
     label: String(sn.label || '匯入存檔').slice(0, 120),
     createdAt: String(sn.createdAt || '').slice(0, 20),
     currentScene: String(sn.currentScene || '').slice(0, 200),
+    ...(sn.actId ? { actId: String(sn.actId).slice(0, 64) } : {}),
+    ...(sn.actTitle ? { actTitle: String(sn.actTitle).slice(0, 60) } : {}),
     messageCount: Array.isArray(sn.messages) ? Math.min(2000, sn.messages.length) : 0,
     messages: sanitizeMsgList(sn.messages),
     ...(Array.isArray(sn.characters) ? { characters: sn.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(safeChar) } : {}),
@@ -347,6 +387,7 @@ export function sanitizeImportedScript(raw) {
     id: 'act-1',
     title: '第一幕',
     scene: String(raw.currentScene || '').slice(0, 200),
+    sceneLayout: String(raw.sceneLayout || '').slice(0, 300),
     messages: sanitizeMsgList(raw.messages),
     snapshots: sanitizeSnapList(raw.snapshots)
   }];
@@ -363,6 +404,7 @@ export function sanitizeImportedScript(raw) {
         id: actId,
         title: String(a.title || '').trim().slice(0, 60) || formatActTitle(idx + 1),
         scene: String(a.scene ?? raw.currentScene ?? '').slice(0, 200),
+        sceneLayout: String(a.sceneLayout ?? raw.sceneLayout ?? '').slice(0, 300),
         messages: sanitizeMsgList(a.messages),
         snapshots: sanitizeSnapList(a.snapshots)
       };
@@ -404,6 +446,7 @@ export function sanitizeImportedScript(raw) {
     title,
     genre: String(raw.genre || '自訂題材').slice(0, 60),
     currentScene: activeAct.scene,
+    sceneLayout: activeAct.sceneLayout || '',
     worldview: String(raw.worldview || '').slice(0, 20000),
     styleRules: String(raw.styleRules || '').slice(0, 10000),
     storySummary: String(raw.storySummary || '').slice(0, 8000),
@@ -422,9 +465,7 @@ export function updateStorageUsageMeter() {
   const textEl = document.getElementById('storageUsageText');
   const barEl = document.getElementById('storageUsageBar');
   if (!textEl || !barEl) return;
-  const bytes = safeRun(() => new Blob([localStorage.getItem(STORAGE_KEY) || '']).size, 0);
-  const maxBytes = 5 * 1024 * 1024;
-  const pct = Math.min(100, Math.round((bytes / maxBytes) * 100));
+  const { bytes, pct } = getStorageUsageInfo();
   const sizeStr = bytes >= 1024 * 1024
     ? `${(bytes / (1024 * 1024)).toFixed(2)} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;

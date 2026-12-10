@@ -930,7 +930,7 @@ export function updateSendButtonState() {
     btn.innerHTML = '<i data-lucide="send" class="w-4 h-4"></i><span class="hidden sm:inline">推演</span>';
     btn.setAttribute('aria-label', '送出推演');
   }
-  lucide.createIcons();
+  if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
 const PROVIDER_RUNNERS = {
@@ -987,7 +987,7 @@ export async function triggerAiResponse() {
     if (appState.aiConfig.autoUpdateCharacterStatus !== false) {
       updatedChars = applyCharacterStatusUpdates(script, result.characterUpdates);
     } else {
-      script.characters.forEach(c => { delete c.statusUpdated; delete c.outfitUpdated; delete c.locationUpdated; });
+      script.characters.forEach(c => { delete c.statusUpdated; delete c.outfitUpdated; delete c.locationUpdated; delete c.relationshipUpdated; });
     }
     if (addedChars.length > 0 || updatedChars.length > 0) engineHooks.renderCharactersTab();
     if (addedChars.length > 0) {

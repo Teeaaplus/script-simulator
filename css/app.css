@@ -1494,3 +1494,10 @@ html.dark .ai-pill-tag > span {
     box-sizing: border-box;
   }
 }
+
+/* Cross-act search jump highlight */
+.search-jump-highlight {
+  outline: 2px solid var(--ui-accent, #6366f1);
+  outline-offset: 2px;
+  transition: outline-color 0.4s ease;
+}

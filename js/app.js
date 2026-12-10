@@ -49,6 +49,7 @@ import {
   clearStorageLoadError,
   resetCorruptedStorage,
   sanitizeImportedScript,
+  sanitizeRawStorageForExport,
   updateStorageUsageMeter,
   getCloudSyncToken,
   setCloudSyncToken,
@@ -64,7 +65,8 @@ import {
   deleteMessage,
   restoreSnapshot,
   renameSnapshotRecord,
-  compareSnapshotWithCurrent
+  compareSnapshotWithCurrent,
+  searchMessagesAcrossActs
 } from './timeline.js';
 import { setExportHooks, exportScriptAsMarkdown, copyTextToClipboard, downloadTextFile } from './export.js';
 import {
@@ -98,6 +100,33 @@ import {
 } from './providers/groq.js';
 
 const $ = (id) => document.getElementById(id);
+
+function refreshIcons() {
+  if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+    lucide.createIcons();
+  }
+}
+
+let debouncedSaveTimer = null;
+let debouncedSaveShowIndicator = false;
+function flushDebouncedSave() {
+  if (debouncedSaveTimer) {
+    clearTimeout(debouncedSaveTimer);
+    debouncedSaveTimer = null;
+    saveState(debouncedSaveShowIndicator);
+    debouncedSaveShowIndicator = false;
+  }
+}
+function saveStateDebounced(showIndicator = true, delayMs = 300) {
+  debouncedSaveShowIndicator = debouncedSaveShowIndicator || showIndicator;
+  if (debouncedSaveTimer) clearTimeout(debouncedSaveTimer);
+  debouncedSaveTimer = setTimeout(() => {
+    debouncedSaveTimer = null;
+    const ind = debouncedSaveShowIndicator;
+    debouncedSaveShowIndicator = false;
+    saveState(ind);
+  }, delayMs);
+}
 const focusAndSelect = (el) => { if (el) setTimeout(() => { el.focus(); el.select(); }, 30); };
 const bindEnterCommit = (id, fn) => {
   $(id)?.addEventListener('keydown', (e) => {
@@ -276,7 +305,7 @@ function applyUiPrefs() {
   }
 
   renderUiSettingsControls();
-  if (typeof lucide !== 'undefined') lucide.createIcons();
+  refreshIcons();
 }
 
 const applyThemeAndFont = applyUiPrefs;
@@ -373,23 +402,18 @@ function renderAiStatusPill() {
   const dot = $('aiStatusDot');
   const label = $('aiStatusLabel');
   const btn = $('btnAiSettings');
-  const activeScript = getActiveScript();
-  const hasScriptBinding = Boolean(sanitizeScriptAiPreset(activeScript?.aiPreset));
-  const pinPrefix = hasScriptBinding ? '📌 ' : '';
   const p = appState.aiConfig.provider;
   if (btn) {
-    btn.title = hasScriptBinding
-      ? `此劇本已綁定專屬模型：${formatAiPresetLabel(activeScript.aiPreset)}（點擊調整）`
-      : 'AI 思考與應答接入設定（目前跟隨全域預設）';
+    btn.title = '點擊快速切換已設定模型，或開啟完整 AI 設定';
   }
   if (p === 'mock') {
     dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-    label.textContent = `${pinPrefix}AI 模擬模式`;
+    label.textContent = 'AI 模擬模式';
     return;
   }
   if (p === 'openai' && isGroqBaseUrl(appState.aiConfig.baseUrl)) {
     dot.className = `w-2 h-2 rounded-full ${appState.aiConfig.apiKey ? 'bg-emerald-500' : 'bg-amber-500'}`;
-    label.textContent = `${pinPrefix}Groq (${appState.aiConfig.model || 'openai/gpt-oss-120b'})`;
+    label.textContent = `Groq (${appState.aiConfig.model || 'openai/gpt-oss-120b'})`;
     return;
   }
   const meta = PROVIDER_META[p] || PROVIDER_META.openai;
@@ -401,7 +425,7 @@ function renderAiStatusPill() {
     else if (u.includes('api.meta.ai')) prefix = 'Meta';
   }
   dot.className = `w-2 h-2 rounded-full ${appState.aiConfig.apiKey ? meta.dot : 'bg-amber-500'}`;
-  label.textContent = `${pinPrefix}${prefix} (${appState.aiConfig.model || defaultModelForProvider(p)})`;
+  label.textContent = `${prefix} (${appState.aiConfig.model || defaultModelForProvider(p)})`;
 }
 
 function renderScriptSelector() {
@@ -528,6 +552,8 @@ function renderPlotTab() {
   $('inputScriptTitle').value = s.title;
   $('inputGenre').value = s.genre;
   $('inputCurrentScene').value = s.currentScene;
+  const layoutEl = $('inputSceneLayout');
+  if (layoutEl) layoutEl.value = s.sceneLayout || '';
   $('inputWorldview').value = s.worldview;
   $('inputStyleRules').value = s.styleRules;
   renderSummaryPagesSection(s);
@@ -554,7 +580,7 @@ function renderPlotTab() {
         </button>
       </div>
     `).join('');
-  lucide.createIcons();
+  refreshIcons();
 }
 
 function renderCharactersTab() {
@@ -584,6 +610,14 @@ function renderCharactersTab() {
           <div class="char-meta-row">
             <div class="char-meta-text min-w-0"><span class="char-meta-label">位置</span>${escapeHtml(c.location)}</div>
             ${c.locationUpdated && !c.statusLocked ? '<span class="char-status-updated-pill" title="此輪劇情推演已更新位置">● 已更新</span>' : ''}
+          </div>
+        `);
+      }
+      if (idx > 0 && c.relationship) {
+        liveRows.push(`
+          <div class="char-meta-row">
+            <div class="char-meta-text min-w-0"><span class="char-meta-label">關係</span>${escapeHtml(c.relationship)}</div>
+            ${c.relationshipUpdated && !c.statusLocked ? '<span class="char-status-updated-pill" title="此輪劇情推演已更新與主角關係">● 已更新</span>' : ''}
           </div>
         `);
       }
@@ -651,7 +685,7 @@ function renderCharactersTab() {
         </div>
       `;
     }).join('');
-  lucide.createIcons();
+  refreshIcons();
 }
 
 function renderSnapshots() {
@@ -668,6 +702,7 @@ function renderSnapshots() {
   list.innerHTML = s.snapshots.map(snap => {
     const isRenaming = editingSnapshotId === snap.id;
     const isComparing = comparingSnapshotId === snap.id;
+    const isCrossAct = Boolean(snap.actId && s.activeActId && snap.actId !== s.activeActId);
     const diff = isComparing ? compareSnapshotWithCurrent(s, snap.id) : null;
     return `
       <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#1a1f2e] border ${isComparing ? 'border-indigo-400 dark:border-indigo-500/60' : 'border-slate-200 dark:border-slate-700/80'} space-y-2">
@@ -679,7 +714,11 @@ function renderSnapshots() {
                 <button data-save-rename-snap="${escapeHtml(snap.id)}" class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[11px]">存</button>
                 <button data-cancel-rename-snap="true" class="px-1.5 py-0.5 rounded text-slate-400 text-[11px]">取消</button>
               </div>
-            ` : `<div class="text-xs font-medium text-slate-800 dark:text-slate-100 truncate">${escapeHtml(snap.label)}</div>`}
+            ` : `<div class="text-xs font-medium text-slate-800 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
+                <span class="truncate">${escapeHtml(snap.label)}</span>
+                ${snap.actTitle ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700/80 text-slate-600 dark:text-slate-300 shrink-0">${escapeHtml(snap.actTitle)}</span>` : ''}
+                ${isCrossAct ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0" title="此存檔屬於其他幕次，還原前將再次確認">跨幕</span>' : ''}
+              </div>`}
             <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(snap.createdAt)} · ${snap.messageCount} 則紀錄</div>
           </div>
           <div class="flex items-center gap-0.5 shrink-0">
@@ -704,7 +743,7 @@ function renderSnapshots() {
       </div>
     `;
   }).join('');
-  lucide.createIcons();
+  refreshIcons();
 }
 
 function renderMessages() {
@@ -731,7 +770,7 @@ function renderMessages() {
 
       if (m.role === 'ai') {
         return `
-          <article class="ui-card group rounded-2xl border ${m.isError ? 'border-rose-500/40' : ''} shadow-sm overflow-hidden fade-in">
+          <article data-msg-id="${escapeHtml(m.id)}" class="ui-card group rounded-2xl border ${m.isError ? 'border-rose-500/40' : ''} shadow-sm overflow-hidden fade-in">
             <div class="ui-card-head px-3.5 sm:px-4 py-2 border-b flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
               <div class="flex items-center gap-1.5 min-w-0">
                 <span class="w-5 h-5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
@@ -765,7 +804,7 @@ function renderMessages() {
                 <div class="space-y-2.5">
                   <label class="block text-[11px] font-medium text-slate-500">修改正文內容：</label>
                   <textarea id="editMsgContent" rows="6" class="w-full bg-slate-50 dark:bg-[#0f131d] border border-indigo-400 dark:border-indigo-500/60 rounded-xl p-3 text-sm leading-relaxed focus:outline-none">${escapeHtml(m.content)}</textarea>
-                  <div class="flex justify-end gap-2">
+                  <div data-msg-id="${escapeHtml(m.id)}" class="flex justify-end gap-2">
                     <button data-cancel-edit="true" class="px-3 py-1.5 rounded-lg text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">取消</button>
                     <button data-save-edit="${escapeHtml(m.id)}" class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white">儲存修改</button>
                   </div>
@@ -850,7 +889,7 @@ function renderMessages() {
 
   renderSuggestions();
   renderNewActHint();
-  lucide.createIcons();
+  refreshIcons();
   requestAnimationFrame(updateScrollEdgeButton);
 }
 
@@ -1203,6 +1242,8 @@ function openCharacterModal(charId = null) {
   $('editCharOutfit').value = char?.outfit || '';
   const locEl = $('editCharLocation');
   if (locEl) locEl.value = char?.location || '';
+  const relEl = $('editCharRelationship');
+  if (relEl) relEl.value = char?.relationship || '';
   $('editCharStatus').value = char?.status || '';
   $('editCharTraits').value = char?.traits || '';
   $('editCharMotivation').value = char?.motivation || '';
@@ -1416,24 +1457,6 @@ function openAiSettingsModal() {
   $('toggleAutoCluesInAi').checked = cfg.autoUpdateClues !== false;
   $('toggleAutoFallback').checked = cfg.autoFallback !== false;
   $('promptPreviewBox').classList.add('hidden');
-  const activeScript = getActiveScript();
-  const scriptPreset = sanitizeScriptAiPreset(activeScript?.aiPreset);
-  const globalPreset = getGlobalAiPreset(cfg);
-  const scopeNameEl = $('aiScopeScriptName');
-  const scopeBadgeEl = $('aiScopeStatusBadge');
-  const bindToggleEl = $('toggleBindScriptModel');
-  const clearBindBtn = $('btnClearScriptModelBinding');
-  const globalHintEl = $('aiScopeGlobalHint');
-  if (scopeNameEl) scopeNameEl.textContent = activeScript?.title || '目前劇本';
-  if (bindToggleEl) bindToggleEl.checked = Boolean(scriptPreset);
-  if (scopeBadgeEl) {
-    scopeBadgeEl.textContent = scriptPreset ? '本劇本專屬' : '跟隨全域預設';
-    scopeBadgeEl.className = scriptPreset
-      ? 'text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white shrink-0'
-      : 'text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 shrink-0';
-  }
-  if (clearBindBtn) clearBindBtn.classList.toggle('hidden', !scriptPreset);
-  if (globalHintEl) globalHintEl.textContent = `全域預設：${formatAiPresetLabel(globalPreset)}`;
 
   tempSelectedProvider = cfg.provider || 'mock';
   selectProviderInModal(tempSelectedProvider, { skipSavePrev: true });
@@ -1546,7 +1569,7 @@ function renderScriptManagerList() {
             ${isActive ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white">使用中</span>' : ''}
           </div>
           <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            ${escapeHtml(s.genre || '未分類')} · ${s.characters.length} 人物 · ${actsCount > 1 ? `${actsCount} 幕 · ` : ''}${totalMsgs} 則紀錄${sanitizeScriptAiPreset(s.aiPreset) ? ` · 📌 ${escapeHtml(formatAiPresetLabel(s.aiPreset))}` : ''}
+            ${escapeHtml(s.genre || '未分類')} · ${s.characters.length} 人物 · ${actsCount > 1 ? `${actsCount} 幕 · ` : ''}${totalMsgs} 則紀錄
           </div>
         </div>
         <div class="flex items-center gap-1 shrink-0">
@@ -1556,7 +1579,7 @@ function renderScriptManagerList() {
       </div>
     `;
   }).join('');
-  lucide.createIcons();
+  refreshIcons();
 }
 
 
@@ -1669,15 +1692,11 @@ function renderCloudPullModal() {
 function switchActiveScriptAndSyncModel(scriptId, toastPrefix = '已切換劇本') {
   abortActiveGeneration();
   appState.activeScriptId = scriptId;
-  const presetInfo = applyActiveScriptAiPreset(appState);
   resetTransientSelection();
   saveState();
   renderAll();
   const s = getActiveScript();
-  const modelNote = presetInfo.appliedFromScript
-    ? `（專屬模型：${formatAiPresetLabel(presetInfo.preset)}）`
-    : '';
-  showToast(`${toastPrefix}：${s.title}${modelNote}`, 'info');
+  showToast(`${toastPrefix}：${s.title}`, 'info');
 }
 
 // =========================================================
@@ -1806,25 +1825,26 @@ function bindEvents() {
     btn.addEventListener('click', () => { appState.activeTab = btn.dataset.tab; renderSidebarTabs(); });
   });
 
-  // Live Plot Setting inputs
+  // Live Plot Setting inputs (P2-1 debounced save)
   const bindPlotField = (id, key, extraRender) => {
-    $(id).addEventListener('input', (e) => {
+    $(id)?.addEventListener('input', (e) => {
       const s = getActiveScript();
       s[key] = e.target.value;
-      saveState(true);
+      saveStateDebounced(true);
       extraRender?.(s);
     });
   };
   bindPlotField('inputScriptTitle', 'title', renderScriptSelector);
   bindPlotField('inputGenre', 'genre');
-  bindPlotField('inputCurrentScene', 'currentScene', (s) => { syncActiveActFromScript(s); renderActsBar(); lucide.createIcons(); });
+  bindPlotField('inputCurrentScene', 'currentScene', (s) => { syncActiveActFromScript(s); renderActsBar(); refreshIcons(); });
+  bindPlotField('inputSceneLayout', 'sceneLayout', (s) => { syncActiveActFromScript(s); });
   bindPlotField('inputWorldview', 'worldview');
   bindPlotField('inputStyleRules', 'styleRules');
   $('inputStorySummary').addEventListener('input', (e) => {
     const s = getActiveScript();
     const activePage = getActiveSummaryPage(s);
     updateSummaryPageContent(s, activePage.id, e.target.value);
-    saveState(true);
+    saveStateDebounced(true);
     updateSummaryMemoryStatus(s);
   });
   $('inputSummaryPageTitle')?.addEventListener('input', (e) => {
@@ -1833,7 +1853,7 @@ function bindEvents() {
     const clean = e.target.value.trim().slice(0, 40);
     if (!clean) return;
     renameSummaryPage(s, activePage.id, clean);
-    saveState(true);
+    saveStateDebounced(true);
     const tabSpan = $('summaryTabsBar')?.querySelector(`[data-summary-page-id="${CSS.escape(activePage.id)}"] span.truncate`);
     if (tabSpan) tabSpan.textContent = clean;
     updateSummaryMemoryStatus(s);
@@ -1848,7 +1868,7 @@ function bindEvents() {
       }
       saveState(true);
       renderSummaryPagesSection(s);
-      lucide.createIcons();
+      refreshIcons();
       $('inputStorySummary')?.focus();
       showToast(`已新增摘要分頁「${created.title}」`, 'success');
       return;
@@ -1858,7 +1878,7 @@ function bindEvents() {
       if (switchSummaryPage(s, tabBtn.dataset.summaryPageId)) {
         saveState(true);
         renderSummaryPagesSection(s);
-        lucide.createIcons();
+        refreshIcons();
       }
     }
   });
@@ -1869,7 +1889,7 @@ function bindEvents() {
     if (!updated) return;
     saveState(true);
     renderSummaryPagesSection(s);
-    lucide.createIcons();
+    refreshIcons();
     showToast(
       updated.enabled ? '此摘要分頁已納入 AI 長期記憶' : '此摘要分頁已封存（僅保留查閱，不送給 AI）',
       'info'
@@ -1884,7 +1904,7 @@ function bindEvents() {
       if (!res) return;
       saveState(true);
       renderSummaryPagesSection(s);
-      lucide.createIcons();
+      refreshIcons();
       showToast(`已刪除摘要分頁「${res.deletedPage.title}」`, 'info');
     };
     if (String(activePage.content || '').trim()) {
@@ -1910,7 +1930,7 @@ function bindEvents() {
   $('clueList').addEventListener('input', (e) => {
     if (e.target.classList.contains('clue-input')) {
       getActiveScript().clues[Number(e.target.dataset.clueIdx)] = e.target.value;
-      saveState(true);
+      saveStateDebounced(true);
     }
   });
   $('clueList').addEventListener('click', (e) => {
@@ -1971,7 +1991,7 @@ function bindEvents() {
     }
     saveState(true);
     renderPlotTab();
-    lucide.createIcons();
+    refreshIcons();
     closeModal('modalRenameAct');
     showToast(`已重新命名為「${renamed.title}」`, 'success');
   };
@@ -2365,6 +2385,7 @@ function bindEvents() {
     const statusVal = $('editCharStatus').value.trim();
     const outfitVal = $('editCharOutfit').value.trim();
     const locationVal = ($('editCharLocation')?.value || '').trim();
+    const relationshipVal = ($('editCharRelationship')?.value || '').trim();
     const payload = {
       id: id || uid('c'),
       avatar: $('editCharAvatar').value.trim() || '👤',
@@ -2374,6 +2395,7 @@ function bindEvents() {
       physique: $('editCharPhysique').value.trim(),
       outfit: outfitVal,
       location: locationVal,
+      relationship: relationshipVal,
       status: statusVal,
       traits: $('editCharTraits').value.trim(),
       motivation: $('editCharMotivation').value.trim(),
@@ -2382,7 +2404,8 @@ function bindEvents() {
       ...(existing?.isNew ? { isNew: true } : {}),
       ...(existing?.statusUpdated && existing.status === statusVal ? { statusUpdated: true } : {}),
       ...(existing?.outfitUpdated && existing.outfit === outfitVal ? { outfitUpdated: true } : {}),
-      ...(existing?.locationUpdated && (existing.location || '') === locationVal ? { locationUpdated: true } : {})
+      ...(existing?.locationUpdated && (existing.location || '') === locationVal ? { locationUpdated: true } : {}),
+      ...(existing?.relationshipUpdated && (existing.relationship || '') === relationshipVal ? { relationshipUpdated: true } : {})
     };
     if (id) {
       const idx = s.characters.findIndex(c => c.id === id);
@@ -2565,8 +2588,218 @@ function bindEvents() {
   $('btnUndoTurn').addEventListener('click', undoLastTurn);
   $('btnAutoContinue').addEventListener('click', () => handleSendMessage('（請繼續自然推進下一段劇情與角色互動）', 'director'));
 
-  // AI Settings modal
-  $('btnAiSettings').addEventListener('click', openAiSettingsModal);
+  // Quick AI Model Switcher Popover (#6) & Cross-Act Full-Text Search (#7)
+  const closeAiQuickSwitcher = () => {
+    const pop = $('aiQuickSwitcherPopover');
+    if (pop) pop.classList.add('hidden');
+  };
+
+  const getBaseUrlLabel = (baseUrl) => {
+    const u = String(baseUrl || '').toLowerCase();
+    if (u.includes('api.groq.com')) return 'Groq';
+    if (u.includes('openrouter.ai')) return 'OpenRouter';
+    if (u.includes('deepseek.com')) return 'DeepSeek';
+    if (u.includes('api.meta.ai')) return 'Meta';
+    if (u.includes('api.openai.com')) return 'OpenAI';
+    try { return new URL(baseUrl).hostname.replace(/^www\./, ''); } catch { return '自訂端點'; }
+  };
+
+  const renderAiQuickSwitcher = () => {
+    const listEl = $('aiQuickSwitcherList');
+    if (!listEl) return;
+    const cfg = appState.aiConfig;
+    const keys = (cfg.apiKeys && typeof cfg.apiKeys === 'object') ? cfg.apiKeys : {};
+    const urlKeys = normalizeBaseUrlMap(cfg.apiKeysByBaseUrl);
+    const modelsByP = { ...PROVIDER_DEFAULT_MODELS, ...(cfg.modelsByProvider || {}) };
+    const modelsByUrl = normalizeBaseUrlMap(cfg.modelsByBaseUrl);
+    const curBaseKey = normalizeBaseUrlKey(cfg.baseUrl);
+    const items = [];
+
+    ['gemini', 'claude', 'xai'].forEach(p => {
+      const k = String(keys[p] || (cfg.provider === p ? cfg.apiKey : '') || '').trim();
+      if (!k) return;
+      const meta = PROVIDER_META[p] || { label: p, dot: 'bg-indigo-500' };
+      const model = (cfg.provider === p && cfg.model) ? cfg.model : (modelsByP[p] || defaultModelForProvider(p));
+      items.push({
+        provider: p,
+        baseUrl: '',
+        model,
+        label: meta.label,
+        dot: meta.dot,
+        active: cfg.provider === p
+      });
+    });
+
+    const openaiUrls = new Set(Object.keys(urlKeys).filter(u => String(urlKeys[u] || '').trim()));
+    if (cfg.provider === 'openai' && cfg.apiKey && curBaseKey) openaiUrls.add(curBaseKey);
+    openaiUrls.forEach(u => {
+      const model = (cfg.provider === 'openai' && curBaseKey === u && cfg.model)
+        ? cfg.model
+        : (modelsByUrl[u] || defaultModelForBaseUrl(u));
+      items.push({
+        provider: 'openai',
+        baseUrl: u,
+        model,
+        label: getBaseUrlLabel(u),
+        dot: 'bg-emerald-500',
+        active: cfg.provider === 'openai' && curBaseKey === u
+      });
+    });
+
+    items.push({
+      provider: 'mock',
+      baseUrl: '',
+      model: '離線模擬模式',
+      label: '模擬展示 (Mock)',
+      dot: 'bg-slate-400',
+      active: cfg.provider === 'mock'
+    });
+
+    listEl.innerHTML = items.map((item, idx) => `
+      <button type="button" data-quick-switch-idx="${idx}" class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left transition ${item.active ? 'bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 font-semibold' : 'hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-200'}">
+        <span class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full ${item.dot} shrink-0"></span>
+          <span class="min-w-0">
+            <span class="block text-xs truncate">${escapeHtml(item.label)}</span>
+            <span class="block text-[10px] font-mono text-slate-400 truncate">${escapeHtml(item.model)}</span>
+          </span>
+        </span>
+        ${item.active ? '<i data-lucide="check" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i>' : ''}
+      </button>
+    `).join('');
+
+    listEl._quickItems = items;
+    refreshIcons();
+  };
+
+  $('btnAiSettings').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const pop = $('aiQuickSwitcherPopover');
+    if (!pop) { openAiSettingsModal(); return; }
+    const willOpen = pop.classList.contains('hidden');
+    if (willOpen) {
+      renderAiQuickSwitcher();
+      pop.classList.remove('hidden');
+    } else {
+      pop.classList.add('hidden');
+    }
+  });
+
+  $('aiQuickSwitcherList')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-quick-switch-idx]');
+    if (!btn) return;
+    const items = $('aiQuickSwitcherList')?._quickItems || [];
+    const item = items[Number(btn.dataset.quickSwitchIdx)];
+    if (!item) return;
+    const cfg = appState.aiConfig;
+    const keys = (cfg.apiKeys && typeof cfg.apiKeys === 'object') ? cfg.apiKeys : {};
+    const urlKeys = normalizeBaseUrlMap(cfg.apiKeysByBaseUrl);
+    cfg.provider = item.provider;
+    if (item.provider === 'mock') {
+      cfg.apiKey = '';
+    } else if (item.provider === 'openai') {
+      cfg.baseUrl = item.baseUrl;
+      cfg.apiKey = urlKeys[item.baseUrl] || '';
+      cfg.model = item.model;
+    } else {
+      cfg.apiKey = keys[item.provider] || '';
+      cfg.model = item.model;
+    }
+    saveState();
+    renderAiStatusPill();
+    closeAiQuickSwitcher();
+    showToast(`已切換模型：${item.label}${item.provider !== 'mock' ? ` (${item.model})` : ''}`, 'success');
+  });
+
+  $('btnOpenFullAiSettings')?.addEventListener('click', () => {
+    closeAiQuickSwitcher();
+    openAiSettingsModal();
+  });
+
+  document.addEventListener('click', (e) => {
+    const pop = $('aiQuickSwitcherPopover');
+    if (!pop || pop.classList.contains('hidden')) return;
+    if (!pop.contains(e.target) && !e.target.closest('#btnAiSettings')) {
+      pop.classList.add('hidden');
+    }
+  });
+
+  // Cross-Act Full-Text Search (#7)
+  const renderCrossActSearchResults = (query) => {
+    const container = $('crossActSearchResults');
+    const countEl = $('crossActSearchCount');
+    if (!container) return;
+    const q = String(query || '').trim();
+    if (!q) {
+      if (countEl) countEl.textContent = '';
+      container.innerHTML = '<div class="text-center py-8 text-slate-400">輸入關鍵字，即時搜尋此劇本所有幕次的對話與劇情紀錄（快捷鍵 Ctrl+K）</div>';
+      return;
+    }
+    const results = searchMessagesAcrossActs(getActiveScript(), q, 60);
+    if (countEl) countEl.textContent = `${results.length} 筆`;
+    if (results.length === 0) {
+      container.innerHTML = `<div class="text-center py-8 text-slate-400">在所有幕次中都找不到「${escapeHtml(q)}」</div>`;
+      return;
+    }
+    const escapedQ = escapeHtml(q);
+    const re = new RegExp(escapedQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    container.innerHTML = results.map(r => {
+      const roleLabel = r.role === 'ai' ? 'AI 敘事' : '玩家輸入';
+      const highlighted = escapeHtml(r.excerpt).replace(re, m => `<mark class="bg-amber-200 dark:bg-amber-500/40 text-inherit rounded px-0.5">${m}</mark>`);
+      return `
+        <button type="button" data-search-jump-act="${escapeHtml(r.actId)}" data-search-jump-msg="${escapeHtml(r.msgId)}" class="w-full text-left p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 hover:border-indigo-400 dark:hover:border-indigo-500/60 hover:bg-indigo-50/40 dark:hover:bg-indigo-500/10 transition space-y-1">
+          <div class="flex items-center justify-between gap-2 text-[10px]">
+            <span class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-medium">${escapeHtml(r.actTitle)}</span>
+            <span class="text-slate-400">${roleLabel} · #${r.msgIndex + 1}${r.timestamp ? ` · ${escapeHtml(r.timestamp)}` : ''}</span>
+          </div>
+          <div class="text-xs text-slate-700 dark:text-slate-200 leading-relaxed break-words">${highlighted}</div>
+        </button>
+      `;
+    }).join('');
+  };
+
+  const openCrossActSearchModal = () => {
+    openModal('modalCrossActSearch');
+    const input = $('inputCrossActSearch');
+    if (input) {
+      renderCrossActSearchResults(input.value);
+      setTimeout(() => { input.focus(); input.select(); }, 30);
+    }
+  };
+
+  $('btnCrossActSearch')?.addEventListener('click', openCrossActSearchModal);
+  $('inputCrossActSearch')?.addEventListener('input', (e) => renderCrossActSearchResults(e.target.value));
+  $('crossActSearchResults')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-search-jump-msg]');
+    if (!btn) return;
+    const targetActId = btn.dataset.searchJumpAct;
+    const targetMsgId = btn.dataset.searchJumpMsg;
+    const s = getActiveScript();
+    ensureScriptActs(s);
+    if (targetActId && s.activeActId !== targetActId) {
+      switchAct(s, targetActId);
+      saveState(true);
+      renderAll();
+    }
+    closeModal('modalCrossActSearch');
+    requestAnimationFrame(() => {
+      const targetEl = $('messagesContainer')?.querySelector(`[data-msg-id="${CSS.escape(targetMsgId)}"]`);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetEl.classList.remove('search-jump-highlight');
+        void targetEl.offsetWidth;
+        targetEl.classList.add('search-jump-highlight');
+        setTimeout(() => targetEl.classList.remove('search-jump-highlight'), 2400);
+      }
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openCrossActSearchModal();
+    }
+  });
   document.querySelectorAll('.provider-btn').forEach(btn => {
     btn.addEventListener('click', () => selectProviderInModal(btn.dataset.provider));
   });
@@ -2611,7 +2844,7 @@ function bindEvents() {
     } finally {
       btn.disabled = false;
       btn.innerHTML = prevHtml;
-      lucide.createIcons();
+      refreshIcons();
     }
   });
   $('openaiPresetsWrap').addEventListener('click', (e) => {
@@ -2748,21 +2981,6 @@ function bindEvents() {
           ? (tempModelsByBaseUrl[finalBaseKey] || defaultModelForBaseUrl(finalBaseKey))
           : (tempModelsByProvider[tempSelectedProvider] || defaultModelForProvider(tempSelectedProvider)));
 
-    const bindToScript = Boolean($('toggleBindScriptModel')?.checked);
-    const activeScript = getActiveScript();
-    const chosenPreset = sanitizeScriptAiPreset({
-      provider: tempSelectedProvider,
-      baseUrl: finalBaseUrl,
-      model: activeModel
-    });
-    const prevGlobalPreset = getGlobalAiPreset(appState.aiConfig);
-    const nextGlobalPreset = bindToScript ? prevGlobalPreset : chosenPreset;
-
-    if (activeScript) {
-      if (bindToScript && chosenPreset) activeScript.aiPreset = chosenPreset;
-      else delete activeScript.aiPreset;
-    }
-
     appState.aiConfig = {
       provider: tempSelectedProvider,
       baseUrl: finalBaseUrl,
@@ -2780,33 +2998,15 @@ function bindEvents() {
       showThinking: $('toggleShowThinking').checked,
       autoFallback: $('toggleAutoFallback').checked,
       autoUpdateCharacterStatus: $('toggleAutoCharStatusInAi').checked,
-      autoUpdateClues: $('toggleAutoCluesInAi').checked,
-      globalPreset: nextGlobalPreset
+      autoUpdateClues: $('toggleAutoCluesInAi').checked
     };
-    applyActiveScriptAiPreset(appState);
     saveState();
     renderAiStatusPill();
     renderPlotTab();
     renderCharactersTab();
     renderMessages();
     closeModal('modalAiSettings');
-    showToast(
-      bindToScript && activeScript
-        ? `已將「${activeScript.title}」綁定為專屬模型：${formatAiPresetLabel(chosenPreset)}`
-        : 'AI 全域預設設定已更新',
-      'success'
-    );
-  });
-
-  $('btnClearScriptModelBinding')?.addEventListener('click', () => {
-    const activeScript = getActiveScript();
-    if (!activeScript || !activeScript.aiPreset) return;
-    delete activeScript.aiPreset;
-    applyActiveScriptAiPreset(appState);
-    saveState();
-    renderAiStatusPill();
-    openAiSettingsModal();
-    showToast(`已解除「${activeScript.title}」的模型綁定，切回全域預設`, 'info');
+    showToast('AI 模型與金鑰設定已更新', 'success');
   });
 
   // Script Manager modal
@@ -2828,7 +3028,6 @@ function bindEvents() {
     });
     appState.scripts.unshift(newScript);
     appState.activeScriptId = newScript.id;
-    applyActiveScriptAiPreset(appState);
     saveState();
     renderAll();
     renderScriptManagerList();
@@ -2890,8 +3089,7 @@ function bindEvents() {
         abortActiveGeneration();
         appState.scripts.unshift(...importedList);
         appState.activeScriptId = importedList[0].id;
-        applyActiveScriptAiPreset(appState);
-        saveState();
+            saveState();
         renderAll();
         renderScriptManagerList();
         closeModal('modalScriptManager');
@@ -3012,7 +3210,6 @@ function bindEvents() {
     appState.cloudSync.gistId = pulled.gistId;
     appState.cloudSync.lastSyncedAt = pulled.updatedAt || new Date().toISOString();
     pendingCloudPull = null;
-    applyActiveScriptAiPreset(appState);
     clearStorageLoadError();
     renderStorageErrorBanner();
     saveState();
@@ -3051,8 +3248,7 @@ function bindEvents() {
       openConfirm('刪除劇本？', `確定要刪除劇本「${target.title}」嗎？此操作無法復原。`, () => {
         appState.scripts = appState.scripts.filter(x => x.id !== target.id);
         if (appState.activeScriptId === target.id) appState.activeScriptId = appState.scripts[0].id;
-        applyActiveScriptAiPreset(appState);
-        saveState();
+            saveState();
         renderAll();
         renderScriptManagerList();
         showToast('已刪除劇本', 'info');
@@ -3115,8 +3311,11 @@ function renderStorageErrorBanner() {
   const dlBtn = $('btnDownloadCorruptedStorage');
   if (dlBtn) dlBtn.classList.toggle('hidden', !err.rawData);
   banner.classList.remove('hidden');
-  if (typeof lucide !== 'undefined') lucide.createIcons();
+  refreshIcons();
 }
+
+window.addEventListener('beforeunload', flushDebouncedSave);
+window.addEventListener('pagehide', flushDebouncedSave);
 
 function bindStorageRecoveryEvents() {
   $('btnDownloadCorruptedStorage')?.addEventListener('click', () => {
@@ -3126,8 +3325,25 @@ function bindStorageRecoveryEvents() {
       return;
     }
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-    downloadTextFile(`script-simulator-corrupted-backup-${stamp}.json`, err.rawData, 'application/json;charset=utf-8');
-    showToast('已下載原始損壞資料備份，建議檢修後再透過「匯入」還原', 'info');
+    const sanitized = sanitizeRawStorageForExport(err.rawData);
+    const doDownload = () => {
+      downloadTextFile(`script-simulator-corrupted-backup-${stamp}.json`, sanitized.text, 'application/json;charset=utf-8');
+      showToast(
+        sanitized.sanitized
+          ? '已下載去敏後的損壞資料備份（已自動移除 API Key 與 Token）'
+          : '已下載遮蔽處理後的原始損壞資料備份，請勿公開分享此檔案',
+        'info'
+      );
+    };
+    if (!sanitized.sanitized) {
+      openConfirm(
+        '下載原始損壞資料安全提醒',
+        '此儲存資料因 JSON 格式損壞無法完整解析，系統已透過規則遮蔽常見金鑰欄位，但仍可能殘留敏感資訊。請僅於本機檢修使用、切勿公開分享，確定要下載嗎？',
+        doDownload
+      );
+      return;
+    }
+    doDownload();
   });
 
   $('btnResetCorruptedStorage')?.addEventListener('click', () => {

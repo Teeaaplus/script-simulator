@@ -165,3 +165,59 @@ export function recoverAbortedOrThrow({ err, guard, script, rawContent, reasonin
   if (guard.isTimedOut()) throw new Error(timeoutMsg);
   throw err;
 }
+
+export function parseRetryAfterMs(headerVal, fallbackMs = 1500) {
+  if (!headerVal) return fallbackMs;
+  const trimmed = String(headerVal).trim();
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(15000, Math.max(500, Math.round(seconds * 1000)));
+  }
+  const targetMs = Date.parse(trimmed);
+  if (Number.isFinite(targetMs)) {
+    const diff = targetMs - Date.now();
+    if (diff > 0) return Math.min(15000, Math.max(500, diff));
+  }
+  return fallbackMs;
+}
+
+export function sleepWithAbort(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      const err = new Error('已取消此次 AI 請求');
+      err.name = 'AbortError';
+      err.isUserAborted = true;
+      reject(err);
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      const err = new Error('已取消此次 AI 請求');
+      err.name = 'AbortError';
+      err.isUserAborted = true;
+      reject(err);
+    };
+    const timer = setTimeout(() => {
+      if (signal) signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+export async function fetchWithRateLimitRetry(fetchFn, { maxRetries = 2, baseDelayMs = 1500, signal, onRetry } = {}) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const res = await fetchFn();
+    if ((res.status === 429 || res.status === 503) && attempt < maxRetries) {
+      const fallbackMs = baseDelayMs * Math.pow(2, attempt);
+      const retryAfter = res.headers?.get?.('retry-after');
+      const delayMs = parseRetryAfterMs(retryAfter, fallbackMs);
+      // Drain body quietly if possible to free connection
+      try { await res.text(); } catch {}
+      onRetry?.({ attempt: attempt + 1, maxRetries, status: res.status, delayMs });
+      await sleepWithAbort(delayMs, signal);
+      continue;
+    }
+    return res;
+  }
+}
