@@ -21,8 +21,7 @@ import {
   ensureScriptSummaryPages,
   syncActiveActFromScript,
   formatActTitle,
-  sanitizeScriptAiPreset,
-  applyActiveScriptAiPreset
+  sanitizeScriptAiPreset
 } from './state.js';
 
 const storageHooks = { showToast: () => {} };
@@ -321,6 +320,38 @@ export function saveState(showIndicator = false) {
   }
 }
 
+// 連續輸入（打字、拖拉桿、調色）的儲存節流：最後一次輸入後 400ms 才寫檔，
+// 避免每敲一字就 JSON.stringify 整份 state。flushPendingSave() 由分頁關閉
+// （pagehide / beforeunload）呼叫，保證關閉前不丟資料。
+const SAVE_DEBOUNCE_MS = 400;
+let pendingSaveTimer = null;
+let pendingSaveIndicator = false;
+
+export function scheduleSave(showIndicator = false) {
+  pendingSaveIndicator = pendingSaveIndicator || showIndicator;
+  if (pendingSaveTimer !== null) clearTimeout(pendingSaveTimer);
+  pendingSaveTimer = setTimeout(() => {
+    pendingSaveTimer = null;
+    const indicator = pendingSaveIndicator;
+    pendingSaveIndicator = false;
+    saveState(indicator);
+  }, SAVE_DEBOUNCE_MS);
+}
+
+export function flushPendingSave() {
+  if (pendingSaveTimer === null) return false;
+  clearTimeout(pendingSaveTimer);
+  pendingSaveTimer = null;
+  const indicator = pendingSaveIndicator;
+  pendingSaveIndicator = false;
+  // saveState 成功時回傳 undefined、被損壞儲存擋下時回傳 false。
+  return saveState(indicator) !== false;
+}
+
+export function hasPendingSave() {
+  return pendingSaveTimer !== null;
+}
+
 export function sanitizeImportedScript(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new Error('JSON 結構不符劇本格式');
@@ -348,6 +379,7 @@ export function sanitizeImportedScript(raw) {
       directorIdeas: Array.isArray(m.directorIdeas) ? m.directorIdeas.slice(0, 3).map(s => String(s || '').slice(0, 200)) : [],
       usedModel: m.usedModel ? String(m.usedModel).slice(0, 80) : '',
       ...(usage ? { usage } : {}),
+      debugNotes: Array.isArray(m.debugNotes) ? m.debugNotes.slice(0, 3).map(s => String(s || '').slice(0, 300)) : [],
       isError: Boolean(m.isError),
       errorDetail: m.errorDetail ? String(m.errorDetail).slice(0, 10000) : '',
       timestamp: String(m.timestamp || '').slice(0, 20)

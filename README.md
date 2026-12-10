@@ -75,8 +75,8 @@ node --test tests/*.test.js
 ## 隱私與安全設計
 
 - **金鑰分流與不落地預設**：各供應商與 OpenAI 相容 `Base URL` 的 API Key 皆獨立儲存，切換站點不混用；API Key 與 GitHub Gist Token 預設僅暫存於目前分頁的 `sessionStorage`（關閉分頁即清除），需長期保留才手動勾選寫入 `localStorage`。
-- **零機密雲端備份與去敏還原**：GitHub Secret Gist 同步強制建立私密 Gist（`public: false`），並在序列化前遞迴移除所有 API Key 與 Token 欄位；本機儲存損壞時下載原始備份亦會先執行去敏／遮蔽處理。
-- **前端防護**：採用預編譯本地 `./tailwind.min.css`、設定 `Content-Security-Policy` 與 `no-referrer`、Lucide CDN 啟用 `sha384` SRI 驗證、相容端點強制 `https://`，所有文本輸出與 JSON 匯入（上限 5 MB）皆經轉義與結構消毒。
+- **零機密雲端備份與去敏還原**：匯出 JSON 與 GitHub Secret Gist 同步皆強制建立私密 Gist（`public: false`），並在序列化前遞迴移除所有 API Key 與 Token 欄位；本機儲存損壞時下載原始備份亦會先執行去敏／遮蔽處理。
+- **前端防護**：採用預編譯本地 `./tailwind.min.css`、Lucide 改由本地 `js/vendor/lucide.min.js` 載入（無外部 CDN）、設定 `Content-Security-Policy`（`script-src 'self'`，`style-src` 不含 `unsafe-inline`）與 `no-referrer`、相容端點強制 `https://`，所有文本輸出與 JSON 匯入（上限 5 MB）皆經轉義與結構消毒。
 
 ## 專案結構
 
@@ -110,7 +110,7 @@ script-simulator/
 │       ├── claude.js           # Anthropic Claude 原生 Messages 串流
 │       ├── xai.js              # xAI Grok 串流介面
 │       └── mock.js             # 內建離線模擬引擎
-└── tests/                      # 13 個測試檔、共 108 項 Node 原生單元測試
+└── tests/                      # 13 個測試檔、共 121 項 Node 原生單元測試
     ├── acts.test.js            # 多幕章節遷移、切換與刪除
     ├── backlog-v3.test.js      # 跨幕快照防呆、刪除備份、重試退避、去敏與人設模板
     ├── character.test.js       # 角色排序、自動登場與狀態／服裝／位置同步

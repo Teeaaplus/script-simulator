@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appState, STORAGE_KEY, SESSION_KEY_STORAGE, migrateLegacyModelId, PROVIDER_DEFAULT_MODELS, defaultModelForBaseUrl } from '../js/state.js';
-import { sanitizeImportedScript, saveState, loadState, getStorageUsageInfo, getStorageLoadError, clearStorageLoadError, resetCorruptedStorage } from '../js/storage.js';
+import { sanitizeImportedScript, saveState, loadState, scheduleSave, flushPendingSave, hasPendingSave, getStorageUsageInfo, getStorageLoadError, clearStorageLoadError, resetCorruptedStorage } from '../js/storage.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -255,4 +255,45 @@ test('API key isolation prevents cross-BaseURL contamination and resolves strict
   applyActiveScriptAiPreset(state);
   assert.equal(state.aiConfig.apiKey, 'AIza-gem');
   assert.equal(resolveApiKeyForConfig(state.aiConfig, { provider: 'claude' }), '');
+});
+
+test('getStorageUsageInfo counts UTF-8 bytes, matching the usage meter', () => {
+  const storage = createMemoryStorage();
+  // 4 個中文字 = 12 UTF-8 位元組；舊的 length * 2 會算成 8
+  storage.setItem(STORAGE_KEY, '中文測試');
+  const cjk = getStorageUsageInfo(storage);
+  assert.equal(cjk.bytes, 12);
+  assert.equal(cjk.kb, 0);
+  storage.setItem(STORAGE_KEY, 'abcd');
+  assert.equal(getStorageUsageInfo(storage).bytes, 4);
+  assert.equal(getStorageUsageInfo(null).bytes, 0);
+});
+
+test('scheduleSave debounces writes and flushPendingSave forces an immediate write', async () => {
+  globalThis.localStorage = createMemoryStorage();
+  globalThis.sessionStorage = createMemoryStorage();
+  clearStorageLoadError();
+  flushPendingSave();
+
+  scheduleSave(true);
+  assert.equal(hasPendingSave(), true);
+  assert.equal(globalThis.localStorage.getItem(STORAGE_KEY), null, 'must not write synchronously');
+
+  assert.equal(flushPendingSave(), true);
+  assert.equal(hasPendingSave(), false);
+  assert.notEqual(globalThis.localStorage.getItem(STORAGE_KEY), null, 'flush must write immediately');
+  assert.equal(flushPendingSave(), false, 'second flush is a no-op');
+});
+
+test('scheduleSave writes after the debounce window', async () => {
+  globalThis.localStorage = createMemoryStorage();
+  globalThis.sessionStorage = createMemoryStorage();
+  clearStorageLoadError();
+  flushPendingSave();
+
+  scheduleSave();
+  assert.equal(globalThis.localStorage.getItem(STORAGE_KEY), null);
+  await new Promise(r => setTimeout(r, 600));
+  assert.equal(hasPendingSave(), false);
+  assert.notEqual(globalThis.localStorage.getItem(STORAGE_KEY), null, 'debounced write must fire');
 });

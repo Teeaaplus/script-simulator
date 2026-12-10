@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>劇本推演工坊 — 互動式文字劇本模擬面板</title>
   <link id="appFavicon" rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="stylesheet" href="./tailwind.min.css" />
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" integrity="sha384-ieG+IKD0d/ZPXyCBTMVAbqsQdns8QGJR/e26WMw7M4fkaI/rHcS/YIoi+ah9WGge" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="./js/vendor/lucide.min.js"></script>
   <link rel="stylesheet" href="./css/app.css" />
 </head>
 <body class="ui-canvas w-full overflow-hidden flex flex-col selection:bg-indigo-500/30">
@@ -728,7 +728,7 @@
             <span id="storageUsageText" class="font-mono text-slate-700 dark:text-slate-200">0 KB / 5 MB</span>
           </div>
           <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-            <div id="storageUsageBar" class="h-full rounded-full bg-indigo-500 transition-all duration-300" style="width: 0%"></div>
+            <div id="storageUsageBar" class="h-full rounded-full bg-indigo-500 transition-all duration-300"></div>
           </div>
         </div>
 
@@ -842,23 +842,23 @@
           </div>
           <div id="surfacePresetGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
             <button type="button" data-surface-preset="midnight" class="surface-preset-btn p-2 rounded-xl border text-left transition">
-              <div class="flex items-center gap-1.5 mb-1"><span class="w-3.5 h-3.5 rounded-full border border-white/20" style="background:#0d1017"></span><span class="text-xs font-medium">深海夜藍</span></div>
+              <div class="flex items-center gap-1.5 mb-1"><span class="theme-dot w-3.5 h-3.5 rounded-full border border-white/20"></span><span class="text-xs font-medium">深海夜藍</span></div>
               <div class="text-[10px] opacity-70">預設深色</div>
             </button>
             <button type="button" data-surface-preset="obsidian" class="surface-preset-btn p-2 rounded-xl border text-left transition">
-              <div class="flex items-center gap-1.5 mb-1"><span class="w-3.5 h-3.5 rounded-full border border-white/20" style="background:#070709"></span><span class="text-xs font-medium">極簡純黑</span></div>
+              <div class="flex items-center gap-1.5 mb-1"><span class="theme-dot w-3.5 h-3.5 rounded-full border border-white/20"></span><span class="text-xs font-medium">極簡純黑</span></div>
               <div class="text-[10px] opacity-70">OLED 高對比</div>
             </button>
             <button type="button" data-surface-preset="sepia-dark" class="surface-preset-btn p-2 rounded-xl border text-left transition">
-              <div class="flex items-center gap-1.5 mb-1"><span class="w-3.5 h-3.5 rounded-full border border-white/20" style="background:#1c1917"></span><span class="text-xs font-medium">暖炭墨夜</span></div>
+              <div class="flex items-center gap-1.5 mb-1"><span class="theme-dot w-3.5 h-3.5 rounded-full border border-white/20"></span><span class="text-xs font-medium">暖炭墨夜</span></div>
               <div class="text-[10px] opacity-70">護眼暖灰</div>
             </button>
             <button type="button" data-surface-preset="slate-light" class="surface-preset-btn p-2 rounded-xl border text-left transition">
-              <div class="flex items-center gap-1.5 mb-1"><span class="w-3.5 h-3.5 rounded-full border border-black/15" style="background:#f8fafc"></span><span class="text-xs font-medium">晴晝素白</span></div>
+              <div class="flex items-center gap-1.5 mb-1"><span class="theme-dot w-3.5 h-3.5 rounded-full border border-black/15"></span><span class="text-xs font-medium">晴晝素白</span></div>
               <div class="text-[10px] opacity-70">明亮清晰</div>
             </button>
             <button type="button" data-surface-preset="parchment" class="surface-preset-btn p-2 rounded-xl border text-left transition">
-              <div class="flex items-center gap-1.5 mb-1"><span class="w-3.5 h-3.5 rounded-full border border-black/15" style="background:#f4efe6"></span><span class="text-xs font-medium">羊皮紙</span></div>
+              <div class="flex items-center gap-1.5 mb-1"><span class="theme-dot w-3.5 h-3.5 rounded-full border border-black/15"></span><span class="text-xs font-medium">羊皮紙</span></div>
               <div class="text-[10px] opacity-70">小說紙感</div>
             </button>
           </div>
@@ -867,12 +867,12 @@
           <div class="space-y-1.5">
             <label class="block text-xs font-medium text-slate-400">主強調色（按鈕・提示・標記）</label>
             <div class="flex flex-wrap items-center gap-2">
-              <button type="button" data-accent-swatch="#6366f1" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" style="background:#6366f1" title="靛藍"></button>
-              <button type="button" data-accent-swatch="#10b981" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" style="background:#10b981" title="翡翠綠"></button>
-              <button type="button" data-accent-swatch="#f59e0b" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" style="background:#f59e0b" title="琥珀金"></button>
-              <button type="button" data-accent-swatch="#f43f5e" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" style="background:#f43f5e" title="薔薇紅"></button>
-              <button type="button" data-accent-swatch="#06b6d4" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" style="background:#06b6d4" title="青藍"></button>
-              <button type="button" data-accent-swatch="#8b5cf6" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" style="background:#8b5cf6" title="紫羅蘭"></button>
+              <button type="button" data-accent-swatch="#6366f1" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" title="靛藍"></button>
+              <button type="button" data-accent-swatch="#10b981" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" title="翡翠綠"></button>
+              <button type="button" data-accent-swatch="#f59e0b" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" title="琥珀金"></button>
+              <button type="button" data-accent-swatch="#f43f5e" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" title="薔薇紅"></button>
+              <button type="button" data-accent-swatch="#06b6d4" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" title="青藍"></button>
+              <button type="button" data-accent-swatch="#8b5cf6" class="accent-swatch w-7 h-7 rounded-full border-2 border-white/20 transition" title="紫羅蘭"></button>
               <label class="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg ui-input border cursor-pointer">
                 <span>自訂</span>
                 <input id="inputAccentColor" type="color" value="#6366f1" class="w-5 h-5 bg-transparent border-0 cursor-pointer p-0" />
@@ -911,7 +911,7 @@
         </section>
 
         <!-- Section 2: Typography & Reading Width -->
-        <section class="space-y-3 border-t pt-4" style="border-color: var(--ui-border)">
+        <section class="space-y-3 border-t pt-4 border-ui">
           <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">閱讀排版</h4>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
@@ -946,7 +946,7 @@
         </section>
 
         <!-- Section 3: Panel Position & Collapse -->
-        <section class="space-y-3 border-t pt-4" style="border-color: var(--ui-border)">
+        <section class="space-y-3 border-t pt-4 border-ui">
           <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">版面位置與區塊收放</h4>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>

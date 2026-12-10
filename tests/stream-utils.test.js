@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appState } from '../js/state.js';
-import { readSseStream, fetchWithTimeout } from '../js/providers/stream-utils.js';
+import { readSseStream, fetchWithTimeout, isRetryableApiStatus, retryDelayMs, parseRetryAfterMs } from '../js/providers/stream-utils.js';
 import { requestSingleTurnPrompt } from '../js/story-engine.js';
 
 test('readSseStream cancels reader when shouldStop returns true mid-stream', async () => {
@@ -101,4 +101,33 @@ test('requestSingleTurnPrompt supports user abort signal cleanly', async () => {
     globalThis.fetch = origFetch;
     appState.aiConfig = origCfg;
   }
+});
+
+test('isRetryableApiStatus retries 429/503/5xx but not 400/401/402/404', () => {
+  assert.equal(isRetryableApiStatus(429), true);
+  assert.equal(isRetryableApiStatus(503), true);
+  assert.equal(isRetryableApiStatus(500), true);
+  assert.equal(isRetryableApiStatus(502), true);
+  assert.equal(isRetryableApiStatus(400), false);
+  assert.equal(isRetryableApiStatus(401), false);
+  assert.equal(isRetryableApiStatus(402), false);
+  assert.equal(isRetryableApiStatus(404), false);
+  assert.equal(isRetryableApiStatus(200), false);
+});
+
+test('parseRetryAfterMs reads Retry-After in seconds, ignores invalid values', () => {
+  const withHeader = { headers: { get: (name) => (name === 'retry-after' ? '2' : null) } };
+  assert.equal(parseRetryAfterMs(withHeader), 2000);
+  assert.equal(parseRetryAfterMs({ headers: { get: () => null } }), null);
+  assert.equal(parseRetryAfterMs({ headers: { get: () => 'garbage' } }), null);
+  assert.equal(parseRetryAfterMs(null), null);
+});
+
+test('retryDelayMs prefers Retry-After, otherwise exponential backoff capped at 5s', () => {
+  const withHeader = { headers: { get: (name) => (name === 'retry-after' ? '1' : null) } };
+  assert.equal(retryDelayMs(withHeader, 2), 1000);
+  const noHeader = { headers: { get: () => null } };
+  assert.equal(retryDelayMs(noHeader, 0), 1200);
+  assert.equal(retryDelayMs(noHeader, 1), 2400);
+  assert.equal(retryDelayMs(noHeader, 5), 5000);
 });

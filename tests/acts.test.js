@@ -8,7 +8,8 @@ import {
   createNewAct,
   switchAct,
   renameAct,
-  deleteAct
+  deleteAct,
+  maskApiKeyPreview
 } from '../js/state.js';
 import { loadState, saveState, sanitizeImportedScript } from '../js/storage.js';
 import { buildScriptMarkdown } from '../js/export.js';
@@ -261,4 +262,12 @@ test('act scene sync avoids carrying stale previous-act title into new act and r
   const switched = switchAct(script, act2.id);
   assert.equal(switched.scene, '第二幕：永夜之塔');
   assert.equal(script.currentScene, '第二幕：永夜之塔');
+});
+
+test('maskApiKeyPreview shows only the last 4 characters', () => {
+  assert.equal(maskApiKeyPreview(''), '');
+  assert.equal(maskApiKeyPreview('abcd'), '••••');
+  assert.equal(maskApiKeyPreview('abcdefghijklmnop'), '••••mnop');
+  assert.equal(maskApiKeyPreview('  abcdefghijklmnop  '), '••••mnop');
+  assert.equal(maskApiKeyPreview('abcdefghijklmnop').includes('abcdef'), false);
 });

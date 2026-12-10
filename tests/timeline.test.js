@@ -5,6 +5,7 @@ import {
   applyRewindToIndex,
   applyUndoLastTurn,
   applyRestoreSnapshot,
+  applyDeleteMessage,
   renameSnapshotRecord,
   compareSnapshotWithCurrent
 } from '../js/timeline.js';
@@ -44,6 +45,37 @@ test('createSnapshotRecord deep-clones messages and caps snapshot history at 20'
     createSnapshotRecord(script, `存檔 ${i}`);
   }
   assert.equal(script.snapshots.length, 20);
+});
+
+test('createSnapshotRecord records the act it belongs to', () => {
+  const script = makeSampleScript();
+  script.acts = [
+    { id: 'act-1', title: '第一幕', messages: script.messages, snapshots: [] },
+    { id: 'act-2', title: '第二幕', messages: [], snapshots: [] }
+  ];
+  script.activeActId = 'act-2';
+  const snap = createSnapshotRecord(script, '第二幕存檔');
+  assert.equal(snap.actId, 'act-2');
+  assert.equal(snap.actTitle, '第二幕');
+});
+
+test('applyDeleteMessage backs up before deleting and removes only that message', () => {
+  const script = makeSampleScript();
+  const res = applyDeleteMessage(script, 'm3');
+  assert.equal(res.ok, true);
+  assert.equal(script.messages.length, 4);
+  assert.equal(script.messages.some(m => m.id === 'm3'), false);
+  assert.equal(script.snapshots.length, 1);
+  assert.equal(script.snapshots[0].messages.length, 5);
+  assert.match(script.snapshots[0].label, /刪除前自動備份/);
+});
+
+test('applyDeleteMessage returns ok:false for an unknown message id', () => {
+  const script = makeSampleScript();
+  const res = applyDeleteMessage(script, 'no-such-id');
+  assert.equal(res.ok, false);
+  assert.equal(script.messages.length, 5);
+  assert.equal(script.snapshots.length, 0);
 });
 
 test('applyRewindToIndex backs up original branch and truncates cleanly', () => {

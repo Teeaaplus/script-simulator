@@ -21,7 +21,8 @@ import {
   findExistingBackupGist,
   pushToGist,
   pullFromGist,
-  formatSyncTimestamp
+  formatSyncTimestamp,
+  stripSensitiveKeys
 } from '../js/cloud-sync.js';
 
 function createMemoryStorage() {
@@ -371,4 +372,28 @@ test('planCloudMerge and applyCloudMerge handle ABC cloud vs GBC local without l
   const mergedLocalB = applyCloudMerge(localScripts, pulled.scripts, { 's-b': 'local' }, { activeScriptId: 's-b' });
   assert.equal(mergedLocalB.scripts.find(s => s.id === 's-b').acts[0].messages.length, 2);
   assert.equal(mergedLocalB.summary.localWonCount, 1);
+});
+
+test('stripSensitiveKeys removes all sensitive keys from a script-shaped object (local export path)', () => {
+  const dirty = {
+    id: 's-1',
+    title: '測試劇本',
+    aiPreset: { provider: 'gemini', baseUrl: '', model: 'gemini-3.5-flash-lite' },
+    apiKey: 'test-key-gemini',
+    apiKeys: { gemini: 'sk-x' },
+    apiKeysByBaseUrl: { 'https://api.example.com': 'sk-y' },
+    token: 'ghp_x',
+    githubToken: 'ghp_y',
+    persistApiKey: true,
+    persistToken: true,
+    acts: [{ messages: [{ role: 'user', content: 'hi' }] }]
+  };
+  const cleaned = stripSensitiveKeys(JSON.parse(JSON.stringify(dirty)));
+  assert.equal(cleaned.id, 's-1');
+  assert.deepEqual(cleaned.aiPreset, { provider: 'gemini', baseUrl: '', model: 'gemini-3.5-flash-lite' });
+  assert.equal(cleaned.acts[0].messages[0].content, 'hi');
+  for (const k of ['apiKey', 'apiKeys', 'apiKeysByBaseUrl', 'token', 'githubToken', 'persistApiKey', 'persistToken']) {
+    assert.equal(k in cleaned, false, `${k} should be stripped`);
+  }
+  assert.equal('apiKey' in dirty, true, 'original object must not be mutated by the export path');
 });

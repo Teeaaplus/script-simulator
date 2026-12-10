@@ -389,8 +389,8 @@ export function resolveApiKeyForConfig(cfg = appState.aiConfig, opts = {}) {
 export function maskApiKeyPreview(key) {
   const clean = String(key || '').trim();
   if (!clean) return '';
-  if (clean.length <= 8) return `${clean.slice(0, 2)}••••`;
-  return `${clean.slice(0, 6)}••••${clean.slice(-4)}`;
+  if (clean.length <= 4) return '••••';
+  return `••••${clean.slice(-4)}`;
 }
 
 export function defaultModelForBaseUrl(url) {

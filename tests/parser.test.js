@@ -114,6 +114,27 @@ test('normalizeClaudeMessages merges consecutive same-role turns and ensures lea
   assert.match(normalized[2].content, /\[導演指令\] 讓氣氛更緊張/);
 });
 
+test('normalizeClaudeMessages preserves the leading assistant turn with a bridge user turn when older history exists', () => {
+  const normalized = normalizeClaudeMessages([
+    { role: 'ai', content: '視窗外最舊的一段劇情，應該被保留' },
+    { role: 'user', content: '我推開門' },
+    { role: 'ai', content: '門後一片漆黑' }
+  ], true);
+  assert.equal(normalized[0].role, 'user');
+  assert.match(normalized[0].content, /前文延續段落/);
+  assert.equal(normalized[1].role, 'assistant');
+  assert.match(normalized[1].content, /視窗外最舊的一段劇情/);
+});
+
+test('normalizeClaudeMessages keeps the first assistant turn when there is no older history', () => {
+  const normalized = normalizeClaudeMessages([
+    { role: 'ai', content: '開場白' },
+    { role: 'user', content: '我推開門' }
+  ], false);
+  assert.equal(normalized[0].role, 'user');
+  assert.match(normalized[1].content, /開場白/);
+});
+
 test('extractLiveStreamPreview strips incomplete trailing character_updates tag during streaming', () => {
   const raw = '老馬修握緊手中的煤油燈。<character_updates>[{"name":"老馬修","status":"神情緊繃';
   const live = extractLiveStreamPreview(raw, '');
