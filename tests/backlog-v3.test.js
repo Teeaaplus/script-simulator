@@ -28,7 +28,8 @@ import {
   buildRefreshSuggestionsPrompt,
   parseAiOutput
 } from '../js/prompt-builder.js';
-import { applyCharacterStatusUpdates } from '../js/character-manager.js';
+import { applyCharacterStatusUpdates, clearCharacterTransientHighlights } from '../js/character-manager.js';
+import { getModelTokenSpec, formatTokenCap, estimateNewActSummaryMetrics } from '../js/story-engine.js';
 
 function makeMultiActScript() {
   const s = {
@@ -260,4 +261,52 @@ test('unified per-character template applies structured persona anchors to every
   const refreshPrompt = buildRefreshSuggestionsPrompt(s, 'action');
   assert.match(refreshPrompt, /林墨【主角／玩家】/);
   assert.match(refreshPrompt, /緊扣主角的性格特徵與說話風格/);
+});
+
+test('backlog #1: clearCharacterTransientHighlights clears stale isNew and *Updated flags cleanly', () => {
+  const s = makeMultiActScript();
+  s.characters[1].isNew = true;
+  s.characters[1].locationUpdated = true;
+  s.characters[1].statusUpdated = true;
+  s.characters[1].outfitUpdated = true;
+  s.characters[1].relationshipUpdated = true;
+
+  assert.equal(clearCharacterTransientHighlights(s), true);
+  assert.equal(s.characters[1].isNew, undefined);
+  assert.equal(s.characters[1].locationUpdated, undefined);
+  assert.equal(s.characters[1].statusUpdated, undefined);
+  assert.equal(s.characters[1].outfitUpdated, undefined);
+  assert.equal(s.characters[1].relationshipUpdated, undefined);
+  assert.equal(clearCharacterTransientHighlights(s), false);
+});
+
+test('backlog #2: buildSystemPrompt enforces real character naming, moves titles to role, and skips nameless extras', () => {
+  const s = makeMultiActScript();
+  const prompt = buildSystemPrompt(s);
+  assert.match(prompt, /符合當前世界觀的正式姓名/);
+  assert.match(prompt, /嚴禁使用頭銜、稱謂或職業/);
+  assert.match(prompt, /頭銜與職業一律寫在此欄/);
+  assert.match(prompt, /無名過場龍套切勿收錄/);
+});
+
+test('backlog #3: getModelTokenSpec & estimateNewActSummaryMetrics expose concrete token limits and usage percentage', () => {
+  assert.equal(formatTokenCap(1000000), '1M tok');
+  assert.equal(formatTokenCap(200000), '200K tok');
+  assert.equal(formatTokenCap(131072), '128K tok');
+  assert.equal(formatTokenCap(null), '上限未知');
+
+  const gemSpec = getModelTokenSpec('gemini', 'gemini-3.5-flash-lite');
+  assert.equal(gemSpec.contextTokens, 1000000);
+  const groqSpec = getModelTokenSpec('openai', 'openai/gpt-oss-120b', 'https://api.groq.com/openai/v1');
+  assert.equal(groqSpec.contextTokens, 131072);
+  assert.equal(groqSpec.freeTpmLimit, 8000);
+  const unknownSpec = getModelTokenSpec('openai', 'my-custom-local-model', 'https://custom.example.com/v1');
+  assert.equal(unknownSpec.contextTokens, null);
+
+  const s = makeMultiActScript();
+  const metrics = estimateNewActSummaryMetrics(s, 60, { provider: 'gemini', model: 'gemini-3.5-flash-lite' });
+  assert.equal(metrics.modelContextTokens, 1000000);
+  assert.equal(metrics.modelContextLabel, '1M tok');
+  assert.equal(typeof metrics.modelUsagePct, 'number');
+  assert.match(metrics.currentModelNote, /1M tok/);
 });

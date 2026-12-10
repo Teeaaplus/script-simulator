@@ -34,6 +34,7 @@ import {
 import {
   insertNewCharactersBelowProtagonist,
   applyCharacterStatusUpdates,
+  clearCharacterTransientHighlights,
   parseCharacterSyncJson,
   previewCharacterStateSync,
   applyCharacterStateSync,
@@ -106,6 +107,83 @@ export function getNewActRecommendation(script, dismissedAtByKey = {}) {
   };
 }
 
+const runtimeModelContextCaps = new Map();
+
+export function registerDiscoveredModelContextCap(modelId, contextTokens) {
+  const key = String(modelId || '').trim().toLowerCase();
+  const cap = Number(contextTokens);
+  if (key && Number.isFinite(cap) && cap > 0) {
+    runtimeModelContextCaps.set(key, Math.round(cap));
+  }
+}
+
+export function formatTokenCap(tokens) {
+  const n = Number(tokens);
+  if (!Number.isFinite(n) || n <= 0) return '上限未知';
+  if (n >= 1000000) {
+    const m = n / 1000000;
+    return `${Number.isInteger(m) ? m : m.toFixed(1)}M tok`;
+  }
+  if (n >= 1000) {
+    if (n === 131072) return '128K tok';
+    if (n === 262144) return '256K tok';
+    const k = Math.round(n / 1000);
+    return `${k}K tok`;
+  }
+  return `${Math.round(n).toLocaleString()} tok`;
+}
+
+export function getModelTokenSpec(provider, model, baseUrl = '') {
+  const p = String(provider || 'mock').toLowerCase();
+  const m = String(model || '').trim().toLowerCase();
+  const u = String(baseUrl || '').trim().toLowerCase();
+  const isGroq = p === 'openai' && isGroqBaseUrl(u);
+
+  if (p === 'mock') {
+    return { contextTokens: null, freeTpmLimit: null, source: 'mock' };
+  }
+
+  const cachedCap = runtimeModelContextCaps.get(m);
+  let contextTokens = cachedCap || null;
+  let freeTpmLimit = null;
+  let source = cachedCap ? 'api' : 'spec';
+
+  if (isGroq) {
+    if (!contextTokens) {
+      if (/(gpt-oss|llama-3\.3|llama-3\.1|qwen|kimi|llama-4)/i.test(m)) contextTokens = 131072;
+      else if (/gemma2|mixtral/i.test(m)) contextTokens = 32768;
+      else contextTokens = 131072;
+    }
+    if (/llama-3\.1-8b-instant/i.test(m)) freeTpmLimit = 6000;
+    else if (/llama-3\.3-70b/i.test(m)) freeTpmLimit = 12000;
+    else if (/gpt-oss-120b|kimi-k2/i.test(m)) freeTpmLimit = 8000;
+    else freeTpmLimit = 8000;
+    return { contextTokens, freeTpmLimit, source };
+  }
+
+  if (!contextTokens) {
+    if (p === 'gemini' || /gemini-/i.test(m)) {
+      contextTokens = 1000000;
+    } else if (p === 'claude' || /claude-/i.test(m)) {
+      contextTokens = 200000;
+    } else if (p === 'xai' || /grok-/i.test(m)) {
+      contextTokens = /grok-4/i.test(m) ? 256000 : 128000;
+    } else if (/gpt-6|gpt-5/i.test(m)) {
+      contextTokens = 400000;
+    } else if (/gpt-4\.1/i.test(m)) {
+      contextTokens = 1000000;
+    } else if (/gpt-4|o1|o3|o4|deepseek|qwen|mistral|muse-ember|llama-3/i.test(m)) {
+      contextTokens = 128000;
+    } else if (/llama-4/i.test(m)) {
+      contextTokens = 1000000;
+    } else {
+      source = 'unknown';
+    }
+  }
+
+  return { contextTokens, freeTpmLimit, source };
+}
+
 export function estimateNewActSummaryMetrics(script, limitOption = DEFAULT_SUMMARY_MESSAGE_LIMIT, aiConfig = appState.aiConfig) {
   const validMsgs = getValidStoryMessages(script);
   const totalMessages = validMsgs.length;
@@ -164,19 +242,38 @@ export function estimateNewActSummaryMetrics(script, limitOption = DEFAULT_SUMMA
         ? 'claude-sonnet-5-5'
         : (provider === 'xai' ? 'grok-4.3' : defaultModelForBaseUrl(baseUrl))))).trim();
 
+  const spec = getModelTokenSpec(provider, currentModel, baseUrl);
+  const modelContextTokens = spec.contextTokens;
+  const modelContextLabel = formatTokenCap(modelContextTokens);
+  const modelFreeTpmLimit = spec.freeTpmLimit;
+  const modelUsagePct = modelContextTokens
+    ? Number(((estimatedPromptTokens / modelContextTokens) * 100).toFixed(1))
+    : null;
+  const estStr = estimatedPromptTokens.toLocaleString();
+
   const isLightModel = /(flash-lite|nano|haiku|20b|8b|instant)/i.test(currentModel);
   let currentModelStatus = 'ok';
-  let currentModelNote = '目前模型可穩妥處理本次濃縮。';
+  let currentModelNote = modelContextTokens
+    ? `上限 ${modelContextLabel}（本次 ~${estStr} tok，佔 ${modelUsagePct}%），可穩妥處理。`
+    : `此模型上下文上限未知（本次預估輸入 ~${estStr} tok），請確認端點可承受此輸入量。`;
 
   if (provider === 'mock') {
     currentModelStatus = 'info';
     currentModelNote = '離線示範模式只會擷取近期開頭文字，不會呼叫 AI 濃縮。';
-  } else if (isGroq && estimatedPromptTokens >= 5500) {
+  } else if (modelContextTokens && estimatedPromptTokens > modelContextTokens) {
     currentModelStatus = 'warn';
-    currentModelNote = `Groq 免費額度單次 TPM 較緊，本次約 ~${estimatedPromptTokens.toLocaleString()} tok 容易 429，建議改切 Gemini 或縮小範圍。`;
+    currentModelNote = `超出模型上下文上限（預估 ~${estStr} / 上限 ${modelContextLabel}，${modelUsagePct}%），請縮小濃縮範圍或更換長上下文模型。`;
+  } else if (isGroq && estimatedPromptTokens >= (modelFreeTpmLimit ? Math.min(5500, Math.round(modelFreeTpmLimit * 0.7)) : 5500)) {
+    currentModelStatus = 'warn';
+    const tpmText = modelFreeTpmLimit ? `${modelFreeTpmLimit.toLocaleString()} tok/分` : '6,000～12,000 tok/分';
+    currentModelNote = `上下文上限 ${modelContextLabel}（佔 ${modelUsagePct}%），但 Groq 免費單次 TPM 上限約 ${tpmText}，本次 ~${estStr} tok 容易 429，建議改切 Gemini 或縮小範圍。`;
   } else if (isLightModel && estimatedPromptTokens >= 8000) {
     currentModelStatus = 'warn';
-    currentModelNote = '目前模型偏輕量，長文濃縮時細節保留度較低，可考慮先切換至主力模型。';
+    currentModelNote = modelContextTokens
+      ? `上下文上限 ${modelContextLabel}（本次 ~${estStr} tok，佔 ${modelUsagePct}%，不會超限），但輕量模型處理 >8,000 tok 長文時細節保留度較低，可考慮改用主力模型。`
+      : `輕量模型處理 ~${estStr} tok 長文時細節保留度較低，可考慮先切換至主力模型。`;
+  } else if (!modelContextTokens) {
+    currentModelStatus = 'info';
   }
 
   return {
@@ -193,6 +290,10 @@ export function estimateNewActSummaryMetrics(script, limitOption = DEFAULT_SUMMA
     reason,
     currentModel,
     providerLabel,
+    modelContextTokens,
+    modelContextLabel,
+    modelUsagePct,
+    modelFreeTpmLimit,
     currentModelStatus,
     currentModelNote
   };
@@ -982,14 +1083,13 @@ export async function triggerAiResponse() {
       usage: computedUsage,
       timestamp: nowTimeStr()
     });
+    const hadPrevHighlights = clearCharacterTransientHighlights(script);
     const addedChars = insertNewCharactersBelowProtagonist(script, result.newCharacters);
     let updatedChars = [];
     if (appState.aiConfig.autoUpdateCharacterStatus !== false) {
       updatedChars = applyCharacterStatusUpdates(script, result.characterUpdates);
-    } else {
-      script.characters.forEach(c => { delete c.statusUpdated; delete c.outfitUpdated; delete c.locationUpdated; delete c.relationshipUpdated; });
     }
-    if (addedChars.length > 0 || updatedChars.length > 0) engineHooks.renderCharactersTab();
+    if (hadPrevHighlights || addedChars.length > 0 || updatedChars.length > 0) engineHooks.renderCharactersTab();
     if (addedChars.length > 0) {
       engineHooks.showToast(`✨ 新角色「${addedChars.map(c => c.name).join('、')}」已自動加入人物檔案（主角下方）`, 'success');
     }

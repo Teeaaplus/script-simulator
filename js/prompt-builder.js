@@ -119,7 +119,7 @@ export function buildSystemPrompt(script, options = {}) {
   const formatRules = [
     '請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（先核對所有在場角色的精確位置與相對距離，並對照【本幕空間格局】嚴禁憑空變出不存在的房間或出口，確認互動、視線與移動合理不瞬移；再逐一對照所有在場人物（含主角與配角）的「性格」、與主角關係及「動機」，確認每個角色的語氣口吻、微動作、內心反應與行為邏輯皆鮮明貼合人設）。',
     `在 </thinking> 之後，直接輸出沉浸式正文劇情（繁體中文），${lengthRule}。所有在場人物（包含主角與配角）的對話語氣、神態微動作、思考方式與反應皆須鮮明體現其「核心人設（性格、關係、動機）」與「外型／服裝」細節（描寫主角時請自然帶出其性格與內心反應，但勿越權替玩家做出重大決定）。`,
-    '若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","appearance":"外表特徵","physique":"身材體態","outfit":"當前服裝","location":"目前站位或所在位置","relationship":"與主角的關係或態度（非主角填寫）","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。'
+    '若本輪劇情中出現了「會持續互動或具重要性的新登場角色（目前人物清單中尚未收錄）」，請在正文後附加 <new_characters>[{"name":"符合當前世界觀的正式姓名（嚴禁使用頭銜、稱謂或職業如精靈女王、茶座侍者、神祕男子）","avatar":"適合的單一Emoji","role":"身分、頭銜與定位（頭銜與職業一律寫在此欄）","appearance":"外表特徵","physique":"身材體態","outfit":"當前服裝","location":"目前站位或所在位置","relationship":"與主角的關係或態度（非主角填寫）","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；僅講一兩句的無名過場龍套切勿收錄；若無新角色則省略此標籤）。'
   ];
   if (autoStatus) {
     formatRules.push(`若本輪劇情推進或場景切換後，既有角色的「在場狀態」（離開現場填 false；進場填 true）、「所在位置／站位」（如走到門外、退至窗邊、坐到桌對面）、「與主角關係」（如態度軟化、產生猜忌、結為同盟）、「當前狀態／情緒」或「當前服裝」（如換裝、淋濕、破損、配戴新物件）發生了變化，請在正文後附加 <character_updates>[{"name":"角色名","active":true,"location":"更新後的站位或相對位置（有變化再填）","relationship":"更新後的與主角關係（有變化再填）","status":"更新後的簡短狀態與情緒（有變化再填）","outfit":"更新後的服裝（有變化再填）"}]</character_updates>（必須為合法 JSON 陣列，active 僅在有進出場變化時填布林值 true/false；僅列出本輪確實有變化的既有角色與欄位，若無變化則省略此標籤${protagOutfitHint}${lockedNames.length > 0 ? `；以下角色已鎖定狀態與服裝請勿更新：${lockedNames.join('、')}` : ''}）。`);

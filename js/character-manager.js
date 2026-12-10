@@ -194,6 +194,23 @@ export function applyCharacterStateSync(script, updates, options = {}) {
   return changes;
 }
 
+export function clearCharacterTransientHighlights(script) {
+  if (!script || !Array.isArray(script.characters)) return false;
+  let hadAny = false;
+  script.characters.forEach(c => {
+    if (!c) return;
+    if (c.isNew || c.statusUpdated || c.outfitUpdated || c.locationUpdated || c.relationshipUpdated) {
+      hadAny = true;
+    }
+    delete c.isNew;
+    delete c.statusUpdated;
+    delete c.outfitUpdated;
+    delete c.locationUpdated;
+    delete c.relationshipUpdated;
+  });
+  return hadAny;
+}
+
 export function applyCharacterStatusUpdates(script, updates) {
   if (!script || !Array.isArray(script.characters)) return [];
   script.characters.forEach(c => {

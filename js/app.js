@@ -91,7 +91,7 @@ import {
   reorderCharacters,
   toggleCharacterActive,
   deleteCharacter
-} from './character-manager.js';
+, clearCharacterTransientHighlights } from './character-manager.js';
 import {
   isGroqBaseUrl,
   discoverGroqModels,
@@ -2030,9 +2030,9 @@ function bindEvents() {
           <span class="new-act-metric-label">濃縮涵蓋</span>
           <span class="new-act-metric-val">${m.selectedMessages} 則 (${m.coveragePct}%)</span>
         </div>
-        <div class="new-act-metric-pill" title="含既有前情提要、線索與提示詞的預估單次濃縮輸入量">
-          <span class="new-act-metric-label">預估輸入</span>
-          <span class="new-act-metric-val">~${m.estimatedPromptTokens.toLocaleString()} tok</span>
+        <div class="new-act-metric-pill" title="含既有前情提要、線索與提示詞的預估單次濃縮輸入量${m.modelContextTokens ? `（目前模型上限 ${m.modelContextTokens.toLocaleString()} tok，佔 ${m.modelUsagePct}%）` : ''}">
+          <span class="new-act-metric-label">預估 / 模型上限</span>
+          <span class="new-act-metric-val">~${m.estimatedPromptTokens.toLocaleString()}${m.modelContextTokens ? ` / ${escapeHtml(m.modelContextLabel)}` : ' tok'}</span>
         </div>
       `;
     }
@@ -2401,11 +2401,7 @@ function bindEvents() {
       motivation: $('editCharMotivation').value.trim(),
       active: $('editCharActive').checked,
       statusLocked: Boolean($('editCharStatusLocked')?.checked),
-      ...(existing?.isNew ? { isNew: true } : {}),
-      ...(existing?.statusUpdated && existing.status === statusVal ? { statusUpdated: true } : {}),
-      ...(existing?.outfitUpdated && existing.outfit === outfitVal ? { outfitUpdated: true } : {}),
-      ...(existing?.locationUpdated && (existing.location || '') === locationVal ? { locationUpdated: true } : {}),
-      ...(existing?.relationshipUpdated && (existing.relationship || '') === relationshipVal ? { relationshipUpdated: true } : {})
+      // Manually editing/saving acknowledges and clears transient turn highlights
     };
     if (id) {
       const idx = s.characters.findIndex(c => c.id === id);
