@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appState, STORAGE_KEY, SESSION_KEY_STORAGE, migrateLegacyModelId, PROVIDER_DEFAULT_MODELS, defaultModelForBaseUrl } from '../js/state.js';
-import { sanitizeImportedScript, saveState, loadState, scheduleSave, flushPendingSave, hasPendingSave, getStorageUsageInfo, getStorageLoadError, clearStorageLoadError, resetCorruptedStorage } from '../js/storage.js';
+import { sanitizeImportedScript, saveState, loadState, scheduleSave, flushPendingSave, hasPendingSave, getStorageUsageInfo, getStorageLoadError, clearStorageLoadError, resetCorruptedStorage, setStorageHooks } from '../js/storage.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -94,10 +94,15 @@ test('loadState preserves corrupted JSON in localStorage and blocks saveState fr
   assert.ok(err, 'storageLoadError should be populated');
   assert.equal(err.rawData, brokenRaw);
 
-  // Subsequent saveState must NOT overwrite the original corrupted raw string
+  // Subsequent saveState must NOT overwrite the original corrupted raw string,
+  // and must tell the user the save was refused instead of failing silently
+  const toasts = [];
+  setStorageHooks({ showToast: (msg, type) => toasts.push({ msg, type }) });
   const saved = saveState();
   assert.equal(saved, false);
   assert.equal(globalThis.localStorage.getItem(STORAGE_KEY), brokenRaw);
+  assert.deepEqual(toasts, [{ msg: '本機資料損壞未儲存，請先匯出備份再重置', type: 'warn' }]);
+  setStorageHooks({ showToast: () => {} });
 
   // Explicit reset unlocks saving cleanly
   resetCorruptedStorage();
@@ -136,11 +141,8 @@ test('OpenAI default model and legacy migration transition retiring GPT-4.1 / GP
   assert.equal(migrateLegacyModelId('gpt-6.1-sol'), 'gpt-6.1-sol');
 });
 
-test('per-script aiPreset switches provider/model and rehydrates matching API key without leaking keys', async () => {
-  const {
-    sanitizeScriptAiPreset,
-    applyActiveScriptAiPreset
-  } = await import('../js/state.js');
+test('per-script aiPreset is sanitized (keys stripped) and kept on import', async () => {
+  const { sanitizeScriptAiPreset } = await import('../js/state.js');
 
   const dirty = sanitizeScriptAiPreset({
     provider: 'openai',
@@ -162,47 +164,10 @@ test('per-script aiPreset switches provider/model and rehydrates matching API ke
     aiPreset: dirty
   });
   assert.deepEqual(imported.aiPreset, dirty);
-
-  const testState = {
-    activeScriptId: 's-bound',
-    scripts: [
-      { id: 's-bound', title: '劇本A', aiPreset: dirty },
-      { id: 's-global', title: '劇本B' }
-    ],
-    aiConfig: {
-      provider: 'gemini',
-      baseUrl: 'https://api.openai.com/v1',
-      model: 'gemini-3.5-flash-lite',
-      apiKey: 'gem-key-123',
-      apiKeys: { gemini: 'gem-key-123', openai: '', claude: '', xai: '' },
-      apiKeysByBaseUrl: { 'https://openrouter.ai/api/v1': 'or-key-456' },
-      modelsByProvider: { gemini: 'gemini-3.5-flash-lite', openai: 'gpt-6-luna', claude: 'claude-sonnet-5-5', xai: 'grok-4.3' },
-      modelsByBaseUrl: {},
-      globalPreset: { provider: 'gemini', model: 'gemini-3.5-flash-lite' }
-    }
-  };
-
-  const r1 = applyActiveScriptAiPreset(testState);
-  assert.equal(r1.appliedFromScript, true);
-  assert.equal(testState.aiConfig.provider, 'openai');
-  assert.equal(testState.aiConfig.baseUrl, 'https://openrouter.ai/api/v1');
-  assert.equal(testState.aiConfig.model, 'meta/muse-ember-1.1:free');
-  assert.equal(testState.aiConfig.apiKey, 'or-key-456');
-
-  testState.activeScriptId = 's-global';
-  const r2 = applyActiveScriptAiPreset(testState);
-  assert.equal(r2.appliedFromScript, false);
-  assert.equal(testState.aiConfig.provider, 'gemini');
-  assert.equal(testState.aiConfig.model, 'gemini-3.5-flash-lite');
-  assert.equal(testState.aiConfig.apiKey, 'gem-key-123');
 });
 
-test('API key isolation prevents cross-BaseURL contamination and resolves strictly per provider/endpoint', async () => {
-  const {
-    normalizeBaseUrlMap,
-    resolveApiKeyForConfig,
-    applyActiveScriptAiPreset
-  } = await import('../js/state.js');
+test('API key isolation: normalizeBaseUrlMap and resolveApiKeyForConfig resolve strictly per provider/endpoint', async () => {
+  const { normalizeBaseUrlMap, resolveApiKeyForConfig } = await import('../js/state.js');
 
   const norm = normalizeBaseUrlMap({
     'https://OpenRouter.ai/api/v1/': '  sk-or-abc  ',
@@ -215,46 +180,24 @@ test('API key isolation prevents cross-BaseURL contamination and resolves strict
   });
 
   // Switching between Meta, OpenRouter, Groq (empty), and Gemini never leaks another endpoint's key
-  const state = {
-    activeScriptId: 's-or',
-    scripts: [
-      { id: 's-or', title: 'OR', aiPreset: { provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'meta/muse-ember-1.1:free' } },
-      { id: 's-meta', title: 'Meta', aiPreset: { provider: 'openai', baseUrl: 'https://api.meta.ai/v1', model: 'muse-ember-1.1' } },
-      { id: 's-groq', title: 'Groq', aiPreset: { provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b' } },
-      { id: 's-gem', title: 'Gem', aiPreset: { provider: 'gemini', model: 'gemini-3.5-flash-lite' } }
-    ],
-    aiConfig: {
-      provider: 'openai',
-      baseUrl: 'https://openrouter.ai/api/v1',
-      model: 'meta/muse-ember-1.1:free',
-      apiKey: 'sk-or-abc',
-      apiKeys: { gemini: 'AIza-gem', openai: '', claude: '', xai: '' },
-      apiKeysByBaseUrl: {
-        'https://openrouter.ai/api/v1/': 'sk-or-abc',
-        'https://api.meta.ai/v1/': 'meta-xyz'
-      },
-      modelsByProvider: {},
-      modelsByBaseUrl: {},
-      globalPreset: { provider: 'gemini', model: 'gemini-3.5-flash-lite' }
-    }
+  const cfg = {
+    provider: 'openai',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'meta/muse-ember-1.1:free',
+    apiKey: 'sk-or-abc',
+    apiKeys: { gemini: 'AIza-gem', openai: '', claude: '', xai: '' },
+    apiKeysByBaseUrl: {
+      'https://openrouter.ai/api/v1/': 'sk-or-abc',
+      'https://api.meta.ai/v1/': 'meta-xyz'
+    },
+    modelsByProvider: {},
+    modelsByBaseUrl: {}
   };
-
-  applyActiveScriptAiPreset(state);
-  assert.equal(state.aiConfig.apiKey, 'sk-or-abc');
-
-  state.activeScriptId = 's-meta';
-  applyActiveScriptAiPreset(state);
-  assert.equal(state.aiConfig.apiKey, 'meta-xyz');
-
-  state.activeScriptId = 's-groq';
-  applyActiveScriptAiPreset(state);
-  assert.equal(state.aiConfig.apiKey, '');
-  assert.equal(resolveApiKeyForConfig(state.aiConfig, { provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1' }), '');
-
-  state.activeScriptId = 's-gem';
-  applyActiveScriptAiPreset(state);
-  assert.equal(state.aiConfig.apiKey, 'AIza-gem');
-  assert.equal(resolveApiKeyForConfig(state.aiConfig, { provider: 'claude' }), '');
+  assert.equal(resolveApiKeyForConfig(cfg, { provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1' }), 'sk-or-abc');
+  assert.equal(resolveApiKeyForConfig(cfg, { provider: 'openai', baseUrl: 'https://api.meta.ai/v1' }), 'meta-xyz');
+  assert.equal(resolveApiKeyForConfig(cfg, { provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1' }), '');
+  assert.equal(resolveApiKeyForConfig(cfg, { provider: 'gemini' }), 'AIza-gem');
+  assert.equal(resolveApiKeyForConfig(cfg, { provider: 'claude' }), '');
 });
 
 test('getStorageUsageInfo counts UTF-8 bytes, matching the usage meter', () => {

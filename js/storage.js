@@ -193,7 +193,6 @@ export function loadState() {
         if (!['short', 'standard', 'long'].includes(appState.aiConfig.replyLength)) appState.aiConfig.replyLength = 'standard';
         appState.aiConfig.autoUpdateCharacterStatus = appState.aiConfig.autoUpdateCharacterStatus !== false;
         appState.aiConfig.autoUpdateClues = appState.aiConfig.autoUpdateClues !== false;
-        appState.aiConfig.globalPreset = sanitizeScriptAiPreset(ac.globalPreset);
       }
 
       appState.cloudSync = parsed.cloudSync && typeof parsed.cloudSync === 'object'
@@ -273,6 +272,7 @@ export function saveState(showIndicator = false) {
     pendingSaveIndicator = false;
   }
   if (storageLoadError) {
+    storageHooks.showToast('本機資料損壞未儲存，請先匯出備份再重置', 'warn');
     return false;
   }
   try {

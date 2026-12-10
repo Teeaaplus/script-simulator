@@ -68,7 +68,7 @@ export function isRetryableApiStatus(status) {
 }
 
 export function retryDelayMs(res, attempt) {
-  return Math.min(5000, parseRetryAfterMs(res) || 1200 * Math.pow(2, attempt));
+  return Math.min(15000, parseRetryAfterMs(res) || 1200 * Math.pow(2, attempt));
 }
 
 export async function fetchWithTimeout(

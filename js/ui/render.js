@@ -829,6 +829,7 @@ export function renderAll() {
   renderSnapshots();
   renderMessages();
   renderInputModeButtons();
+  updateStorageUsageMeter();
 }
 
 // =========================================================

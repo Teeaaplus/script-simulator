@@ -9,6 +9,7 @@ import {
   switchAct,
   renameAct,
   deleteAct,
+  renderFormattedStory,
   maskApiKeyPreview
 } from '../js/state.js';
 import { loadState, saveState, sanitizeImportedScript } from '../js/storage.js';
@@ -270,4 +271,16 @@ test('maskApiKeyPreview shows only the last 4 characters', () => {
   assert.equal(maskApiKeyPreview('abcdefghijklmnop'), '••••mnop');
   assert.equal(maskApiKeyPreview('  abcdefghijklmnop  '), '••••mnop');
   assert.equal(maskApiKeyPreview('abcdefghijklmnop').includes('abcdef'), false);
+});
+
+test('renderFormattedStory does not mis-pair ** markers and keeps * inside bold literal', () => {
+  const multi = renderFormattedStory('**a**b**c**');
+  assert.match(multi, /<strong class="font-semibold text-slate-950 dark:text-white">a<\/strong>b<strong class="font-semibold text-slate-950 dark:text-white">c<\/strong>/);
+  assert.equal(multi.includes('<em'), false);
+  assert.equal(renderFormattedStory('**a**'), '<p><strong class="font-semibold text-slate-950 dark:text-white">a</strong></p>');
+  assert.equal(renderFormattedStory('*b*'), '<p><em class="italic opacity-90">b</em></p>');
+  // 含單一 * 的粗體不應被拆成斜體殘片，寧可原樣保留
+  const starInside = renderFormattedStory('**a * b**');
+  assert.equal(starInside.includes('<em'), false);
+  assert.equal(starInside.includes('**a * b**'), true);
 });
