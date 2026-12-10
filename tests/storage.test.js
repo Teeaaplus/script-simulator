@@ -297,3 +297,16 @@ test('scheduleSave writes after the debounce window', async () => {
   assert.equal(hasPendingSave(), false);
   assert.notEqual(globalThis.localStorage.getItem(STORAGE_KEY), null, 'debounced write must fire');
 });
+
+test('saveState cancels any pending scheduleSave timer cleanly', async () => {
+  globalThis.localStorage = createMemoryStorage();
+  globalThis.sessionStorage = createMemoryStorage();
+  clearStorageLoadError();
+  flushPendingSave();
+
+  scheduleSave(true);
+  assert.equal(hasPendingSave(), true);
+  saveState(false);
+  assert.equal(hasPendingSave(), false);
+  assert.notEqual(globalThis.localStorage.getItem(STORAGE_KEY), null);
+});

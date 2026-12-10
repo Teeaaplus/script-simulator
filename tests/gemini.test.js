@@ -213,3 +213,41 @@ test('callRealGemini aborts in-flight model discovery when user stops generation
     resetGeminiModelCache();
   }
 });
+
+test('callRealGemini honors Retry-After header on HTTP 429 before retrying', async () => {
+  const origFetch = globalThis.fetch;
+  const prevConfig = structuredClone(appState.aiConfig);
+  const prevAbort = runtime.activeAbortController;
+  resetGeminiModelCache();
+  let calls = 0;
+
+  try {
+    appState.aiConfig.provider = 'gemini';
+    appState.aiConfig.model = 'gemini-3.5-flash-lite';
+    appState.aiConfig.apiKeys.gemini = 'AIza-valid-key-test';
+    appState.aiConfig.autoFallback = false;
+    runtime.activeAbortController = new AbortController();
+
+    globalThis.fetch = async () => {
+      calls++;
+      if (calls === 1) {
+        return new Response('rate limited', {
+          status: 429,
+          headers: { 'Retry-After': '0.1' }
+        });
+      }
+      return makeSseResponse([
+        { candidates: [{ content: { parts: [{ text: '重試後成功。<suggestions>A | B | C</suggestions>' }] }, finishReason: 'STOP' }] }
+      ]);
+    };
+
+    const result = await callRealGemini(makeTestScript(), { updateStreamingDraft: () => {} });
+    assert.equal(calls, 2);
+    assert.match(result.content, /重試後成功/);
+  } finally {
+    globalThis.fetch = origFetch;
+    appState.aiConfig = prevConfig;
+    runtime.activeAbortController = prevAbort;
+    resetGeminiModelCache();
+  }
+});

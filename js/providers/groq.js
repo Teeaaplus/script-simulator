@@ -2,7 +2,7 @@
 import { appState, runtime, normalizeBaseUrlKey, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
 import { createApiError, createStreamError, parseApiErrorBody, classifyApiErrorReason } from './error-utils.js';
-import { createStreamGuard, readSseStream, fetchWithTimeout, DEFAULT_AUX_TIMEOUT_MS } from './stream-utils.js';
+import { createStreamGuard, readSseStream, fetchWithTimeout, DEFAULT_AUX_TIMEOUT_MS, parseRetryAfterMs } from './stream-utils.js';
 
 export const GROQ_CURATED_FALLBACKS = [
   'openai/gpt-oss-120b',
@@ -121,13 +121,6 @@ function buildGroqFallbackQueue(primaryModel, discovered, maxModels = 6) {
     }
   }
   return queue;
-}
-
-function parseRetryAfterMs(res) {
-  const raw = res?.headers?.get?.('retry-after');
-  if (!raw) return null;
-  const secs = Number(raw);
-  return Number.isFinite(secs) && secs > 0 ? Math.round(secs * 1000) : null;
 }
 
 function isGroqDailyQuotaError(errText) {

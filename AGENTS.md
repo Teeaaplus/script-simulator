@@ -5,7 +5,7 @@
 ## 1. 專案定位與執行環境
 - **純前端、零建置、零執行期依賴**：原生瀏覽器 ES Modules（`<script type="module">`），直接開靜態伺服器（`python3 -m http.server 8080`）即可運行。
 - **CSS 規則（重要）**：`tailwind.min.css` 為**預編譯靜態檔**，專案沒有 Tailwind CLI 建置流程。新增自訂樣式、主題色或動畫請一律寫在 `css/app.css`，**切勿假設未編譯過的 Tailwind 任意值類別（arbitrary classes）會生效**。
-- **測試環境**：Node.js 18+ 原生 `node:test`，執行 `npm test`（目前 13 個測試檔、124 項測試）。
+- **測試環境**：Node.js 18+ 原生 `node:test`，執行 `npm test`（目前 13 個測試檔、126 項測試）。
 
 ## 2. 模組地圖與核心資料流
 資料流向：`state.js`（單一狀態源）→ `prompt-builder.js`（提示詞組裝＋XML 解析）→ `story-engine.js`（串流協調與自動同步）→ `providers/*`（各家 API 實作）→ `storage.js`（分離持久化）。

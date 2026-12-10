@@ -2,7 +2,7 @@
 import { appState, runtime, resolveApiKeyForConfig, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
 import { createApiError, parseApiErrorBody, classifyApiErrorReason } from './error-utils.js';
-import { createStreamGuard, readSseStream } from './stream-utils.js';
+import { createStreamGuard, readSseStream, retryDelayMs } from './stream-utils.js';
 
 let cachedDiscoveredGeminiModels = null;
 let cachedModelsKeyHash = '';
@@ -271,7 +271,7 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
         break;
       }
       if ((res.status === 503 || res.status === 429 || res.status >= 500) && attempt < attemptsForThisModel - 1) {
-        const delayMs = 1200 * Math.pow(2, attempt);
+        const delayMs = retryDelayMs(res, attempt);
         updateStreamingDraft({ model, statusText: `${model} 忙碌中 (${res.status})，${(delayMs / 1000).toFixed(1)} 秒後重試...` });
         await new Promise(r => setTimeout(r, delayMs));
         continue;

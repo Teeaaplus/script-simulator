@@ -266,6 +266,12 @@ export function loadState() {
 }
 
 export function saveState(showIndicator = false) {
+  if (pendingSaveTimer !== null) {
+    clearTimeout(pendingSaveTimer);
+    pendingSaveTimer = null;
+    showIndicator = showIndicator || pendingSaveIndicator;
+    pendingSaveIndicator = false;
+  }
   if (storageLoadError) {
     return false;
   }
@@ -379,7 +385,6 @@ export function sanitizeImportedScript(raw) {
       directorIdeas: Array.isArray(m.directorIdeas) ? m.directorIdeas.slice(0, 3).map(s => String(s || '').slice(0, 200)) : [],
       usedModel: m.usedModel ? String(m.usedModel).slice(0, 80) : '',
       ...(usage ? { usage } : {}),
-      debugNotes: Array.isArray(m.debugNotes) ? m.debugNotes.slice(0, 3).map(s => String(s || '').slice(0, 300)) : [],
       isError: Boolean(m.isError),
       errorDetail: m.errorDetail ? String(m.errorDetail).slice(0, 10000) : '',
       timestamp: String(m.timestamp || '').slice(0, 20)
