@@ -304,7 +304,6 @@ export function bindEvents() {
   bindPlotField('inputScriptTitle', 'title', renderScriptSelector);
   bindPlotField('inputGenre', 'genre');
   bindPlotField('inputCurrentScene', 'currentScene', (s) => { syncActiveActFromScript(s); renderActsBar(); refreshIcons(); });
-  bindPlotField('inputSceneLayout', 'sceneLayout');
   bindPlotField('inputWorldview', 'worldview');
   bindPlotField('inputStyleRules', 'styleRules');
   $('inputStorySummary').addEventListener('input', (e) => {
@@ -849,6 +848,12 @@ export function bindEvents() {
     if (!name) { showToast('請填寫人物姓名', 'warn'); return; }
     const s = getActiveScript();
     const id = $('editCharId').value;
+    const existing = id ? s.characters.find(c => c.id === id) : null;
+    const prevName = existing ? String(existing.name || '').trim() : '';
+    const mergedAliases = [
+      ...(Array.isArray(existing?.aliases) ? existing.aliases : []),
+      ...(prevName && prevName !== name && prevName !== '未命名角色' ? [prevName] : [])
+    ].map(a => String(a || '').trim()).filter((a, i, arr) => a && a !== name && arr.indexOf(a) === i).slice(-6);
     const statusVal = $('editCharStatus').value.trim();
     const outfitVal = $('editCharOutfit').value.trim();
     const locationVal = ($('editCharLocation')?.value || '').trim();
@@ -868,6 +873,7 @@ export function bindEvents() {
       motivation: $('editCharMotivation').value.trim(),
       active: $('editCharActive').checked,
       statusLocked: Boolean($('editCharStatusLocked')?.checked),
+      ...(mergedAliases.length > 0 ? { aliases: mergedAliases } : {}),
       // Manually editing/saving acknowledges and clears transient turn highlights
     };
     if (id) {

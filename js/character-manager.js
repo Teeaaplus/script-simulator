@@ -56,10 +56,13 @@ export function findMatchingCharacter(characters, rawName) {
   const aliasCandidates = [exactKey, baseKey, rawInner].filter(Boolean);
   for (const cand of aliasCandidates) {
     const innerMatches = characters.filter(c => {
-      const cExact = String(c?.name || '').trim().toLowerCase();
-      const cBase = stripParentheticalName(c?.name);
-      const cInner = extractParentheticalInner(c?.name);
-      return cExact === cand || cBase === cand || (cInner && cInner === cand);
+      const namesToCheck = [c?.name, ...(Array.isArray(c?.aliases) ? c.aliases : [])];
+      return namesToCheck.some(n => {
+        const cExact = String(n || '').trim().toLowerCase();
+        const cBase = stripParentheticalName(n);
+        const cInner = extractParentheticalInner(n);
+        return cExact === cand || cBase === cand || (cInner && cInner === cand);
+      });
     });
     if (innerMatches.length === 1) return innerMatches[0];
   }

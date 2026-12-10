@@ -120,7 +120,7 @@ script-simulator/
 │       ├── claude.js           # Anthropic Claude 原生 Messages 串流
 │       ├── xai.js              # xAI Grok 串流介面
 │       └── mock.js             # 內建離線模擬引擎
-└── tests/                      # 13 個測試檔、共 129 項 Node 原生單元測試
+└── tests/                      # 13 個測試檔、共 130 項 Node 原生單元測試
     ├── acts.test.js            # 多幕章節遷移、切換與刪除
     ├── backlog-v3.test.js      # 跨幕快照防呆、刪除備份、重試退避、去敏與人設模板
     ├── character.test.js       # 角色排序、自動登場與狀態／服裝／位置同步

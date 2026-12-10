@@ -385,8 +385,6 @@ export function renderPlotTab() {
   $('inputScriptTitle').value = s.title;
   $('inputGenre').value = s.genre;
   $('inputCurrentScene').value = s.currentScene;
-  const layoutEl = $('inputSceneLayout');
-  if (layoutEl) layoutEl.value = s.sceneLayout || '';
   $('inputWorldview').value = s.worldview;
   $('inputStyleRules').value = s.styleRules;
   renderSummaryPagesSection(s);

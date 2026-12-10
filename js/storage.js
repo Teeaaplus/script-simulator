@@ -390,10 +390,15 @@ export function sanitizeImportedScript(raw) {
       timestamp: String(m.timestamp || '').slice(0, 20)
     };
   };
-  const safeChar = (c) => ({
+  const safeChar = (c) => {
+    const cleanAliases = Array.isArray(c.aliases)
+      ? c.aliases.map(a => String(a || '').trim().slice(0, 60)).filter(Boolean).slice(0, 6)
+      : [];
+    return {
     id: uid('c'),
     avatar: String(c.avatar || '👤').trim().slice(0, 12) || '👤',
     name: String(c.name || '未命名角色').trim().slice(0, 60) || '未命名角色',
+    ...(cleanAliases.length > 0 ? { aliases: cleanAliases } : {}),
     role: String(c.role || '').slice(0, 80),
     appearance: String(c.appearance || '').slice(0, 400),
     physique: String(c.physique || '').slice(0, 200),
@@ -405,7 +410,8 @@ export function sanitizeImportedScript(raw) {
     motivation: String(c.motivation || '').slice(0, 800),
     active: c.active !== false,
     statusLocked: Boolean(c.statusLocked)
-  });
+  };
+  };
   const sanitizeMsgList = (list) => (Array.isArray(list) ? list.slice(0, 2000).map(safeMsg).filter(Boolean) : []);
   const safeSnap = (sn) => ({
     id: uid('snap'),

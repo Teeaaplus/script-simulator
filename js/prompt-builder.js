@@ -43,7 +43,9 @@ function formatActiveCharsBlock(chars, fields, protagonistId = null) {
   const allowedKeys = new Set(fields.map(([k]) => k));
   return chars.map(c => {
     const isProtag = Boolean(protagonistId && c.id === protagonistId);
-    const header = `### ${c.name}${isProtag ? '【主角／玩家】' : ''}（${c.role || '角色'}）`;
+    const aliasList = Array.isArray(c.aliases) ? c.aliases.map(a => String(a || '').trim()).filter(a => a && a !== c.name) : [];
+    const aliasSuffix = aliasList.length > 0 ? `｜曾用名：${aliasList.join('、')}（正文中請改用現名「${c.name}」）` : '';
+    const header = `### ${c.name}${isProtag ? '【主角／玩家】' : ''}（${c.role || '角色'}${aliasSuffix}）`;
     const rows = [header];
     const usedKeys = new Set();
     for (const group of CHAR_TEMPLATE_GROUPS) {
@@ -91,11 +93,19 @@ function parseTagJson(raw) {
 
 export function buildSystemPrompt(script, options = {}) {
   const { targetModel = '', isFallback = false } = options || {};
+  const autoStatus = appState.aiConfig?.autoUpdateCharacterStatus !== false;
   const activeChars = script.characters.filter(c => c.active);
   const inactiveChars = script.characters.filter(c => !c.active);
   const charBlock = formatActiveCharsBlock(activeChars, CHAR_FIELD_LABELS, script.characters[0]?.id || null);
+  const offstageHeader = autoStatus
+    ? '【場外人物（可提及或適時登場；若本輪劇情登場或被提及互動，務必在 <character_updates> 回報 active: true）】'
+    : '【場外人物（可提及或適時登場）】';
   const offstageBlock = inactiveChars.length > 0
-    ? `\n【場外人物（可提及或適時登場）】\n` + inactiveChars.map(c => `- ${c.name}（${c.role}）：${c.motivation}`).join('\n')
+    ? `\n${offstageHeader}\n` + inactiveChars.map(c => {
+        const aliasList = Array.isArray(c.aliases) ? c.aliases.map(a => String(a || '').trim()).filter(a => a && a !== c.name) : [];
+        const aliasHint = aliasList.length > 0 ? `｜曾用名：${aliasList.join('、')}（請改用現名）` : '';
+        return `- ${c.name}（${c.role}${aliasHint}）：${c.motivation}`;
+      }).join('\n')
     : '';
   const cluesBlock = formatCluesBlock(script.clues);
   const compiledSummary = getCompiledStorySummary(script);
@@ -109,7 +119,6 @@ export function buildSystemPrompt(script, options = {}) {
     standard: '字數約 150～320 字，注重畫面感與角色對話'
   };
   const lengthRule = lengthMap[appState.aiConfig?.replyLength] || lengthMap.standard;
-  const autoStatus = appState.aiConfig?.autoUpdateCharacterStatus !== false;
   const autoClues = appState.aiConfig?.autoUpdateClues !== false;
   const lockedNames = script.characters.filter(c => c.statusLocked).map(c => c.name);
   const protagonist = script.characters[0];
@@ -117,7 +126,7 @@ export function buildSystemPrompt(script, options = {}) {
     ? `；若劇情以第一人稱「我」描寫主角換裝或狀態變化，也請使用角色名「${protagonist.name}」一併更新`
     : '';
   const formatRules = [
-    '請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（先核對所有在場角色的精確位置與相對距離，並對照【本幕空間格局】嚴禁憑空變出不存在的房間或出口，確認互動、視線與移動合理不瞬移；再逐一對照所有在場人物（含主角與配角）的「性格」、與主角關係及「動機」，確認每個角色的語氣口吻、微動作、內心反應與行為邏輯皆鮮明貼合人設）。',
+    '請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（先核對所有在場角色的精確位置與相對距離，確認互動、視線與移動合理不瞬移；再逐一對照所有在場人物（含主角與配角）的「性格」、與主角關係及「動機」，確認每個角色的語氣口吻、微動作、內心反應與行為邏輯皆鮮明貼合人設）。',
     `在 </thinking> 之後，直接輸出沉浸式正文劇情（繁體中文），${lengthRule}。所有在場人物（包含主角與配角）的對話語氣、神態微動作、思考方式與反應皆須鮮明體現其「核心人設（性格、關係、動機）」與「外型／服裝」細節（描寫主角時請自然帶出其性格與內心反應，但勿越權替玩家做出重大決定）。`,
     '若本輪劇情中出現了「會持續互動或具重要性的新登場角色（目前人物清單中尚未收錄）」，請在正文後附加 <new_characters>[{"name":"符合當前世界觀的正式姓名（嚴禁使用頭銜、稱謂或職業如精靈女王、茶座侍者、神祕男子）","avatar":"適合的單一Emoji","role":"身分、頭銜與定位（頭銜與職業一律寫在此欄）","appearance":"外表特徵","physique":"身材體態","outfit":"當前服裝","location":"目前站位或所在位置","relationship":"與主角的關係或態度（非主角填寫）","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；僅講一兩句的無名過場龍套切勿收錄；若無新角色則省略此標籤）。'
   ];
@@ -165,8 +174,7 @@ ${activeSnapshots}${lastAiExcerpt ? `\n- 上一段劇情尾聲（請直接由此
   return `你是一位頂尖的互動文字劇本主持人（GM）與小說作家。請嚴格根據以下即時劇本設定與人物狀態推進故事。敘事必須緊扣【當前場景】、【前情提要】與【關鍵線索 / 劇情變數】，嚴禁遺忘已發生的劇情或與前文矛盾。
 
 【劇本名稱】${script.title}（${script.genre}）
-【當前場景】${script.currentScene}${script.sceneLayout && String(script.sceneLayout).trim() ? `
-【本幕空間格局】${String(script.sceneLayout).trim()}` : ''}
+【當前場景】${script.currentScene}
 【世界觀與劇情背景】
 ${script.worldview}
 

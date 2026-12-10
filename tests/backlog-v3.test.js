@@ -208,17 +208,32 @@ test('P2-8: computeUtf8ByteSize accurately measures UTF-8 bytes for ASCII and CJ
   assert.equal(computeUtf8ByteSize(''), 0);
 });
 
-test('#4: sceneLayout syncs per act and is injected into buildSystemPrompt', () => {
+test('#4: buildSystemPrompt omits removed sceneLayout section while switchAct still works', () => {
   const s = makeMultiActScript();
   const prompt1 = buildSystemPrompt(s);
-  assert.match(prompt1, /【本幕空間格局】大廳左側壁爐、正面大門、二樓迴廊/);
+  assert.doesNotMatch(prompt1, /【本幕空間格局】/);
 
-  s.sceneLayout = '大廳左側壁爐、右側樓梯';
   syncActiveActFromScript(s);
   switchAct(s, 'act_2');
-  assert.equal(s.sceneLayout, '書桌靠窗、右側暗門通往閣樓');
+  assert.equal(s.activeActId, 'act_2');
   switchAct(s, 'act_1');
-  assert.equal(s.sceneLayout, '大廳左側壁爐、右側樓梯');
+  assert.equal(s.activeActId, 'act_1');
+});
+
+test('character rename aliases inject 曾用名 into prompt and match offstage active: true updates', () => {
+  const s = makeMultiActScript();
+  s.characters[1].name = '小晴';
+  s.characters[1].aliases = ['蘇晴'];
+  s.characters[1].active = false;
+
+  const prompt = buildSystemPrompt(s);
+  assert.match(prompt, /曾用名：蘇晴/);
+  assert.match(prompt, /務必在 <character_updates> 回報 active: true/);
+
+  const applied = applyCharacterStatusUpdates(s, [{ name: '蘇晴', active: true, status: '推門進入書房' }]);
+  assert.equal(applied.length, 1);
+  assert.equal(s.characters[1].active, true);
+  assert.equal(s.characters[1].status, '推門進入書房');
 });
 
 test('#5: character relationship is injected in prompt, parsed from AI output, and applied', () => {
