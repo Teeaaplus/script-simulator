@@ -123,11 +123,13 @@ test('parseRetryAfterMs reads Retry-After in seconds, ignores invalid values', (
   assert.equal(parseRetryAfterMs(null), null);
 });
 
-test('retryDelayMs prefers Retry-After, otherwise exponential backoff capped at 5s', () => {
+test('retryDelayMs prefers Retry-After, otherwise exponential backoff capped at 15s', () => {
   const withHeader = { headers: { get: (name) => (name === 'retry-after' ? '1' : null) } };
   assert.equal(retryDelayMs(withHeader, 2), 1000);
+  const longHeader = { headers: { get: (name) => (name === 'retry-after' ? '120' : null) } };
+  assert.equal(retryDelayMs(longHeader, 0), 15000);
   const noHeader = { headers: { get: () => null } };
   assert.equal(retryDelayMs(noHeader, 0), 1200);
   assert.equal(retryDelayMs(noHeader, 1), 2400);
-  assert.equal(retryDelayMs(noHeader, 5), 5000);
+  assert.equal(retryDelayMs(noHeader, 5), 15000);
 });

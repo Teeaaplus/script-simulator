@@ -322,7 +322,6 @@ export let appState = {
     autoFallback: true,
     autoUpdateCharacterStatus: true,
     autoUpdateClues: true,
-    globalPreset: null
   },
   cloudSync: {
     gistId: '',
@@ -457,69 +456,6 @@ export function sanitizeScriptAiPreset(raw) {
   };
 }
 
-export function getGlobalAiPreset(cfg = appState.aiConfig) {
-  if (!cfg || typeof cfg !== 'object') return { provider: 'mock' };
-  const existing = sanitizeScriptAiPreset(cfg.globalPreset);
-  if (existing) return existing;
-  return sanitizeScriptAiPreset({
-    provider: cfg.provider || 'mock',
-    baseUrl: cfg.baseUrl,
-    model: cfg.model
-  }) || { provider: 'mock' };
-}
-
-export function applyActiveScriptAiPreset(state = appState) {
-  if (!state || !state.aiConfig || typeof state.aiConfig !== 'object') {
-    return { appliedFromScript: false, preset: null };
-  }
-  const cfg = state.aiConfig;
-  const globalPreset = getGlobalAiPreset(cfg);
-  cfg.globalPreset = globalPreset;
-
-  const activeScript = Array.isArray(state.scripts)
-    ? (state.scripts.find(s => s && s.id === state.activeScriptId) || state.scripts[0] || null)
-    : null;
-  const scriptPreset = sanitizeScriptAiPreset(activeScript?.aiPreset);
-  const target = scriptPreset || globalPreset;
-
-  cfg.apiKeysByBaseUrl = normalizeBaseUrlMap(cfg.apiKeysByBaseUrl);
-  cfg.provider = target.provider;
-  if (target.provider === 'openai') {
-    const finalBaseUrl = target.baseUrl || 'https://api.openai.com/v1';
-    const baseKey = normalizeBaseUrlKey(finalBaseUrl);
-    cfg.baseUrl = finalBaseUrl;
-    cfg.model = target.model || cfg.modelsByBaseUrl?.[baseKey] || defaultModelForBaseUrl(baseKey);
-    cfg.apiKey = resolveApiKeyForConfig(cfg, { provider: 'openai', baseUrl: finalBaseUrl, allowDirectFallback: false });
-  } else if (target.provider === 'mock') {
-    cfg.apiKey = '';
-  } else {
-    cfg.model = target.model || cfg.modelsByProvider?.[target.provider] || defaultModelForProvider(target.provider);
-    cfg.apiKey = resolveApiKeyForConfig(cfg, { provider: target.provider, allowDirectFallback: false });
-  }
-
-  return {
-    appliedFromScript: Boolean(scriptPreset),
-    preset: target
-  };
-}
-
-export function formatAiPresetLabel(rawPreset) {
-  const preset = sanitizeScriptAiPreset(rawPreset);
-  if (!preset) return '跟隨全域預設';
-  if (preset.provider === 'mock') return '內建模擬';
-  if (preset.provider === 'openai') {
-    const u = normalizeBaseUrlKey(preset.baseUrl);
-    let prefix = 'OpenAI';
-    if (u.includes('groq.com')) prefix = 'Groq';
-    else if (u.includes('openrouter.ai')) prefix = 'OpenRouter';
-    else if (u.includes('deepseek.com')) prefix = 'DeepSeek';
-    else if (u.includes('api.meta.ai')) prefix = 'Meta';
-    return `${prefix} · ${preset.model || defaultModelForBaseUrl(u)}`;
-  }
-  const prefixMap = { gemini: 'Gemini', claude: 'Claude', xai: 'xAI' };
-  return `${prefixMap[preset.provider] || preset.provider} · ${preset.model || defaultModelForProvider(preset.provider)}`;
-}
-
 export function getActiveScript() {
   return appState.scripts.find(s => s.id === appState.activeScriptId) || appState.scripts[0];
 }
@@ -553,8 +489,8 @@ export function renderFormattedStory(text) {
   const paragraphs = escaped.split(/\n{2,}/).filter(p => p.trim() !== '');
   return paragraphs.map(p => {
     let html = p
-      .replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold text-slate-950 dark:text-white">$1</strong>')
-      .replace(/\*(.+?)\*/g, '<em class="italic opacity-90">$1</em>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-slate-950 dark:text-white">$1</strong>')
+      .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em class="italic opacity-90">$1</em>')
       .replace(/(「[^」]+」)/g, '<span class="dialogue-quote">$1</span>')
       .replace(/\n/g, '<br>');
     return `<p>${html}</p>`;
