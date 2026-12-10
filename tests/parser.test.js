@@ -452,3 +452,36 @@ test('buildSystemPrompt reminds first-person protagonist outfit update unless lo
   const promptLocked = buildSystemPrompt(script);
   assert.doesNotMatch(promptLocked, /第一人稱「我」/);
 });
+
+test('buildSystemPrompt tags protagonist, injects location, and enforces spatial consistency in thinking', () => {
+  const script = {
+    title: '雨夜公館',
+    scene: '大廳',
+    background: '暴雨夜',
+    style: '懸疑',
+    clues: [],
+    characters: [
+      { id: 'c0', name: '林夜', role: '主角', outfit: '黑風衣', location: '壁爐右側沙發', status: '警戒', active: true },
+      { id: 'c1', name: '蘇晚', role: '訪客', outfit: '米色毛衣', location: '樓梯口（距主角約五步）', status: '猶豫', active: true }
+    ]
+  };
+  const prompt = buildSystemPrompt(script, { autoUpdateCharacterStatus: true, autoUpdateClues: false });
+  assert.match(prompt, /林夜【主角／玩家】/);
+  assert.match(prompt, /位置：壁爐右側沙發/);
+  assert.match(prompt, /位置：樓梯口（距主角約五步）/);
+  assert.match(prompt, /核對所有在場角色的精確位置與相對距離/);
+});
+
+test('parseAiOutput extracts location in character_updates and new_characters', () => {
+  const raw = `<thinking>核對位置</thinking>
+故事正文。
+<character_updates>[{"name":"林夜","location":"大門玄關","outfit":"淋濕的外套"}]</character_updates>
+<new_characters>[{"name":"管家周叔","role":"老管家","location":"二樓迴廊欄杆旁","status":"神色凝重"}]</new_characters>
+<suggestions>走向玄關|詢問周叔|觀察大廳</suggestions>`;
+  const parsed = parseAiOutput(raw);
+  assert.equal(parsed.characterUpdates.length, 1);
+  assert.equal(parsed.characterUpdates[0].location, '大門玄關');
+  assert.equal(parsed.characterUpdates[0].outfit, '淋濕的外套');
+  assert.equal(parsed.newCharacters.length, 1);
+  assert.equal(parsed.newCharacters[0].location, '二樓迴廊欄杆旁');
+});

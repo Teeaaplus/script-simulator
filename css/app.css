@@ -1485,3 +1485,12 @@ html.dark .ai-pill-tag > span {
   border-color: #4f46e5;
   color: #ffffff;
 }
+
+/* Align left sidebar tab bar and right scene context sub-bar bottom border */
+@media (min-width: 640px) {
+  .studio-subbar-row {
+    height: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+}

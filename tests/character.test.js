@@ -349,3 +349,45 @@ test('handleSyncSingleCharacterStatus collects cross-act mentions, summary, clue
     appState.activeScriptId = prevActiveId;
   }
 });
+
+test('applyCharacterStatusUpdates matches protagonist aliases (我 / 主角 / 主角（林夜）) and syncs outfit & location', () => {
+  const script = {
+    characters: [
+      { id: 'c0', name: '林夜', role: '偵探', outfit: '灰色風衣', location: '走廊盡頭', status: '警覺', active: true },
+      { id: 'c1', name: '蘇晚', role: '記者', outfit: '白襯衫', location: '吧檯右側', status: '平靜', active: true }
+    ]
+  };
+  const changed1 = applyCharacterStatusUpdates(script, [
+    { name: '我', outfit: '沾血的深藍大衣', location: '吧檯左側（距蘇晚兩步）' }
+  ]);
+  assert.equal(changed1.length, 1);
+  assert.equal(script.characters[0].outfit, '沾血的深藍大衣');
+  assert.equal(script.characters[0].outfitUpdated, true);
+  assert.equal(script.characters[0].location, '吧檯左側（距蘇晚兩步）');
+  assert.equal(script.characters[0].locationUpdated, true);
+
+  const changed2 = applyCharacterStatusUpdates(script, [
+    { name: '主角（林夜）', outfit: '換上乾爽黑毛衣', location: '窗邊卡座' }
+  ]);
+  assert.equal(changed2.length, 1);
+  assert.equal(script.characters[0].outfit, '換上乾爽黑毛衣');
+  assert.equal(script.characters[0].location, '窗邊卡座');
+});
+
+test('applyCharacterStateSync updates location safely and respects statusLocked', () => {
+  const script = {
+    characters: [
+      { id: 'c0', name: '林夜', outfit: '風衣', location: '門口', status: '冷靜', active: true },
+      { id: 'c1', name: '蘇晚', outfit: '大衣', location: '窗邊', status: '戒備', active: true, statusLocked: true }
+    ]
+  };
+  const changes = applyCharacterStateSync(script, [
+    { name: '主角', location: '二樓書房書桌前', status: '專注' },
+    { name: '蘇晚', location: '不該被改動', status: '不該被改動' }
+  ], { respectLock: true });
+  assert.equal(changes.length, 1);
+  assert.equal(script.characters[0].location, '二樓書房書桌前');
+  assert.equal(script.characters[0].locationUpdated, true);
+  assert.equal(script.characters[1].location, '窗邊');
+  assert.equal(script.characters[1].status, '戒備');
+});

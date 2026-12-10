@@ -297,6 +297,7 @@ function normalizeScriptForCompare(script) {
           appearance: String(c?.appearance || ''),
           physique: String(c?.physique || ''),
           outfit: String(c?.outfit || ''),
+          location: String(c?.location || ''),
           status: String(c?.status || ''),
           traits: String(c?.traits || ''),
           motivation: String(c?.motivation || ''),

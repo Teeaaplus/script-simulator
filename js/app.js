@@ -579,6 +579,14 @@ function renderCharactersTab() {
     : s.characters.map((c, idx) => {
       const cardClasses = ['char-card', idx === 0 && 'is-protag', c.isNew && 'is-new', !c.active && 'is-offstage'].filter(Boolean).join(' ');
       const liveRows = [];
+      if (c.location) {
+        liveRows.push(`
+          <div class="char-meta-row">
+            <div class="char-meta-text min-w-0"><span class="char-meta-label">位置</span>${escapeHtml(c.location)}</div>
+            ${c.locationUpdated && !c.statusLocked ? '<span class="char-status-updated-pill" title="此輪劇情推演已更新位置">● 已更新</span>' : ''}
+          </div>
+        `);
+      }
       if (c.status || c.statusLocked) {
         liveRows.push(`
           <div class="char-meta-row">
@@ -648,9 +656,13 @@ function renderCharactersTab() {
 
 function renderSnapshots() {
   const s = getActiveScript();
+  const snaps = Array.isArray(s.snapshots) ? s.snapshots : [];
+  const badge = $('snapshotCountBadge');
+  if (badge) badge.textContent = String(snaps.length);
   const list = $('snapshotList');
-  if (!s.snapshots || s.snapshots.length === 0) {
-    list.innerHTML = '<div class="text-center py-8 text-xs text-slate-400">尚無存檔點。可點擊上方「建立存檔點」，或於任意對話使用「回朔至此」自動建立備份。</div>';
+  if (!list) return;
+  if (snaps.length === 0) {
+    list.innerHTML = '<div class="text-center py-5 text-xs text-slate-400">尚無存檔點。可點擊輸入列上方「建立存檔點」，或於重生成／編輯重推／回朔時自動備份。</div>';
     return;
   }
   list.innerHTML = s.snapshots.map(snap => {
@@ -897,6 +909,9 @@ function renderInputModeButtons() {
 }
 
 function renderSidebarTabs() {
+  if (appState.activeTab !== 'plot' && appState.activeTab !== 'characters') {
+    appState.activeTab = 'plot';
+  }
   document.querySelectorAll('.sidebar-tab').forEach(btn => {
     const active = btn.dataset.tab === appState.activeTab;
     btn.className = `sidebar-tab flex-1 flex items-center justify-center gap-1 py-2 px-1 text-xs font-medium rounded-t-lg border-b-2 transition whitespace-nowrap ${
@@ -907,7 +922,6 @@ function renderSidebarTabs() {
   });
   $('tabPlot').classList.toggle('hidden', appState.activeTab !== 'plot');
   $('tabCharacters').classList.toggle('hidden', appState.activeTab !== 'characters');
-  $('tabSnapshots').classList.toggle('hidden', appState.activeTab !== 'snapshots');
 }
 
 function updateScrollEdgeButton() {
@@ -1187,6 +1201,8 @@ function openCharacterModal(charId = null) {
   $('editCharAppearance').value = char?.appearance || '';
   $('editCharPhysique').value = char?.physique || '';
   $('editCharOutfit').value = char?.outfit || '';
+  const locEl = $('editCharLocation');
+  if (locEl) locEl.value = char?.location || '';
   $('editCharStatus').value = char?.status || '';
   $('editCharTraits').value = char?.traits || '';
   $('editCharMotivation').value = char?.motivation || '';
@@ -2348,6 +2364,7 @@ function bindEvents() {
     const existing = id ? s.characters.find(c => c.id === id) : null;
     const statusVal = $('editCharStatus').value.trim();
     const outfitVal = $('editCharOutfit').value.trim();
+    const locationVal = ($('editCharLocation')?.value || '').trim();
     const payload = {
       id: id || uid('c'),
       avatar: $('editCharAvatar').value.trim() || '👤',
@@ -2356,6 +2373,7 @@ function bindEvents() {
       appearance: $('editCharAppearance').value.trim(),
       physique: $('editCharPhysique').value.trim(),
       outfit: outfitVal,
+      location: locationVal,
       status: statusVal,
       traits: $('editCharTraits').value.trim(),
       motivation: $('editCharMotivation').value.trim(),
@@ -2363,7 +2381,8 @@ function bindEvents() {
       statusLocked: Boolean($('editCharStatusLocked')?.checked),
       ...(existing?.isNew ? { isNew: true } : {}),
       ...(existing?.statusUpdated && existing.status === statusVal ? { statusUpdated: true } : {}),
-      ...(existing?.outfitUpdated && existing.outfit === outfitVal ? { outfitUpdated: true } : {})
+      ...(existing?.outfitUpdated && existing.outfit === outfitVal ? { outfitUpdated: true } : {}),
+      ...(existing?.locationUpdated && (existing.location || '') === locationVal ? { locationUpdated: true } : {})
     };
     if (id) {
       const idx = s.characters.findIndex(c => c.id === id);
@@ -2438,7 +2457,7 @@ function bindEvents() {
       return;
     }
     const restoreBtn = e.target.closest('[data-restore-snap]');
-    if (restoreBtn) { restoreSnapshot(restoreBtn.dataset.restoreSnap); return; }
+    if (restoreBtn) { restoreSnapshot(restoreBtn.dataset.restoreSnap); closeModal('modalScriptManager'); return; }
     const delBtn = e.target.closest('[data-del-snap]');
     if (delBtn) {
       const id = delBtn.dataset.delSnap;
@@ -2791,7 +2810,7 @@ function bindEvents() {
   });
 
   // Script Manager modal
-  $('btnScriptManager').addEventListener('click', () => { renderScriptManagerList(); openModal('modalScriptManager'); });
+  $('btnScriptManager').addEventListener('click', () => { renderScriptManagerList(); renderSnapshots(); openModal('modalScriptManager'); });
   $('btnNewBlankScript').addEventListener('click', () => {
     abortActiveGeneration();
     const newScript = ensureScriptActs({

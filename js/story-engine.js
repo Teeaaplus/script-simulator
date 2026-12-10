@@ -599,7 +599,7 @@ export async function syncCharactersForNewAct({ nextScene = '' } = {}) {
       });
     } else {
       const charLines = script.characters.map((c, idx) =>
-        `- ${c.name}${idx === 0 ? '（主角）' : ''}（${c.role || '未定'}）| 目前狀態：${c.status || '未設定'} | 目前服裝：${c.outfit || '未設定'} | 目前在場：${c.active !== false ? 'true' : 'false'}`
+        `- ${c.name}${idx === 0 ? '（主角）' : ''}（${c.role || '未定'}）| 目前狀態：${c.status || '未設定'} | 目前位置：${c.location || '未設定'} | 目前服裝：${c.outfit || '未設定'} | 目前在場：${c.active !== false ? 'true' : 'false'}`
       ).join('\n');
       const prompt = `劇本即將從上一幕切換至新一幕，請根據上一幕尾聲對話與新一幕初始場景，推斷每位現有角色在新一幕開場時是否在場（active）、最新狀態（status，15字內）與最新服裝（outfit，僅在劇情中曾換裝、淋濕、破損、配戴新物件或目前空白有據可填時填寫，無變化請留空字串）。主角原則上保持 active: true（除非劇情明確離開或昏迷失蹤）；若劇情以第一人稱「我」描寫主角換裝或狀態變化，也請使用主角角色名一併更新；已在上一幕離開或未隨行前往新場景的角色請設為 active: false。請「僅輸出純 JSON 陣列」（不要輸出任何解釋文字或 Markdown 標記）：
 [
@@ -607,7 +607,8 @@ export async function syncCharactersForNewAct({ nextScene = '' } = {}) {
     "name": "現有角色姓名",
     "active": true,
     "status": "新一幕開場狀態（15字內）",
-    "outfit": "新一幕最新服裝（無變化請留空字串）"
+    "outfit": "新一幕最新服裝（無變化請留空字串）",
+    "location": "新一幕開場站位或所在位置（15字內，無變化請留空字串）"
   }
 ]
 
@@ -678,6 +679,7 @@ function confirmAndApplyCharacterSync(script, updates, { emptyMsg, confirmTitle,
     if (ch.roleChanged) parts.push(`  身分：「${ch.prevRole || '未設定'}」→「${ch.nextRole}」`);
     if (ch.activeChanged) parts.push(`  出場：${ch.prevActive ? '在場' : '離場'} → ${ch.nextActive ? '在場' : '離場'}`);
     if (ch.statusChanged) parts.push(`  狀態：「${ch.prevStatus || '未設定'}」→「${ch.nextStatus}」`);
+    if (ch.locationChanged) parts.push(`  位置：「${ch.prevLocation || '未設定'}」→「${ch.nextLocation}」`);
     if (ch.outfitChanged) parts.push(`  服裝：「${ch.prevOutfit || '未設定'}」→「${ch.nextOutfit}」`);
     if (ch.appearanceChanged) parts.push(`  外表：「${ch.prevAppearance || '未設定'}」→「${ch.nextAppearance}」`);
     if (ch.physiqueChanged) parts.push(`  身材：「${ch.prevPhysique || '未設定'}」→「${ch.nextPhysique}」`);
@@ -743,6 +745,7 @@ export async function handleSyncCharacterStatus() {
     "name": "現有角色姓名",
     "status": "最新狀態與情緒（15字內）",
     "outfit": "若近期劇情中服裝、配飾或衣物狀態有變化或目前空白有據可填請填最新服裝，無變化請留空字串",
+    "location": "角色此刻的精確站位或相對位置（15字內，無變化請留空字串）",
     "active": true,
     "motivationNote": "僅在角色立場或目標有重大轉折時填寫，否則留空字串"
   }
@@ -821,6 +824,7 @@ export async function handleSyncSingleCharacterStatus(charId, triggerBtn = null)
   "appearance": "若欄位空白且劇情曾描寫外表特徵，或近期外貌有明顯變化（如受傷、變裝）請整理填寫，無變化請留空字串",
   "physique": "若欄位空白且劇情曾描寫身材體態請補全，無變化請留空字串",
   "outfit": "若近期劇情中服裝、配飾或衣物狀態（換裝、破損、淋濕等）有變化或目前空白有據可填，請填最新服裝，無變化請留空字串",
+  "location": "角色此刻的站位或所在位置（15字內，無變化請留空字串）",
   "status": "最新即時狀態、位置與情緒（25字內；無變化請留空字串）",
   "traits": "若劇情展現了新性格側面或目前空白請補全整合，無變化請留空字串",
   "motivation": "若角色對主角態度、關係親疏、秘密或目標有進展或轉折，請整併舊動機寫出完整新版（80字內），無變化請留空字串",
@@ -843,6 +847,7 @@ ${summaryText || '（無）'}
 - 身分 / 定位：${targetChar.role || '（空白）'}
 - 目前在場：${targetChar.active !== false ? 'true' : 'false'}
 - 目前狀態：${targetChar.status || '（空白）'}
+- 目前位置：${targetChar.location || '（空白）'}
 - 目前服裝：${targetChar.outfit || '（空白）'}
 - 外表特徵：${targetChar.appearance || '（空白）'}
 - 身材體態：${targetChar.physique || '（空白）'}
@@ -982,7 +987,7 @@ export async function triggerAiResponse() {
     if (appState.aiConfig.autoUpdateCharacterStatus !== false) {
       updatedChars = applyCharacterStatusUpdates(script, result.characterUpdates);
     } else {
-      script.characters.forEach(c => { delete c.statusUpdated; delete c.outfitUpdated; });
+      script.characters.forEach(c => { delete c.statusUpdated; delete c.outfitUpdated; delete c.locationUpdated; });
     }
     if (addedChars.length > 0 || updatedChars.length > 0) engineHooks.renderCharactersTab();
     if (addedChars.length > 0) {

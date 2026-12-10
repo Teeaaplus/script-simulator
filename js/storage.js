@@ -324,6 +324,7 @@ export function sanitizeImportedScript(raw) {
     appearance: String(c.appearance || '').slice(0, 400),
     physique: String(c.physique || '').slice(0, 200),
     outfit: String(c.outfit || '').slice(0, 300),
+    location: String(c.location || '').slice(0, 150),
     status: String(c.status || '').slice(0, 120),
     traits: String(c.traits || '').slice(0, 400),
     motivation: String(c.motivation || '').slice(0, 800),

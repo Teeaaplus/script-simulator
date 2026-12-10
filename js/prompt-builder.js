@@ -15,15 +15,17 @@ const CHAR_FIELD_LABELS = [
   ['appearance', '外觀'],
   ['physique', '身材'],
   ['outfit', '服裝'],
+  ['location', '位置'],
   ['status', '狀態'],
   ['traits', '性格'],
   ['motivation', '動機']
 ];
 
-function formatActiveCharsBlock(chars, fields) {
+function formatActiveCharsBlock(chars, fields, protagonistId = null) {
   if (chars.length === 0) return '（目前無指定在場人物）';
   return chars.map(c => {
-    const parts = [`- ${c.name}（${c.role || '角色'}）`];
+    const isProtag = Boolean(protagonistId && c.id === protagonistId);
+    const parts = [`- ${c.name}${isProtag ? '【主角／玩家】' : ''}（${c.role || '角色'}）`];
     for (const [key, label] of fields) {
       if (c[key] && String(c[key]).trim()) parts.push(`${label}：${String(c[key]).trim()}`);
     }
@@ -56,7 +58,7 @@ export function buildSystemPrompt(script, options = {}) {
   const { targetModel = '', isFallback = false } = options || {};
   const activeChars = script.characters.filter(c => c.active);
   const inactiveChars = script.characters.filter(c => !c.active);
-  const charBlock = formatActiveCharsBlock(activeChars, CHAR_FIELD_LABELS);
+  const charBlock = formatActiveCharsBlock(activeChars, CHAR_FIELD_LABELS, script.characters[0]?.id || null);
   const offstageBlock = inactiveChars.length > 0
     ? `\n【場外人物（可提及或適時登場）】\n` + inactiveChars.map(c => `- ${c.name}（${c.role}）：${c.motivation}`).join('\n')
     : '';
@@ -80,12 +82,12 @@ export function buildSystemPrompt(script, options = {}) {
     ? `；若劇情以第一人稱「我」描寫主角換裝或狀態變化，也請使用角色名「${protagonist.name}」一併更新`
     : '';
   const formatRules = [
-    '請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（分析玩家意圖、各角色此刻的內心動機、如何呼應設定與線索、安排戲劇張力）。',
+    '請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（先核對所有在場角色的精確位置與相對距離，確認互動、視線與移動合理不瞬移；再分析玩家意圖、各角色內心動機與戲劇張力）。',
     `在 </thinking> 之後，直接輸出沉浸式正文劇情（繁體中文），${lengthRule}。`,
-    '若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","appearance":"外表特徵","physique":"身材體態","outfit":"當前服裝","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。'
+    '若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","appearance":"外表特徵","physique":"身材體態","outfit":"當前服裝","location":"目前站位或所在位置","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。'
   ];
   if (autoStatus) {
-    formatRules.push(`若本輪劇情推進或場景切換後，既有角色的「在場狀態」（角色離開現場或不在當前場景請填 false；場外角色進場登場請填 true）、「當前狀態／情緒」或「當前服裝」（如換裝、淋濕、破損、配戴新物件）發生了變化，請在正文後附加 <character_updates>[{"name":"角色名","active":true,"status":"更新後的簡短狀態與情緒（有變化再填）","outfit":"更新後的服裝（有變化再填）"}]</character_updates>（必須為合法 JSON 陣列，active 僅在有進出場變化時填布林值 true/false；僅列出本輪確實有變化的既有角色與欄位，若無變化則省略此標籤${protagOutfitHint}${lockedNames.length > 0 ? `；以下角色已鎖定狀態與服裝請勿更新：${lockedNames.join('、')}` : ''}）。`);
+    formatRules.push(`若本輪劇情推進或場景切換後，既有角色的「在場狀態」（離開現場填 false；進場填 true）、「所在位置／站位」（如走到門外、退至窗邊、坐到桌對面）、「當前狀態／情緒」或「當前服裝」（如換裝、淋濕、破損、配戴新物件）發生了變化，請在正文後附加 <character_updates>[{"name":"角色名","active":true,"location":"更新後的站位或相對位置（有變化再填）","status":"更新後的簡短狀態與情緒（有變化再填）","outfit":"更新後的服裝（有變化再填）"}]</character_updates>（必須為合法 JSON 陣列，active 僅在有進出場變化時填布林值 true/false；僅列出本輪確實有變化的既有角色與欄位，若無變化則省略此標籤${protagOutfitHint}${lockedNames.length > 0 ? `；以下角色已鎖定狀態與服裝請勿更新：${lockedNames.join('、')}` : ''}）。`);
   }
   const clueCount = Array.isArray(script.clues) ? script.clues.length : 0;
   if (autoClues) {
@@ -107,7 +109,7 @@ export function buildSystemPrompt(script, options = {}) {
   if (isHandoff && messages.length > 0) {
     const activeSnapshots = activeChars.length > 0
       ? activeChars.map(c => {
-          const info = [c.status ? `狀態：${c.status}` : '', c.outfit ? `服裝：${c.outfit}` : ''].filter(Boolean).join('；');
+          const info = [c.location ? `位置：${c.location}` : '', c.status ? `狀態：${c.status}` : '', c.outfit ? `服裝：${c.outfit}` : ''].filter(Boolean).join('；');
           return `- ${c.name}${info ? `（${info}）` : ''}`;
         }).join('\n')
       : '（無）';
@@ -375,6 +377,7 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
           appearance: String(c.appearance || '').trim().slice(0, 400),
           physique: String(c.physique || '').trim().slice(0, 200),
           outfit: String(c.outfit || '').trim().slice(0, 300),
+          location: String(c.location || '').trim().slice(0, 150),
           status: String(c.status || '剛登場').trim(),
           traits: String(c.traits || '').trim(),
           motivation: String(c.motivation || '').trim(),
@@ -396,9 +399,10 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
           if (typeof parsedActive === 'boolean') entry.active = parsedActive;
           if (typeof c.status === 'string' && c.status.trim()) entry.status = c.status.trim().slice(0, 120);
           if (typeof c.outfit === 'string' && c.outfit.trim()) entry.outfit = c.outfit.trim().slice(0, 300);
+          if (typeof c.location === 'string' && c.location.trim()) entry.location = c.location.trim().slice(0, 150);
           return entry;
         })
-        .filter(e => Boolean(e.status || e.outfit || typeof e.active === 'boolean'));
+        .filter(e => Boolean(e.status || e.outfit || e.location || typeof e.active === 'boolean'));
     }
     content = updateRes.rest;
   }

@@ -41,19 +41,11 @@
       </div>
     </div>
 
-    <!-- Right: Font Size + UI Customize + Theme + AI Connection -->
+    <!-- Right: UI Customize + Theme + AI Connection -->
     <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-      <!-- Font size adjuster -->
-      <div class="ui-input flex items-center border rounded-lg p-0.5" title="調整劇本文字大小">
-        <button id="btnFontDec" class="px-1.5 sm:px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md hover:bg-slate-500/15 transition" aria-label="縮小字體">A-</button>
-        <span id="fontSizeLabel" class="hidden sm:inline px-1.5 text-xs font-mono text-slate-500 dark:text-slate-400 min-w-[38px] text-center select-none">16px</span>
-        <button id="btnFontInc" class="px-1.5 sm:px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md hover:bg-slate-500/15 transition" aria-label="放大字體">A+</button>
-      </div>
-
-      <!-- UI Customize Button -->
-      <button id="btnUiSettings" class="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium border ui-input hover:bg-slate-500/15 transition" title="外觀配色與版面收放設定" aria-label="外觀與版面設定">
-        <i data-lucide="palette" class="w-3.5 h-3.5"></i>
-        <span class="hidden md:inline whitespace-nowrap">外觀版面</span>
+      <!-- UI Customize Button (icon-only) -->
+      <button id="btnUiSettings" class="p-1.5 sm:p-2 rounded-lg border ui-input hover:bg-slate-500/15 transition flex items-center justify-center" title="外觀配色、字體大小與版面設定" aria-label="外觀與版面設定">
+        <i data-lucide="palette" class="w-4 h-4"></i>
       </button>
 
       <!-- Theme toggle -->
@@ -106,7 +98,7 @@
         </button>
       </div>
       <!-- Sidebar Tabs -->
-      <div class="flex border-b border-slate-200 dark:border-slate-800 px-1.5 pt-2 gap-0.5 shrink-0">
+      <div class="studio-subbar-row flex items-end border-b border-slate-200 dark:border-slate-800 px-1.5 pt-1.5 gap-1 shrink-0">
         <button data-tab="plot" class="sidebar-tab flex-1 flex items-center justify-center gap-1 py-2 px-1 text-xs font-medium rounded-t-lg border-b-2 transition whitespace-nowrap">
           <i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i>
           <span>劇情設定</span>
@@ -115,10 +107,6 @@
           <i data-lucide="users" class="w-3.5 h-3.5 shrink-0"></i>
           <span>人物檔案</span>
           <span id="charCountBadge" class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0</span>
-        </button>
-        <button data-tab="snapshots" class="sidebar-tab flex-1 flex items-center justify-center gap-1 py-2 px-1 text-xs font-medium rounded-t-lg border-b-2 transition whitespace-nowrap">
-          <i data-lucide="history" class="w-3.5 h-3.5 shrink-0"></i>
-          <span>回朔節點</span>
         </button>
       </div>
 
@@ -224,39 +212,22 @@
 
         <!-- TAB 2: CHARACTERS -->
         <div id="tabCharacters" class="hidden space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">登場人物設定</span>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button id="btnSyncCharStatus" type="button" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 text-xs font-medium transition" title="根據本幕近期劇情一鍵推斷並同步所有人物狀態">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> <span>整理狀態</span>
-              </button>
-              <button id="btnAddCharacter" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition shadow-sm">
-                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> <span>新增人物</span>
-              </button>
-            </div>
+          <div class="flex items-center justify-end gap-1.5">
+            <button id="btnSyncCharStatus" type="button" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 text-xs font-medium transition" title="根據本幕近期劇情一鍵推斷並同步所有人物狀態、位置與服裝">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> <span>整理狀態</span>
+            </button>
+            <button id="btnAddCharacter" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition shadow-sm">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> <span>新增人物</span>
+            </button>
           </div>
           <label class="char-auto-status-bar">
             <div class="min-w-0">
-              <div class="text-xs font-medium">在場／狀態／服裝隨劇情自動變化</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400">推演後自動同步人物進出場、最新情緒與服裝變化</div>
+              <div class="text-xs font-medium">在場／位置／狀態／服裝隨劇情自動變化</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">推演後自動同步人物進出場、所在位置、情緒與服裝變化</div>
             </div>
             <input id="toggleAutoCharStatus" type="checkbox" checked class="w-4 h-4 accent-indigo-600 cursor-pointer shrink-0" />
           </label>
           <div id="characterList" class="space-y-2.5"></div>
-        </div>
-
-        <!-- TAB 3: SNAPSHOTS & REWIND -->
-        <div id="tabSnapshots" class="hidden space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">時間軸存檔與分支</span>
-            <button id="btnCreateSnapshot" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 text-xs font-medium transition">
-              <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i> 建立存檔點
-            </button>
-          </div>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-            每當您在對話中點擊「回朔至此」，系統會自動備份被截斷前的分支到這裡，讓您隨時切換或探索不同劇情走向。
-          </p>
-          <div id="snapshotList" class="space-y-2"></div>
         </div>
 
       </div>
@@ -266,7 +237,7 @@
     <main class="ui-canvas flex-1 flex flex-col min-w-0">
 
       <!-- Scene Context Sub-bar -->
-      <div id="sceneContextBar" class="ui-surface shrink-0 px-3 sm:px-4 py-1.5 sm:py-2 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs">
+      <div id="sceneContextBar" class="ui-surface studio-subbar-row shrink-0 px-3 sm:px-4 py-1.5 sm:py-0 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs">
         <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <div id="actsTabBar" class="acts-tab-bar flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 flex-1" role="tablist" aria-label="劇本幕次切換"></div>
         </div>
@@ -353,6 +324,10 @@
               <button id="btnAutoContinue" class="flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs text-indigo-500 hover:bg-indigo-500/15 transition" title="讓 AI 直接推進下一段劇情">
                 <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                 <span>自動推進</span>
+              </button>
+              <button id="btnCreateSnapshot" class="flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 transition" title="建立目前劇情的本機存檔點（可在「劇本管理與切換」中載入或管理）">
+                <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">建立存檔點</span>
               </button>
             </div>
           </div>
@@ -446,12 +421,18 @@
           </div>
         </div>
 
-        <!-- Section 3: Status, Traits & Motivation -->
+        <!-- Section 3: Status, Location, Traits & Motivation -->
         <div class="char-form-section">
-          <div class="char-section-title">狀態、性格與背景動機</div>
-          <div>
-            <label for="editCharStatus" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">當前狀態 / 情緒</label>
-            <input id="editCharStatus" type="text" placeholder="冷靜、微醺、神色緊繃" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          <div class="char-section-title">位置、狀態、性格與背景動機</div>
+          <div class="char-form-grid-2">
+            <div>
+              <label for="editCharLocation" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">所在位置 / 相對站位</label>
+              <input id="editCharLocation" type="text" placeholder="例如：客廳沙發右側、距離門口三步、站在主角身旁..." class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+            </div>
+            <div>
+              <label for="editCharStatus" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">當前狀態 / 情緒</label>
+              <input id="editCharStatus" type="text" placeholder="冷靜、微醺、神色緊繃" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+            </div>
           </div>
           <div>
             <label for="editCharTraits" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">性格特徵與說話風格</label>
@@ -818,6 +799,23 @@
           </div>
         </details>
 
+        <details id="scriptSnapshotsFold" class="p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/70">
+          <summary class="flex items-center justify-between gap-2 cursor-pointer select-none list-none text-xs font-medium text-slate-700 dark:text-slate-200">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="history" class="w-3.5 h-3.5 text-amber-500 shrink-0"></i>
+              <span>目前劇本存檔點與自動備份</span>
+              <span id="snapshotCountBadge" class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono">0</span>
+            </span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+          </summary>
+          <div class="mt-3 space-y-2.5">
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              手動點擊「建立存檔點」，或在重生成、編輯重推、回朔至此時，系統會自動將當下進度備份至本機瀏覽器。
+            </p>
+            <div id="snapshotList" class="space-y-2 max-h-64 overflow-y-auto pr-0.5"></div>
+          </div>
+        </details>
+
         <div id="scriptManagerList" class="space-y-2"></div>
       </div>
     </div>
@@ -915,7 +913,15 @@
         <!-- Section 2: Typography & Reading Width -->
         <section class="space-y-3 border-t pt-4" style="border-color: var(--ui-border)">
           <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">閱讀排版</h4>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1.5">文字大小</label>
+              <div class="ui-input flex items-center justify-between border rounded-lg p-0.5" title="調整劇本文字大小">
+                <button id="btnFontDec" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md hover:bg-slate-500/15 transition" aria-label="縮小字體">A-</button>
+                <span id="fontSizeLabel" class="px-1.5 text-xs font-mono text-slate-500 dark:text-slate-400 min-w-[42px] text-center select-none">16px</span>
+                <button id="btnFontInc" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md hover:bg-slate-500/15 transition" aria-label="放大字體">A+</button>
+              </div>
+            </div>
             <div>
               <label class="block text-xs font-medium text-slate-400 mb-1.5">正文字體</label>
               <div class="grid grid-cols-2 gap-1.5">

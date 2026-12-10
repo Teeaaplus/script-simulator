@@ -29,16 +29,46 @@ export function stripParentheticalName(raw) {
   return String(raw || '').replace(/\s*[（(][^）)]*[）)]\s*/g, '').trim().toLowerCase();
 }
 
+const PROTAGONIST_ALIASES = new Set([
+  '我', '主角', '玩家', '你', '妳', '本人', '自己',
+  'protagonist', 'player', 'me', 'i'
+]);
+
+function extractParentheticalInner(raw) {
+  const m = String(raw || '').match(/[（(]([^）)]+)[）)]/);
+  return m ? m[1].trim().toLowerCase() : '';
+}
+
 export function findMatchingCharacter(characters, rawName) {
   if (!Array.isArray(characters) || characters.length === 0) return null;
   const exactKey = String(rawName || '').trim().toLowerCase();
   if (!exactKey) return null;
   const exact = characters.find(c => String(c?.name || '').trim().toLowerCase() === exactKey);
   if (exact) return exact;
+
   const baseKey = stripParentheticalName(rawName);
-  if (!baseKey) return null;
-  const baseMatches = characters.filter(c => stripParentheticalName(c?.name) === baseKey);
-  return baseMatches.length === 1 ? baseMatches[0] : null;
+  if (baseKey) {
+    const baseMatches = characters.filter(c => stripParentheticalName(c?.name) === baseKey);
+    if (baseMatches.length === 1) return baseMatches[0];
+  }
+
+  const rawInner = extractParentheticalInner(rawName);
+  const aliasCandidates = [exactKey, baseKey, rawInner].filter(Boolean);
+  for (const cand of aliasCandidates) {
+    const innerMatches = characters.filter(c => {
+      const cExact = String(c?.name || '').trim().toLowerCase();
+      const cBase = stripParentheticalName(c?.name);
+      const cInner = extractParentheticalInner(c?.name);
+      return cExact === cand || cBase === cand || (cInner && cInner === cand);
+    });
+    if (innerMatches.length === 1) return innerMatches[0];
+  }
+
+  if (PROTAGONIST_ALIASES.has(exactKey) || (baseKey && PROTAGONIST_ALIASES.has(baseKey))) {
+    return characters[0] || null;
+  }
+
+  return null;
 }
 
 export function previewCharacterStateSync(script, updates, { respectLock = false, includeMotivation = true, includeProfile = false } = {}) {
@@ -71,6 +101,11 @@ export function previewCharacterStateSync(script, updates, { respectLock = false
     const nextOutfit = rawOutfit || prevOutfit;
     const outfitChanged = Boolean(rawOutfit && nextOutfit !== prevOutfit);
 
+    const prevLocation = target.location || '';
+    const rawLocation = locked ? '' : (typeof u.location === 'string' ? u.location.trim().slice(0, 150) : '');
+    const nextLocation = rawLocation || prevLocation;
+    const locationChanged = Boolean(rawLocation && nextLocation !== prevLocation);
+
     const prevActive = target.active !== false;
     const parsedActive = parseOptionalActive(u.active);
     const nextActive = typeof parsedActive === 'boolean' ? parsedActive : prevActive;
@@ -97,7 +132,7 @@ export function previewCharacterStateSync(script, updates, { respectLock = false
     const motivationChanged = nextMotivation !== prevMotivation;
 
     if (
-      !statusChanged && !outfitChanged && !activeChanged && !motivationChanged &&
+      !statusChanged && !outfitChanged && !locationChanged && !activeChanged && !motivationChanged &&
       !roleDiff.changed && !appDiff.changed && !phyDiff.changed && !traitsDiff.changed
     ) {
       continue;
@@ -108,6 +143,7 @@ export function previewCharacterStateSync(script, updates, { respectLock = false
       name: target.name,
       prevStatus, nextStatus, statusChanged,
       prevOutfit, nextOutfit, outfitChanged,
+      prevLocation, nextLocation, locationChanged,
       prevActive, nextActive, activeChanged,
       prevRole: roleDiff.prev, nextRole: roleDiff.next, roleChanged: roleDiff.changed,
       prevAppearance: appDiff.prev, nextAppearance: appDiff.next, appearanceChanged: appDiff.changed,
@@ -134,6 +170,10 @@ export function applyCharacterStateSync(script, updates, options = {}) {
       target.outfit = ch.nextOutfit;
       target.outfitUpdated = true;
     }
+    if (ch.locationChanged) {
+      target.location = ch.nextLocation;
+      target.locationUpdated = true;
+    }
     if (ch.activeChanged) target.active = ch.nextActive;
     if (ch.roleChanged) target.role = ch.nextRole;
     if (ch.appearanceChanged) target.appearance = ch.nextAppearance;
@@ -149,6 +189,7 @@ export function applyCharacterStatusUpdates(script, updates) {
   script.characters.forEach(c => {
     delete c.statusUpdated;
     delete c.outfitUpdated;
+    delete c.locationUpdated;
   });
   return applyCharacterStateSync(script, updates, { respectLock: true, includeMotivation: false }).map(ch => ({
     id: ch.id,
@@ -157,6 +198,8 @@ export function applyCharacterStatusUpdates(script, updates) {
     status: ch.nextStatus,
     prevOutfit: ch.prevOutfit,
     outfit: ch.nextOutfit,
+    prevLocation: ch.prevLocation,
+    location: ch.nextLocation,
     prevActive: ch.prevActive,
     active: ch.nextActive,
     activeChanged: ch.activeChanged
@@ -182,6 +225,7 @@ export function insertNewCharactersBelowProtagonist(script, newCharacters) {
       appearance: nc.appearance || '',
       physique: nc.physique || '',
       outfit: nc.outfit || '',
+      location: nc.location || '',
       status: nc.status || '剛登場',
       traits: nc.traits || '',
       motivation: nc.motivation || '',
@@ -211,6 +255,7 @@ export function upsertCharacter(script, payload) {
     appearance: (payload.appearance || '').trim(),
     physique: (payload.physique || '').trim(),
     outfit: (payload.outfit || '').trim(),
+    location: (payload.location || '').trim(),
     status: (payload.status || '').trim(),
     traits: (payload.traits || '').trim(),
     motivation: (payload.motivation || '').trim(),
