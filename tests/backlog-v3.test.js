@@ -25,6 +25,7 @@ import {
 } from '../js/storage.js';
 import {
   buildSystemPrompt,
+  buildRefreshSuggestionsPrompt,
   parseAiOutput
 } from '../js/prompt-builder.js';
 import { applyCharacterStatusUpdates } from '../js/character-manager.js';
@@ -242,4 +243,21 @@ test('#7: searchMessagesAcrossActs finds matches across acts and skips error mes
   assert.equal(hits[0].msgId, 'm2');
   assert.equal(hits[1].actId, 'act_2');
   assert.equal(hits[1].msgId, 'm4');
+});
+
+test('unified per-character template applies structured persona anchors to every active character and refresh prompt', () => {
+  const s = makeMultiActScript();
+  s.characters[0].traits = '宅、懶惰、吐槽役';
+  s.characters[0].motivation = '只想趕快回家睡覺';
+  s.characters[1].traits = '表面客氣、眼神銳利';
+  const prompt = buildSystemPrompt(s);
+  assert.match(prompt, /### 林墨【主角／玩家】（偵探）/);
+  assert.match(prompt, /- 核心人設：性格：宅、懶惰、吐槽役 \| 動機：只想趕快回家睡覺/);
+  assert.match(prompt, /### 蘇晴（管家）/);
+  assert.match(prompt, /- 核心人設：性格：表面客氣、眼神銳利 \| 與主角關係：表面合作、暗中提防/);
+  assert.match(prompt, /核心人設（性格、關係、動機）/);
+
+  const refreshPrompt = buildRefreshSuggestionsPrompt(s, 'action');
+  assert.match(refreshPrompt, /林墨【主角／玩家】/);
+  assert.match(refreshPrompt, /緊扣主角的性格特徵與說話風格/);
 });

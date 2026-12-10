@@ -466,11 +466,75 @@ details.plot-fold[open] > summary .fold-chevron {
 }
 
 .char-section-title {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
   color: var(--ui-accent);
-  text-transform: uppercase;
+}
+
+.char-form-section.char-sec-identity {
+  border-color: rgba(99, 102, 241, 0.28);
+  border-left: 3.5px solid #6366f1;
+  background-color: rgba(99, 102, 241, 0.055);
+}
+.char-form-section.char-sec-identity .char-section-title {
+  color: #4f46e5;
+}
+html.dark .char-form-section.char-sec-identity {
+  border-color: rgba(129, 140, 248, 0.28);
+  border-left-color: #818cf8;
+  background-color: rgba(99, 102, 241, 0.1);
+}
+html.dark .char-form-section.char-sec-identity .char-section-title {
+  color: #a5b4fc;
+}
+
+.char-form-section.char-sec-appearance {
+  border-color: rgba(16, 185, 129, 0.28);
+  border-left: 3.5px solid #10b981;
+  background-color: rgba(16, 185, 129, 0.055);
+}
+.char-form-section.char-sec-appearance .char-section-title {
+  color: #059669;
+}
+html.dark .char-form-section.char-sec-appearance {
+  border-color: rgba(52, 211, 153, 0.28);
+  border-left-color: #34d399;
+  background-color: rgba(16, 185, 129, 0.09);
+}
+html.dark .char-form-section.char-sec-appearance .char-section-title {
+  color: #6ee7b7;
+}
+
+.char-form-section.char-sec-persona {
+  border-color: rgba(139, 92, 246, 0.3);
+  border-left: 3.5px solid #8b5cf6;
+  background-color: rgba(139, 92, 246, 0.06);
+}
+.char-form-section.char-sec-persona .char-section-title {
+  color: #7c3aed;
+}
+html.dark .char-form-section.char-sec-persona {
+  border-color: rgba(167, 139, 250, 0.3);
+  border-left-color: #a78bfa;
+  background-color: rgba(139, 92, 246, 0.11);
+}
+html.dark .char-form-section.char-sec-persona .char-section-title {
+  color: #c4b5fd;
+}
+
+.char-form-section.char-sec-controls {
+  border-color: rgba(245, 158, 11, 0.3);
+  border-left: 3.5px solid #f59e0b;
+  background-color: rgba(245, 158, 11, 0.06);
+}
+html.dark .char-form-section.char-sec-controls {
+  border-color: rgba(251, 191, 36, 0.28);
+  border-left-color: #fbbf24;
+  background-color: rgba(245, 158, 11, 0.09);
 }
 
 .char-form-grid-2 {

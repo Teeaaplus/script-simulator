@@ -22,16 +22,50 @@ const CHAR_FIELD_LABELS = [
   ['motivation', '動機']
 ];
 
+const CHAR_TEMPLATE_GROUPS = [
+  {
+    title: '核心人設',
+    keys: ['traits', 'relationship', 'motivation']
+  },
+  {
+    title: '現場狀態',
+    keys: ['location', 'status', 'outfit']
+  },
+  {
+    title: '外型特徵',
+    keys: ['appearance', 'physique']
+  }
+];
+
 function formatActiveCharsBlock(chars, fields, protagonistId = null) {
   if (chars.length === 0) return '（目前無指定在場人物）';
+  const labelMap = new Map(fields);
+  const allowedKeys = new Set(fields.map(([k]) => k));
   return chars.map(c => {
     const isProtag = Boolean(protagonistId && c.id === protagonistId);
-    const parts = [`- ${c.name}${isProtag ? '【主角／玩家】' : ''}（${c.role || '角色'}）`];
-    for (const [key, label] of fields) {
-      if (c[key] && String(c[key]).trim()) parts.push(`${label}：${String(c[key]).trim()}`);
+    const header = `### ${c.name}${isProtag ? '【主角／玩家】' : ''}（${c.role || '角色'}）`;
+    const rows = [header];
+    const usedKeys = new Set();
+    for (const group of CHAR_TEMPLATE_GROUPS) {
+      const items = [];
+      for (const key of group.keys) {
+        if (!allowedKeys.has(key)) continue;
+        if (key === 'relationship' && isProtag) continue;
+        usedKeys.add(key);
+        const val = c[key] && String(c[key]).trim();
+        if (val) items.push(`${labelMap.get(key)}：${val}`);
+      }
+      if (items.length > 0) rows.push(`- ${group.title}：${items.join(' | ')}`);
     }
-    return parts.join(' | ');
-  }).join('\n');
+    const extraItems = [];
+    for (const [key, label] of fields) {
+      if (usedKeys.has(key)) continue;
+      const val = c[key] && String(c[key]).trim();
+      if (val) extraItems.push(`${label}：${val}`);
+    }
+    if (extraItems.length > 0) rows.push(`- 其他設定：${extraItems.join(' | ')}`);
+    return rows.join('\n');
+  }).join('\n\n');
 }
 
 function formatCluesBlock(clues) {
@@ -83,8 +117,8 @@ export function buildSystemPrompt(script, options = {}) {
     ? `；若劇情以第一人稱「我」描寫主角換裝或狀態變化，也請使用角色名「${protagonist.name}」一併更新`
     : '';
   const formatRules = [
-    '請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（先核對所有在場角色的精確位置與相對距離，並對照【本幕空間格局】嚴禁憑空變出不存在的房間或出口，確認互動、視線與移動合理不瞬移；再分析玩家意圖、各角色與主角關係、內心動機與戲劇張力）。',
-    `在 </thinking> 之後，直接輸出沉浸式正文劇情（繁體中文），${lengthRule}。`,
+    '請先用 <thinking>...</thinking> 標籤寫下你的幕後思考（先核對所有在場角色的精確位置與相對距離，並對照【本幕空間格局】嚴禁憑空變出不存在的房間或出口，確認互動、視線與移動合理不瞬移；再逐一對照所有在場人物（含主角與配角）的「性格」、與主角關係及「動機」，確認每個角色的語氣口吻、微動作、內心反應與行為邏輯皆鮮明貼合人設）。',
+    `在 </thinking> 之後，直接輸出沉浸式正文劇情（繁體中文），${lengthRule}。所有在場人物（包含主角與配角）的對話語氣、神態微動作、思考方式與反應皆須鮮明體現其「核心人設（性格、關係、動機）」與「外型／服裝」細節（描寫主角時請自然帶出其性格與內心反應，但勿越權替玩家做出重大決定）。`,
     '若本輪劇情中出現了「目前人物清單中尚未收錄的新登場具名角色」，請在正文後附加 <new_characters>[{"name":"角色名","avatar":"適合的單一Emoji","role":"身分定位","appearance":"外表特徵","physique":"身材體態","outfit":"當前服裝","location":"目前站位或所在位置","relationship":"與主角的關係或態度（非主角填寫）","status":"當前狀態與情緒","traits":"性格特徵與說話風格","motivation":"背景與動機","active":true}]</new_characters>（必須為合法 JSON 陣列；若無新角色則省略此標籤）。'
   ];
   if (autoStatus) {
@@ -210,7 +244,7 @@ export function buildRefreshSuggestionsPrompt(script, mode, currentOptions = [],
   const activeChars = chars.filter(c => c && c.active !== false);
   const offstageChars = chars.filter(c => c && c.active === false);
 
-  const charBlock = formatActiveCharsBlock(activeChars, [['status', '狀態'], ['outfit', '服裝'], ['traits', '性格']]);
+  const charBlock = formatActiveCharsBlock(activeChars, [['traits', '性格'], ['relationship', '與主角關係'], ['motivation', '動機'], ['status', '狀態'], ['outfit', '服裝']], chars[0]?.id || null);
   const offstageBlock = offstageChars.length > 0
     ? `\n【場外人物】\n` + offstageChars.map(c => `- ${c.name}（${c.role || '角色'}）：${c.motivation || '無'}`).join('\n')
     : '';
@@ -239,7 +273,7 @@ export function buildRefreshSuggestionsPrompt(script, mode, currentOptions = [],
   const tagName = isDirector ? 'director_ideas' : 'suggestions';
   const roleDesc = isDirector
     ? '請站在「幕後導演 / OOC 編劇」視角，發想 3 個全新且具體的劇情推動指令（分別涵蓋：1. 突發事件或節奏切換、2. 角色反應或伏筆揭露、3. 劇情轉折或場外變數介入）。'
-    : '請站在「玩家角色」視角，發想 3 個全新且具體的下一步行動或對話選項（分別涵蓋：1. 主動行動或交互、2. 對話試探或質問、3. 細節觀察或戰術轉向）。';
+    : '請站在「玩家角色」視角，緊扣主角的性格特徵與說話風格，發想 3 個全新且具體的下一步行動或對話選項（分別涵蓋：1. 主動行動或交互、2. 對話試探或質問、3. 細節觀察或戰術轉向）。';
 
   return `你是一位互動文字劇本策劃助手。請根據以下劇本現況與最新劇情節奏，重新構思 3 個繁體中文選項。
 ${roleDesc}

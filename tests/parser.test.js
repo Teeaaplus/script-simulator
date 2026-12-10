@@ -284,7 +284,7 @@ test('buildSystemPrompt injects appearance, physique, and outfit and omits empty
   assert.match(prompt, /外觀：花白絡腮鬍、左眼微翳/);
   assert.match(prompt, /身材：175 cm・佝僂卻結實/);
   assert.match(prompt, /服裝：油布雨衣、提著銅煤油燈/);
-  assert.match(prompt, /- 路人甲（水手） \| 狀態：旁觀$/m);
+  assert.match(prompt, /### 路人甲（水手）\n- 現場狀態：狀態：旁觀$/m);
 });
 
 test('parseAiOutput extracts appearance, physique, outfit on new_characters and outfit-only character_updates', () => {
