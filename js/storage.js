@@ -410,6 +410,7 @@ export function sanitizeImportedScript(raw) {
   const safeSnap = (sn) => ({
     id: uid('snap'),
     label: String(sn.label || '匯入存檔').slice(0, 120),
+    ...(sn.isAuto ? { isAuto: true } : {}),
     createdAt: String(sn.createdAt || '').slice(0, 20),
     currentScene: String(sn.currentScene || '').slice(0, 200),
     ...(sn.actId ? { actId: String(sn.actId).slice(0, 64) } : {}),

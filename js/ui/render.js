@@ -549,6 +549,7 @@ export function renderSnapshots() {
               </div>
             ` : `<div class="text-xs font-medium text-slate-800 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
               <span class="truncate">${escapeHtml(snap.label)}</span>
+              ${snap.isAuto ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-500/15 text-slate-500 dark:text-slate-400 shrink-0">自動備份</span>' : ''}
               ${snap.actTitle ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700/80 text-slate-600 dark:text-slate-300 shrink-0">${escapeHtml(snap.actTitle)}</span>` : ''}
               ${isCrossAct ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">跨幕</span>' : ''}
             </div>`}

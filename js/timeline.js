@@ -15,25 +15,74 @@ export function setTimelineHooks(hooks = {}) {
   Object.assign(timelineHooks, hooks);
 }
 
+export const MAX_SNAPSHOTS = 20;
+export const MAX_AUTO_BACKUPS = 5;
+const AUTO_BACKUP_LABEL_RE = /^(回朔前自動備份|撤銷前自動備份|刪除前自動備份|切換分支前備份|編輯重推前備份|重生成前自動備份)/;
+
+function isAutoSnapshot(snap) {
+  return Boolean(snap?.isAuto || AUTO_BACKUP_LABEL_RE.test(String(snap?.label || '')));
+}
+
+function slimSnapshotMessage(m) {
+  if (!m || typeof m !== 'object') return null;
+  // 快照只保留還原與分支對比所需欄位，略過 thinking / suggestions / directorIdeas / errorDetail / usage 以大幅瘦身
+  return {
+    id: m.id,
+    role: m.role,
+    content: m.content ?? '',
+    ...(m.timestamp ? { timestamp: m.timestamp } : {}),
+    ...(m.usedModel ? { usedModel: m.usedModel } : {}),
+    ...(m.isError ? { isError: true } : {})
+  };
+}
+
+function slimSnapshotCharacter(c) {
+  if (!c || typeof c !== 'object') return null;
+  const clone = JSON.parse(JSON.stringify(c));
+  delete clone.isNew;
+  delete clone.statusUpdated;
+  delete clone.outfitUpdated;
+  delete clone.locationUpdated;
+  delete clone.relationshipUpdated;
+  return clone;
+}
+
 // Pure testable helpers
-export function createSnapshotRecord(script, label = '') {
+export function createSnapshotRecord(script, label = '', options = {}) {
   const activeAct = Array.isArray(script?.acts) && script.acts.length > 0 ? getActiveAct(script) : null;
+  const finalLabel = label || `手動存檔（共 ${script.messages.length} 則紀錄）`;
+  const isAuto = Boolean(options?.auto || AUTO_BACKUP_LABEL_RE.test(finalLabel));
   const snap = {
     id: uid('snap'),
-    label: label || `手動存檔（共 ${script.messages.length} 則紀錄）`,
+    label: finalLabel,
+    ...(isAuto ? { isAuto: true } : {}),
     createdAt: nowTimeStr(),
     currentScene: script.currentScene,
     // 快照屬於哪一幕：還原時用來判斷是否跨幕，舊快照沒有此欄位時視為同幕。
     actId: activeAct ? activeAct.id : (script.activeActId || ''),
     actTitle: activeAct ? String(activeAct.title || '') : '',
     messageCount: script.messages.length,
-    messages: JSON.parse(JSON.stringify(script.messages)),
-    ...(Array.isArray(script.characters) ? { characters: JSON.parse(JSON.stringify(script.characters)) } : {}),
+    messages: (script.messages || []).map(slimSnapshotMessage).filter(Boolean),
+    ...(Array.isArray(script.characters) ? { characters: script.characters.map(slimSnapshotCharacter).filter(Boolean) } : {}),
     ...(Array.isArray(script.clues) ? { clues: JSON.parse(JSON.stringify(script.clues)) } : {})
   };
   if (!Array.isArray(script.snapshots)) script.snapshots = [];
   script.snapshots.unshift(snap);
-  if (script.snapshots.length > 20) script.snapshots.pop();
+
+  // 自動備份獨立上限（保留最近 5 筆），避免洗掉使用者手動命名的分支存檔
+  while (script.snapshots.filter(isAutoSnapshot).length > MAX_AUTO_BACKUPS) {
+    const oldestAutoIdx = script.snapshots.findLastIndex(isAutoSnapshot);
+    if (oldestAutoIdx === -1) break;
+    script.snapshots.splice(oldestAutoIdx, 1);
+  }
+  while (script.snapshots.length > MAX_SNAPSHOTS) {
+    const oldestAutoIdx = script.snapshots.findLastIndex(isAutoSnapshot);
+    if (oldestAutoIdx !== -1) {
+      script.snapshots.splice(oldestAutoIdx, 1);
+    } else {
+      script.snapshots.pop();
+    }
+  }
   return snap;
 }
 
@@ -41,14 +90,14 @@ export function applyRewindToIndex(script, idx) {
   if (idx < 0 || idx >= script.messages.length) return { ok: false, droppedCount: 0 };
   const droppedCount = script.messages.length - 1 - idx;
   if (droppedCount <= 0) return { ok: false, droppedCount: 0 };
-  const backup = createSnapshotRecord(script, `回朔前自動備份（原 ${script.messages.length} 則）`);
+  const backup = createSnapshotRecord(script, `回朔前自動備份（原 ${script.messages.length} 則）`, { auto: true });
   script.messages = script.messages.slice(0, idx + 1);
   return { ok: true, droppedCount, backup };
 }
 
 export function applyUndoLastTurn(script) {
   if (script.messages.length <= 1) return { ok: false, restoredInput: null };
-  createSnapshotRecord(script, `撤銷前自動備份（原 ${script.messages.length} 則）`);
+  createSnapshotRecord(script, `撤銷前自動備份（原 ${script.messages.length} 則）`, { auto: true });
   const last = script.messages[script.messages.length - 1];
   let restoredInput = null;
   if (last.role === 'ai' && script.messages.length >= 2 && script.messages[script.messages.length - 2].role !== 'ai') {
@@ -63,7 +112,7 @@ export function applyUndoLastTurn(script) {
 export function applyRestoreSnapshot(script, snapId) {
   const snap = (script.snapshots || []).find(s => s.id === snapId);
   if (!snap) return { ok: false, snapshot: null };
-  createSnapshotRecord(script, `切換分支前備份（原 ${script.messages.length} 則）`);
+  createSnapshotRecord(script, `切換分支前備份（原 ${script.messages.length} 則）`, { auto: true });
   script.messages = JSON.parse(JSON.stringify(snap.messages));
   if (snap.currentScene) script.currentScene = snap.currentScene;
   if (Array.isArray(snap.characters)) script.characters = JSON.parse(JSON.stringify(snap.characters));
@@ -127,7 +176,7 @@ export function undoLastTurn() {
 export function applyDeleteMessage(script, msgId) {
   const idx = script.messages.findIndex(m => m.id === msgId);
   if (idx === -1) return { ok: false, backup: null };
-  const backup = createSnapshotRecord(script, `刪除前自動備份（原 ${script.messages.length} 則）`);
+  const backup = createSnapshotRecord(script, `刪除前自動備份（原 ${script.messages.length} 則）`, { auto: true });
   script.messages.splice(idx, 1);
   return { ok: true, backup };
 }
@@ -136,7 +185,7 @@ export function deleteMessage(msgId) {
   const script = getActiveScript();
   const idx = script.messages.findIndex(m => m.id === msgId);
   if (idx === -1) return;
-  createSnapshotRecord(script, `刪除前自動備份（第 ${idx + 1} 則）`);
+  createSnapshotRecord(script, `刪除前自動備份（第 ${idx + 1} 則）`, { auto: true });
   script.messages.splice(idx, 1);
   saveState();
   timelineHooks.renderMessages();
@@ -175,6 +224,7 @@ export function renameSnapshotRecord(script, snapId, newLabel) {
   const snap = (script.snapshots || []).find(s => s.id === snapId);
   if (!snap) return null;
   snap.label = clean;
+  if (snap.isAuto) delete snap.isAuto;
   return snap;
 }
 

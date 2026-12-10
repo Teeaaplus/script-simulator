@@ -287,3 +287,47 @@ test('saveEditedMessageAndGenerate updates edited message, backs up & truncates 
     runtime.isGenerating = origGenerating;
   }
 });
+
+test('createSnapshotRecord caps auto-backups at 5 without evicting manual saves', () => {
+  const script = makeSampleScript();
+  const manual = createSnapshotRecord(script, '重要手動存檔');
+  for (let i = 0; i < 8; i++) {
+    createSnapshotRecord(script, `回朔前自動備份（原 ${5 + i} 則）`, { auto: true });
+  }
+  const autos = script.snapshots.filter(s => s.isAuto);
+  assert.equal(autos.length, 5);
+  assert.equal(script.snapshots.some(s => s.id === manual.id), true);
+  assert.equal(script.snapshots.length, 6);
+});
+
+test('renameSnapshotRecord promotes an auto-backup to a manual save by clearing isAuto', () => {
+  const script = makeSampleScript();
+  const autoSnap = createSnapshotRecord(script, '回朔前自動備份（原 5 則）', { auto: true });
+  assert.equal(autoSnap.isAuto, true);
+  assert.ok(renameSnapshotRecord(script, autoSnap.id, '保留分支：雨夜對話'));
+  assert.equal(autoSnap.isAuto, undefined);
+});
+
+test('createSnapshotRecord slims heavy message fields and transient character highlight flags', () => {
+  const script = makeSampleScript();
+  script.messages[2].thinking = '超長思考過程'.repeat(500);
+  script.messages[2].suggestions = ['選項A', '選項B', '選項C'];
+  script.messages[2].directorIdeas = ['靈感1', '靈感2', '靈感3'];
+  script.messages[2].errorDetail = '冗長除錯資訊';
+  script.messages[2].usage = { inputTokens: 1000, outputTokens: 500 };
+  script.messages[2].usedModel = 'gemini-3.8-flash';
+  script.characters[1].isNew = true;
+  script.characters[1].statusUpdated = true;
+
+  const snap = createSnapshotRecord(script, '瘦身測試');
+  const m = snap.messages[2];
+  assert.equal(m.content, '門後站著一個人');
+  assert.equal(m.usedModel, 'gemini-3.8-flash');
+  assert.equal(m.thinking, undefined);
+  assert.equal(m.suggestions, undefined);
+  assert.equal(m.directorIdeas, undefined);
+  assert.equal(m.errorDetail, undefined);
+  assert.equal(m.usage, undefined);
+  assert.equal(snap.characters[1].isNew, undefined);
+  assert.equal(snap.characters[1].statusUpdated, undefined);
+});
