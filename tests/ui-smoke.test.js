@@ -1,0 +1,139 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+function createDomMock() {
+  const noop = () => {};
+  const els = new Map();
+
+  function makeEl(id = '', dataset = {}) {
+    if (id && els.has(id)) return els.get(id);
+    const listeners = {};
+    const cls = new Set(['hidden']);
+    const el = {
+      id,
+      value: '',
+      textContent: '',
+      innerHTML: '',
+      disabled: false,
+      checked: false,
+      scrollTop: 0,
+      scrollHeight: 100,
+      dataset: { ...dataset },
+      style: { setProperty: noop },
+      classList: {
+        add: (...c) => c.forEach(x => cls.add(x)),
+        remove: (...c) => c.forEach(x => cls.delete(x)),
+        toggle: (c, f) => (f === undefined ? (cls.has(c) ? cls.delete(c) : cls.add(c)) : (f ? cls.add(c) : cls.delete(c))),
+        contains: c => cls.has(c)
+      },
+      addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); },
+      dispatch: (ev, extra = {}) => (listeners[ev] || []).forEach(fn => fn({ stopPropagation: noop, preventDefault: noop, target: el, ...extra })),
+      click: () => (listeners.click || []).forEach(fn => fn({ stopPropagation: noop, preventDefault: noop, target: el })),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      contains: () => false,
+      closest: () => null,
+      setAttribute: noop,
+      getBoundingClientRect: () => ({ left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100 }),
+      focus: noop,
+      appendChild: noop,
+      remove: noop,
+      children: []
+    };
+    if (id) els.set(id, el);
+    return el;
+  }
+
+  const sidebarTabs = [
+    makeEl('', { tab: 'plot' }),
+    makeEl('', { tab: 'characters' })
+  ];
+  const selectorMap = {
+    '.sidebar-tab': sidebarTabs
+  };
+
+  const doc = {
+    getElementById: (id) => makeEl(id),
+    createElement: () => makeEl(''),
+    querySelector: (sel) => (selectorMap[sel] || [])[0] || null,
+    querySelectorAll: (sel) => selectorMap[sel] || [],
+    addEventListener: noop,
+    documentElement: { classList: { toggle: noop, add: noop, remove: noop }, style: { setProperty: noop } },
+    body: { classList: { toggle: noop } }
+  };
+
+  return { makeEl, sidebarTabs, doc };
+}
+
+test('UI smoke test: bindEvents and key toolbar, modal, and sidebar tab actions execute without error', async () => {
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const prevLucide = globalThis.lucide;
+  const prevRaf = globalThis.requestAnimationFrame;
+
+  const { makeEl, sidebarTabs, doc } = createDomMock();
+  globalThis.document = doc;
+  globalThis.window = { addEventListener: () => {}, innerWidth: 1280, innerHeight: 800 };
+  globalThis.lucide = { createIcons: () => {} };
+  globalThis.requestAnimationFrame = (cb) => { cb(); return 0; };
+
+  try {
+    const { appState, runtime } = await import('../js/state.js');
+    const { bindEvents } = await import('../js/ui/bindings.js');
+    const { setEngineHooks } = await import('../js/story-engine.js');
+    const { renderAll, renderCharactersTab, renderPlotTab, renderMessages, renderInputModeButtons, scrollToBottom } = await import('../js/ui/render.js');
+    const { showToast, openConfirm } = await import('../js/ui/feedback.js');
+
+    setEngineHooks({
+      renderAll,
+      renderCharactersTab,
+      renderPlotTab,
+      renderMessages,
+      renderInputModeButtons,
+      scrollToBottom,
+      showToast,
+      openConfirm
+    });
+
+    bindEvents();
+
+    // 1. Top-right AI quick switcher & full AI settings modal
+    makeEl('btnAiSettings').click();
+    assert.equal(makeEl('aiQuickSwitcherPopover').classList.contains('hidden'), false);
+    makeEl('btnOpenFullAiSettings').click();
+    assert.equal(makeEl('modalAiSettings').classList.contains('hidden'), false);
+
+    // 2. Sidebar tabs (plot <-> characters)
+    sidebarTabs[1].click();
+    assert.equal(appState.activeTab, 'characters');
+    assert.equal(makeEl('tabCharacters').classList.contains('hidden'), false);
+    assert.equal(makeEl('tabPlot').classList.contains('hidden'), true);
+    sidebarTabs[0].click();
+    assert.equal(appState.activeTab, 'plot');
+    assert.equal(makeEl('tabPlot').classList.contains('hidden'), false);
+
+    // 3. Theme, font size, UI settings, script manager
+    const prevFontSize = appState.fontSize;
+    makeEl('btnFontInc').click();
+    assert.equal(appState.fontSize, prevFontSize + 1);
+    makeEl('btnFontDec').click();
+    assert.equal(appState.fontSize, prevFontSize);
+    makeEl('btnThemeToggle').click();
+    makeEl('btnUiSettings').click();
+    assert.equal(makeEl('modalUiSettings').classList.contains('hidden'), false);
+    makeEl('btnScriptManager').click();
+    assert.equal(makeEl('modalScriptManager').classList.contains('hidden'), false);
+
+    // 4. Composer send button in mock mode (with abort cleanup)
+    appState.aiConfig.provider = 'mock';
+    makeEl('inputAction').value = '推開書房門';
+    makeEl('btnSend').click();
+    if (runtime.activeAbortController) runtime.activeAbortController.abort();
+    while (runtime.isGenerating) await new Promise(r => setTimeout(r, 20));
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+    globalThis.lucide = prevLucide;
+    globalThis.requestAnimationFrame = prevRaf;
+  }
+});
