@@ -18,11 +18,23 @@ export function generateMockThinkingAndReply(script, latestMsg, { updateStreamin
         `【節奏設計】承接上一輪張力，透過感官細節與對話推進一小步真相，並在結尾留出三個不同維度的抉擇。`
       ].join('\n');
 
+      const turnVariant = (Array.isArray(script.messages) ? script.messages.length : 0) % 3;
+      const traitHint = npc.traits ? npc.traits.slice(0, 14) : '審慎克制';
       let content = '';
       if (isDirector) {
-        content = `空氣彷彿隨之一沉。在「${script.currentScene}」的昏暗光線下，局勢依照你的編排悄然轉折。\n\n${npc.name}停下手中的動作，神色明顯緊繃了幾分。他望向你，聲音壓得極低：「你果然已經察覺到了……關於**${clue}**，其實遠比表面上更危險。」\n\n話音未落，遠處傳來一陣細微卻不容忽視的異響，彷彿有第三雙眼睛正從暗處注視著這裡的一切。`;
+        const directorTemplates = [
+          `空氣彷彿隨之一沉。在「${script.currentScene}」的微光下，局勢依照你的編排悄然轉折。\n\n${npc.name}停下手中的動作，神色明顯緊繃了幾分。對方望向你，聲音壓得極低：「你果然已經察覺到了……關於**${clue}**，其實遠比表面上更棘手。」\n\n話音未落，門外傳來一陣細微卻不容忽視的腳步聲，彷彿有人正朝這裡逼近。`,
+          `隨著你的導演調度，「${script.currentScene}」的節奏驟然加快。\n\n${npc.name}微微偏過頭，目光停在**${clue}**上，語氣裡透出一絲少見的遲疑：「我原本不打算現在就說出來，但既然局面已經走到這一步，有些真相不能再瞞著你了。」`,
+          `現場氣氛在瞬間改變。${npc.name}下意識收緊了指尖，帶著一貫「${traitHint}」的神情低聲提醒：「注意周遭，跟**${clue}**有關的人可能比我們預想的更早到了。」`
+        ];
+        content = directorTemplates[turnVariant];
       } else {
-        content = `聽見你的舉動後，**${script.currentScene}** 裡短暫陷入了幾秒鐘的靜默。\n\n${npc.name}微微眯起眼，沒有立刻回答，而是先確認了四周的動靜，才帶著一貫「${npc.traits ? npc.traits.slice(0, 14) : '審慎克制'}」的神情開口：「你的直覺比我想像得敏銳。沒錯，剛才提到的**${clue}**，正是整件事最不能見光的環節。」\n\n他向前傾身半寸，從袖口或隨身物件裡取出了一枚不起眼的殘片推到你面前：「如果我們不在天亮前做出決定，下一個被捲入其中的，恐怕就不只是我們兩個人了。」`;
+        const actionTemplates = [
+          `聽見你的舉動後，**${script.currentScene}** 裡短暫陷入了幾秒鐘的靜默。\n\n${npc.name}沒有立刻回答，先確認了四周的動靜，才帶著一貫「${traitHint}」的神情開口：「你的直覺比我想像得敏銳。沒錯，剛才提到的**${clue}**，正是整件事最關鍵的缺口。」\n\n對方向前傾身半寸，將一枚不起眼的物件輕輕推到你面前：「如果我們不在天亮前做出決定，這條線索很快就會徹底斷掉。」`,
+          `你的反應讓${npc.name}略微一怔，隨即神色轉為凝重。\n\n「看來你已經把線索串起來了。」${npc.name}指尖輕點桌面，目光掃過**${clue}**，「不過這裡不是久留之地，對方留下的破綻恐怕另有用意，我們得決定先追查源頭，還是先設法脫身。」`,
+          `在「${script.currentScene}」的靜謐裡，${npc.name}靜靜聽完你的話，沉默片刻後才緩緩開口：「這一步確實冒險，但也許是目前唯一能逼出真相的辦法。」\n\n對方收起方才的試探，語氣明顯坦率了許多：「關於**${clue}**，我手邊還有一份還沒驗證的細節，現在可以一起核對。」`
+        ];
+        content = actionTemplates[turnVariant];
       }
 
       const suggestions = [

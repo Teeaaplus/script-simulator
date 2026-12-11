@@ -32,7 +32,7 @@ test('legacy storySummary migrates into summaryPages via ensureScriptSummaryPage
   ensureScriptSummaryPages(legacy);
 
   assert.equal(legacy.summaryPages.length, 1);
-  assert.equal(legacy.summaryPages[0].title, '第 1 頁');
+  assert.equal(legacy.summaryPages[0].title, '第一幕');
   assert.equal(legacy.summaryPages[0].content, '舊的精彩摘要內容');
   assert.equal(legacy.summaryPages[0].enabled, true);
   assert.equal(getCompiledStorySummary(legacy), '舊的精彩摘要內容');
@@ -144,7 +144,7 @@ test('buildScriptMarkdown exports multi-page summaries and marks archived pages'
 
   const md = buildScriptMarkdown(script, false);
   assert.match(md, /## 前情提要/);
-  assert.match(md, /### 第 1 頁\n第一頁摘要/);
+  assert.match(md, /### 第一幕\n第一頁摘要/);
   assert.match(md, /### 第二頁（已封存）\n第二頁摘要/);
   assert.equal(p2.enabled, false);
 });

@@ -504,7 +504,7 @@ export async function handleAutoSummarize(options = {}) {
     let toastMsg = '已更新「前情提要」摘要';
     if (!String(activePage?.content || '').trim()) {
       updateSummaryPageContent(script, activePage.id, summaryText);
-      if (pageTitle && activePage.title === '第 1 頁') {
+      if (pageTitle && (activePage.title === '第 1 頁' || activePage.title === '第一幕')) {
         activePage.title = nextDefaultSummaryPageTitle(script, pageTitle);
         ensureScriptSummaryPages(script);
       }
@@ -1080,6 +1080,7 @@ export async function triggerAiResponse() {
       suggestions: result.suggestions,
       directorIdeas: result.directorIdeas,
       usedModel: result.usedModel || '',
+      ...(result.fallbackFrom ? { fallbackFrom: result.fallbackFrom } : {}),
       usage: computedUsage,
       timestamp: nowTimeStr()
     });

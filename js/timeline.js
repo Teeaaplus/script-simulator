@@ -17,7 +17,7 @@ export function setTimelineHooks(hooks = {}) {
 
 export const MAX_SNAPSHOTS = 20;
 export const MAX_AUTO_BACKUPS = 5;
-const AUTO_BACKUP_LABEL_RE = /^(回朔前自動備份|撤銷前自動備份|刪除前自動備份|切換分支前備份|編輯重推前備份|重生成前自動備份)/;
+const AUTO_BACKUP_LABEL_RE = /^(回溯前自動備份|回朔前自動備份|撤銷前自動備份|刪除前自動備份|切換分支前備份|編輯重推前備份|重生成前自動備份)/;
 
 function isAutoSnapshot(snap) {
   return Boolean(snap?.isAuto || AUTO_BACKUP_LABEL_RE.test(String(snap?.label || '')));
@@ -32,6 +32,7 @@ function slimSnapshotMessage(m) {
     content: m.content ?? '',
     ...(m.timestamp ? { timestamp: m.timestamp } : {}),
     ...(m.usedModel ? { usedModel: m.usedModel } : {}),
+    ...(m.fallbackFrom ? { fallbackFrom: m.fallbackFrom } : {}),
     ...(m.isError ? { isError: true } : {})
   };
 }
@@ -90,7 +91,7 @@ export function applyRewindToIndex(script, idx) {
   if (idx < 0 || idx >= script.messages.length) return { ok: false, droppedCount: 0 };
   const droppedCount = script.messages.length - 1 - idx;
   if (droppedCount <= 0) return { ok: false, droppedCount: 0 };
-  const backup = createSnapshotRecord(script, `回朔前自動備份（原 ${script.messages.length} 則）`, { auto: true });
+  const backup = createSnapshotRecord(script, `回溯前自動備份（原 ${script.messages.length} 則）`, { auto: true });
   script.messages = script.messages.slice(0, idx + 1);
   return { ok: true, droppedCount, backup };
 }
@@ -141,8 +142,8 @@ export function rewindToMessage(msgId) {
   }
 
   timelineHooks.openConfirm(
-    '回朔至此節點？',
-    `將回朔並移除此處之後的 ${droppedCount} 則紀錄。系統會自動將原本的進度備份至左側「回朔節點」，隨時可以恢復。`,
+    '回溯至此節點？',
+    `將回溯並移除此處之後的 ${droppedCount} 則紀錄。系統會自動將原本的進度備份至上方「管理劇本」存檔區，隨時可以恢復。`,
     () => {
       timelineHooks.abortActiveGeneration();
       applyRewindToIndex(script, idx);
@@ -150,7 +151,7 @@ export function rewindToMessage(msgId) {
       saveState();
       timelineHooks.renderMessages();
       timelineHooks.renderSnapshots();
-      timelineHooks.showToast(`已回朔至第 ${idx + 1} 則紀錄`, 'success');
+      timelineHooks.showToast(`已回溯至第 ${idx + 1} 則紀錄`, 'success');
     }
   );
 }
@@ -170,7 +171,7 @@ export function undoLastTurn() {
   saveState();
   timelineHooks.renderMessages();
   timelineHooks.renderSnapshots();
-  timelineHooks.showToast('已回朔上一輪輸出，原輸入已放回輸入框', 'info');
+  timelineHooks.showToast('已回溯上一輪輸出，原輸入已放回輸入框', 'info');
 }
 
 export function applyDeleteMessage(script, msgId) {

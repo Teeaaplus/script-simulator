@@ -292,6 +292,19 @@ export function bindEvents() {
   $('inputSidebarWidth').addEventListener('input', (e) => updateUiPref({ sidebarWidth: Number(e.target.value) || 340 }));
   [['toggleSidebarVisible', 'sidebarCollapsed', true], ['toggleSceneBarVisible', 'showSceneBar', false], ['toggleSuggestionsVisible', 'showSuggestions', false], ['toggleComposerCollapsed', 'composerCollapsed', false]]
     .forEach(([id, key, invert]) => $(id).addEventListener('change', (e) => updateUiPref({ [key]: invert ? !e.target.checked : e.target.checked })));
+  $('toggleShowTokenDetails')?.addEventListener('change', (e) => {
+    updateUiPref({ showTokenDetails: e.target.checked });
+    renderMessages();
+  });
+
+  // Onboarding card actions
+  $('btnDismissOnboarding')?.addEventListener('click', () => {
+    updateUiPref({ dismissedOnboarding: true });
+    $('onboardingCard')?.classList.add('hidden');
+  });
+  $('btnOnboardingAiSettings')?.addEventListener('click', () => {
+    $('btnAiSettings')?.click();
+  });
 
   $('btnResetUiPrefs').addEventListener('click', () => {
     appState.uiPrefs = { ...DEFAULT_UI_PREFS };
@@ -318,7 +331,47 @@ export function bindEvents() {
   bindPlotField('inputScriptTitle', 'title', renderScriptSelector);
   bindPlotField('inputGenre', 'genre');
   bindPlotField('inputCurrentScene', 'currentScene', (s) => { syncActiveActFromScript(s); renderActsBar(); refreshIcons(); });
-  bindPlotField('inputWorldview', 'worldview');
+  bindPlotField('inputWorldview', 'worldview', (s) => {
+    $('starterTemplateBar')?.classList.toggle('hidden', Boolean(String(s.worldview || '').trim()));
+  });
+
+  // Starter templates for blank scripts
+  const STARTER_TEMPLATES = {
+    mystery: {
+      genre: '現代懸疑 / 密室推理',
+      currentScene: '深夜暴雨・老宅書房',
+      worldview: '一場暴風雨切斷了山頂別墅與外界的聯繫，主人剛在反鎖的書房裡失去蹤影，桌上只留下一封未寄出的遺囑與半杯尚溫的紅茶。',
+      styleRules: '第三人稱敘事，注重細節伏筆、心理博弈與懸疑張力，每次推進留下可追查的線索。'
+    },
+    fantasy: {
+      genre: '奇幻冒險 / 異界探索',
+      currentScene: '黃昏・邊境酒館「斷劍亭」',
+      worldview: '舊帝國崩塌百年後，失落的古代遺跡在迷霧峽谷重新浮現。各方傭兵、學者與密探齊聚邊境小鎮，爭奪能改寫秩序的秘鑰。',
+      styleRules: '第三人稱敘事，兼具畫面感與角色互動張力，節奏明快並保留世界觀探索感。'
+    },
+    slice: {
+      genre: '現代日常 / 都市群像',
+      currentScene: '週五傍晚・巷口舊書店',
+      worldview: '這間開在老城區轉角的二手書店即將在月底熄燈，常客與店員們各自懷抱未說出口的心事，在最後一週陸續重逢。',
+      styleRules: '第三人稱細膩敘事，著重人物情緒、日常對話的潛台詞與溫暖真實的生活細節。'
+    }
+  };
+  $('starterTemplateBar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-starter-template]');
+    if (!btn) return;
+    const tpl = STARTER_TEMPLATES[btn.dataset.starterTemplate];
+    if (!tpl) return;
+    const s = getActiveScript();
+    if (!s) return;
+    s.genre = tpl.genre;
+    s.currentScene = tpl.currentScene;
+    s.worldview = tpl.worldview;
+    s.styleRules = tpl.styleRules;
+    syncActiveActFromScript(s);
+    scheduleSave(true);
+    renderPlotTab();
+    showToast('已套用空白劇本範例設定，可直接開始推演', 'success');
+  });
   bindPlotField('inputStyleRules', 'styleRules');
   $('inputStorySummary').addEventListener('input', (e) => {
     const s = getActiveScript();
@@ -546,11 +599,9 @@ export function bindEvents() {
     const s = getActiveScript();
     if (!s) return;
     ensureScriptActs(s);
-    const curAct = (s.acts || []).find(a => a.id === s.activeActId);
     const nextTitle = nextDefaultActTitle(s);
-    const curScene = String(s.currentScene || '').trim();
     $('inputNewActTitle').value = nextTitle;
-    $('inputNewActScene').value = (!curScene || (curAct && curScene === curAct.title)) ? nextTitle : curScene;
+    $('inputNewActScene').value = '';
     $('toggleSummarizeBeforeNewAct').checked = true;
     const sel = $('selectNewActSummaryLimit');
     if (sel) sel.value = getLastNewActSummaryLimit();
@@ -686,7 +737,13 @@ export function bindEvents() {
       }
     }
 
-    const created = createNewAct(s, { title, scene });
+    const rawScene = String(scene || '').trim();
+    const curActBefore = (s.acts || []).find(a => a.id === s.activeActId);
+    const curSceneText = String(s.currentScene || '').trim();
+    const protagonistLoc = String(s.characters?.[0]?.location || '').trim();
+    const isGenericScene = !curSceneText || /起始場景$/.test(curSceneText) || (curActBefore && curSceneText === curActBefore.title);
+    const resolvedScene = rawScene || protagonistLoc || (!isGenericScene ? curSceneText : '接續上一幕結尾');
+    const created = createNewAct(s, { title, scene: resolvedScene });
     if (!created) return;
     resetTransientSelection();
     saveState(true);
@@ -942,7 +999,7 @@ export function bindEvents() {
   });
 
   // Snapshots actions
-  $('btnCreateSnapshot').addEventListener('click', () => { createSnapshot(); showToast('已建立目前進度的存檔點', 'success'); });
+  $('btnCreateSnapshot').addEventListener('click', () => { createSnapshot(); showToast('已建立存檔（可至上方「管理劇本」查看與切換）', 'success'); });
   const commitSnapshotRename = (snapId, val) => {
     if (renameSnapshotRecord(getActiveScript(), snapId, val)) {
       setEditingSnapshotId(null);

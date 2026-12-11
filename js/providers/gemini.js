@@ -173,12 +173,14 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
         let usage = null;
         let sawFinish = false;
         let fatalStreamReason = '';
+        let resolvedModel = '';
 
         try {
           await readSseStream(res.body, (dataStr) => {
             if (dataStr === '[DONE]') return;
             let chunk;
             try { chunk = JSON.parse(dataStr); } catch { return; }
+            if (chunk?.modelVersion && typeof chunk.modelVersion === 'string') resolvedModel = chunk.modelVersion.trim();
             if (chunk?.error) {
               const errMsg = chunk.error.message ? String(chunk.error.message) : JSON.stringify(chunk.error);
               fatalStreamReason = `${model}(${errMsg})`;
@@ -221,7 +223,8 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
           if (guard.isUserAborted()) {
             if (appState.activeScriptId === script.id && mainText.trim()) {
               const partial = parseAiOutput(mainText, thoughtText.trim(), script);
-              partial.usedModel = model;
+              partial.usedModel = resolvedModel || model;
+              if (modelIdx > 0 && primaryModel && partial.usedModel !== primaryModel) partial.fallbackFrom = primaryModel;
               return partial;
             }
             throw new Error('已手動停止推演');
@@ -244,7 +247,8 @@ export async function callRealGemini(script, { updateStreamingDraft }) {
         }
         if (mainText.trim()) {
           const parsed = parseAiOutput(mainText, thoughtText.trim(), script);
-          parsed.usedModel = model;
+          parsed.usedModel = resolvedModel || model;
+          if (modelIdx > 0 && primaryModel && parsed.usedModel !== primaryModel) parsed.fallbackFrom = primaryModel;
           if (usage) parsed.usage = usage;
           return parsed;
         }

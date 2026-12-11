@@ -240,6 +240,7 @@ export function renderUiSettingsControls() {
   setCheck('toggleSceneBarVisible', prefs.showSceneBar);
   setCheck('toggleSuggestionsVisible', prefs.showSuggestions);
   setCheck('toggleComposerCollapsed', prefs.composerCollapsed);
+  setCheck('toggleShowTokenDetails', prefs.showTokenDetails);
 }
 
 
@@ -398,6 +399,7 @@ export function renderPlotTab() {
   $('inputCurrentScene').value = s.currentScene;
   $('inputWorldview').value = s.worldview;
   $('inputStyleRules').value = s.styleRules;
+  $('starterTemplateBar')?.classList.toggle('hidden', Boolean(String(s.worldview || '').trim()));
   renderSummaryPagesSection(s);
 
   renderActsBar();
@@ -510,7 +512,7 @@ export function renderCharactersTab() {
             <div class="flex items-center gap-0.5 shrink-0">
               <button type="button" data-sync-one-char="${escapeHtml(c.id)}" class="char-sync-one-btn" title="依全劇劇情與前情提要，深度整理「${escapeHtml(c.name)}」的完整個人檔案（先預覽再套用）" aria-label="整理${escapeHtml(c.name)}個人檔案">
                 <i data-lucide="sparkles" class="w-3 h-3"></i>
-                <span>整理</span>
+                <span>整理檔案</span>
               </button>
               ${idx > 0 ? `<button type="button" data-pin-char="${escapeHtml(c.id)}" class="char-pin-btn ${c.pinned ? 'is-pinned' : ''}" title="${c.pinned ? '取消釘選（恢復依在場狀態自動排序）' : '釘選在列表上方（不受在場/離場排序影響）'}" aria-label="${c.pinned ? '取消釘選' : '釘選角色'}" aria-pressed="${c.pinned ? 'true' : 'false'}"><i data-lucide="pin" class="w-3 h-3"></i></button>` : ''}
               <button data-toggle-char="${escapeHtml(c.id)}" class="px-2 py-0.5 rounded-md text-[10px] font-medium border transition ${c.active ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' : 'bg-slate-200/70 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700'}" title="切換在場/離場狀態">
@@ -545,7 +547,7 @@ export function renderSnapshots() {
   const list = $('snapshotList');
   if (!list) return;
   if (snaps.length === 0) {
-    list.innerHTML = '<div class="text-center py-5 text-xs text-slate-400">尚無存檔點。可點擊輸入列上方「建立存檔點」，或於重生成／編輯重推／回朔時自動備份。</div>';
+    list.innerHTML = '<div class="text-center py-5 text-xs text-slate-400">尚無存檔點。可點擊輸入列上方「建立存檔點」，或於重生成／編輯重推／回溯時自動備份。</div>';
     return;
   }
   list.innerHTML = s.snapshots.map(snap => {
@@ -600,6 +602,11 @@ export function renderMessages() {
   const s = getActiveScript();
   const container = $('messagesContainer');
   const showThinking = appState.aiConfig.showThinking;
+  const showTokenDetails = Boolean(appState.uiPrefs?.showTokenDetails);
+  const onboardingEl = $('onboardingCard');
+  if (onboardingEl) {
+    onboardingEl.classList.toggle('hidden', Boolean(appState.uiPrefs?.dismissedOnboarding));
+  }
 
   if (s.messages.length === 0 && !runtime.isGenerating) {
     container.innerHTML = `
@@ -627,13 +634,13 @@ export function renderMessages() {
                   <i data-lucide="sparkles" class="w-3 h-3"></i>
                 </span>
                 <span class="font-semibold text-slate-700 dark:text-slate-200 shrink-0">劇本推演</span>
-                <span class="text-[11px] text-slate-400 font-mono truncate">#${index + 1} · ${escapeHtml(m.timestamp || '')}${m.usedModel ? ` · ${escapeHtml(m.usedModel)}` : ''}${m.usage ? ` · ${escapeHtml(formatTokenBadge(m.usage))}` : ''}</span>
+                <span class="text-[11px] text-slate-400 font-mono truncate" title="${escapeHtml(m.timestamp ? `產生時間：${m.timestamp}` : '')}">#${index + 1}${m.usedModel ? ` · ${escapeHtml(m.usedModel)}` : ''}${showTokenDetails && m.usage ? ` · ${escapeHtml(formatTokenBadge(m.usage))}` : ''}</span>${m.fallbackFrom && m.usedModel && m.fallbackFrom !== m.usedModel ? `<span class="fallback-model-badge shrink-0" title="原設定 ${escapeHtml(m.fallbackFrom)} → 實際由 ${escapeHtml(m.usedModel)} 輸出">↳ 備援</span>` : ''}
               </div>
               <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
                 <button data-edit-msg="${escapeHtml(m.id)}" class="px-1.5 sm:px-2 py-1 rounded-md text-[11px] text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex items-center gap-1" title="修改此段輸出">
                   <i data-lucide="pencil" class="w-3 h-3"></i><span class="hidden sm:inline">修改</span>
                 </button>
-                ${!isLast ? `<button data-rewind-msg="${escapeHtml(m.id)}" class="px-1.5 sm:px-2 py-1 rounded-md text-[11px] text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 flex items-center gap-1" title="回朔至此處（自動備份後續分支）"><i data-lucide="history" class="w-3 h-3"></i><span>回朔</span></button>` : ''}
+                ${!isLast ? `<button data-rewind-msg="${escapeHtml(m.id)}" class="px-1.5 sm:px-2 py-1 rounded-md text-[11px] text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 flex items-center gap-1" title="回溯至此處（自動備份後續分支）"><i data-lucide="history" class="w-3 h-3"></i><span>回溯</span></button>` : ''}
                 <button data-regen-msg="${escapeHtml(m.id)}" class="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-200/60 dark:hover:bg-slate-800" title="重新生成此段"><i data-lucide="refresh-cw" class="w-3 h-3"></i></button>
                 <button data-copy-msg="${escapeHtml(m.id)}" class="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800" title="複製文字"><i data-lucide="copy" class="w-3 h-3"></i></button>
                 <button data-clue-from-msg="${escapeHtml(m.id)}" class="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-500/10" title="收錄線索（若已反白文字將直接收錄）"><i data-lucide="bookmark-plus" class="w-3 h-3"></i></button>
@@ -683,11 +690,11 @@ export function renderMessages() {
               <div class="flex items-center gap-1.5 font-semibold ${isDirector ? 'text-amber-700 dark:text-amber-300' : 'text-indigo-700 dark:text-indigo-300'}">
                 <i data-lucide="${isDirector ? 'clapperboard' : 'user'}" class="w-3.5 h-3.5"></i>
                 <span>${isDirector ? '導演指令 (OOC)' : '玩家行動 / 對話'}</span>
-                <span class="font-mono font-normal opacity-60">#${index + 1} · ${escapeHtml(m.timestamp || '')}</span>
+                <span class="font-mono font-normal opacity-60" title="${escapeHtml(m.timestamp ? `送出時間：${m.timestamp}` : '')}">#${index + 1}</span>
               </div>
               <div class="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                 <button data-edit-msg="${escapeHtml(m.id)}" class="px-1.5 py-0.5 rounded text-slate-500 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10" title="修改"><i data-lucide="pencil" class="w-3 h-3"></i></button>
-                ${!isLast ? `<button data-rewind-msg="${escapeHtml(m.id)}" class="px-1.5 py-0.5 rounded text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 flex items-center gap-0.5" title="回朔至此"><i data-lucide="history" class="w-3 h-3"></i><span>回朔</span></button>` : ''}
+                ${!isLast ? `<button data-rewind-msg="${escapeHtml(m.id)}" class="px-1.5 py-0.5 rounded text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 flex items-center gap-0.5" title="回溯至此"><i data-lucide="history" class="w-3 h-3"></i><span>回溯</span></button>` : ''}
                 <button data-del-msg="${escapeHtml(m.id)}" class="px-1.5 py-0.5 rounded text-slate-400 hover:text-rose-500" title="刪除此則"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
               </div>
             </div>

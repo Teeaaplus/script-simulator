@@ -317,6 +317,7 @@ function normalizeScriptForCompare(script) {
             content: String(m?.content || ''),
             thinking: String(m?.thinking || ''),
             usedModel: String(m?.usedModel || ''),
+            ...(m?.fallbackFrom ? { fallbackFrom: String(m.fallbackFrom) } : {}),
             isError: Boolean(m?.isError)
           }))
         : []

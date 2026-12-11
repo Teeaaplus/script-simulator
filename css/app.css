@@ -2053,3 +2053,108 @@ html.dark .suggestion-pill.is-director {
 [id^="modal"] button.bg-indigo-600:hover:not(:disabled) {
   filter: brightness(1.07);
 }
+/* === Header Compact Alignment & Unified Icon Buttons === */
+.header-icon-btn {
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: var(--ui-text-muted);
+}
+
+.header-icon-btn:hover {
+  background-color: var(--ui-surface);
+  color: var(--ui-text);
+}
+
+.header-icon-btn:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
+}
+
+.header-left-cluster {
+  min-width: 0;
+}
+
+.header-script-switcher {
+  min-width: 0;
+  max-width: 240px;
+}
+
+.header-script-switcher select {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .header-left-cluster {
+    flex: 0 1 var(--sidebar-width, 340px);
+    max-width: calc(var(--sidebar-width, 340px) - 8px);
+  }
+  .header-script-switcher {
+    flex: 1 1 auto;
+    max-width: 200px;
+  }
+}
+
+/* === Onboarding Card & Blank Script Starter Templates === */
+.onboarding-card {
+  background-color: var(--ui-card);
+  border-color: var(--ui-accent-border);
+  color: var(--ui-text);
+}
+
+.onboarding-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.65rem;
+  background-color: var(--ui-surface);
+  border: 1px solid var(--ui-border-subtle);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ui-text-muted);
+}
+
+.onboarding-step strong {
+  color: var(--ui-text);
+  font-weight: 600;
+}
+
+.starter-template-bar {
+  background-color: var(--ui-surface);
+  border-color: var(--ui-border-subtle);
+}
+
+.starter-tpl-btn {
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--ui-border);
+  background-color: var(--ui-card);
+  color: var(--ui-text);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.starter-tpl-btn:hover {
+  border-color: var(--ui-accent-border);
+  background-color: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+/* === Fallback Model Indicator Badge === */
+.fallback-model-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.4rem;
+  border-radius: 9999px;
+  border: 1px solid var(--ui-accent-border);
+  background-color: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+  flex-shrink: 0;
+  cursor: help;
+}

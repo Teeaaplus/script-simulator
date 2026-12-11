@@ -248,6 +248,7 @@ export async function callRealGroq(
         let usage = null;
         let sawStreamEnd = false;
         let fatalStreamReason = '';
+        let resolvedModel = '';
 
         try {
           if ((res.headers.get('content-type') || '').includes('text/event-stream') && res.body) {
@@ -258,6 +259,7 @@ export async function callRealGroq(
               }
               let chunk;
               try { chunk = JSON.parse(dataStr); } catch { return; }
+              if (chunk?.model && typeof chunk.model === 'string') resolvedModel = chunk.model.trim();
               if (chunk?.error) {
                 const errObj = createStreamError('Groq 串流錯誤', chunk.error, { model });
                 fatalStreamReason = `${model}(${errObj.reasonLabel})`;
@@ -301,7 +303,8 @@ export async function callRealGroq(
           if (guard.isUserAborted()) {
             if (appState.activeScriptId === script.id && rawContent.trim()) {
               const partial = parseAiOutput(rawContent, reasoning, script);
-              partial.usedModel = model;
+              partial.usedModel = resolvedModel || model;
+              if (modelIdx > 0 && primaryModel && partial.usedModel !== primaryModel) partial.fallbackFrom = primaryModel;
               return partial;
             }
             throw new Error('已手動停止推演');
@@ -324,7 +327,8 @@ export async function callRealGroq(
         }
         if (rawContent.trim()) {
           const parsed = parseAiOutput(rawContent, reasoning, script);
-          parsed.usedModel = model;
+          parsed.usedModel = resolvedModel || model;
+          if (modelIdx > 0 && primaryModel && parsed.usedModel !== primaryModel) parsed.fallbackFrom = primaryModel;
           if (usage) parsed.usage = usage;
           return parsed;
         }

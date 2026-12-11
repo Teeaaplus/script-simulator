@@ -35,6 +35,7 @@ export async function callRealOpenAI(script, overrides = {}, { updateStreamingDr
   const guard = createStreamGuard();
   let rawContent = '';
   let reasoning = '';
+  let resolvedModel = '';
 
   try {
     const res = await fetchWithRateLimitRetry(
@@ -70,6 +71,7 @@ export async function callRealOpenAI(script, overrides = {}, { updateStreamingDr
         }
         let chunk;
         try { chunk = JSON.parse(dataStr); } catch { return; }
+        if (chunk?.model && typeof chunk.model === 'string') resolvedModel = chunk.model.trim();
         if (chunk?.error) throw createStreamError(`${providerLabel} 串流錯誤`, chunk.error, { model });
 
         const choice0 = chunk?.choices?.[0];
@@ -91,7 +93,9 @@ export async function callRealOpenAI(script, overrides = {}, { updateStreamingDr
 
       if (!sawStreamEnd) throw new Error(`${providerLabel} 串流中途異常中斷，未收到完整回覆`);
     } else {
-      const choice = (await res.json())?.choices?.[0]?.message;
+      const data = await res.json();
+      if (data?.model && typeof data.model === 'string') resolvedModel = data.model.trim();
+      const choice = data?.choices?.[0]?.message;
       rawContent = choice?.content || '';
       reasoning = choice?.reasoning_content || choice?.reasoning || '';
     }
@@ -106,6 +110,7 @@ export async function callRealOpenAI(script, overrides = {}, { updateStreamingDr
 
   if (!rawContent.trim()) throw new Error('API 未回傳有效內容');
   const parsed = parseAiOutput(rawContent, reasoning, script);
-  parsed.usedModel = model;
+  parsed.usedModel = resolvedModel || model;
+  if (resolvedModel && resolvedModel !== model) parsed.fallbackFrom = model;
   return parsed;
 }

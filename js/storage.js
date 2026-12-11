@@ -328,7 +328,7 @@ export function saveState(showIndicator = false) {
     const now = Date.now();
     if (now - runtime.lastQuotaWarnAt > 15000) {
       runtime.lastQuotaWarnAt = now;
-      storageHooks.showToast('本機儲存空間不足，請先匯出備份或清理舊回朔節點', 'warn');
+      storageHooks.showToast('本機儲存空間不足，請先匯出備份或清理舊回溯節點', 'warn');
     }
   }
   if (showIndicator) {
@@ -399,6 +399,7 @@ export function sanitizeImportedScript(raw) {
       suggestions: Array.isArray(m.suggestions) ? m.suggestions.slice(0, 3).map(s => String(s || '').slice(0, 200)) : [],
       directorIdeas: Array.isArray(m.directorIdeas) ? m.directorIdeas.slice(0, 3).map(s => String(s || '').slice(0, 200)) : [],
       usedModel: m.usedModel ? String(m.usedModel).slice(0, 80) : '',
+      ...(m.fallbackFrom ? { fallbackFrom: String(m.fallbackFrom).slice(0, 80) } : {}),
       ...(usage ? { usage } : {}),
       isError: Boolean(m.isError),
       errorDetail: m.errorDetail ? String(m.errorDetail).slice(0, 10000) : '',

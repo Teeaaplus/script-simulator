@@ -227,7 +227,9 @@ export const DEFAULT_UI_PREFS = {
   sidebarCollapsed: false,
   showSceneBar: true,
   showSuggestions: true,
-  composerCollapsed: false
+  composerCollapsed: false,
+  showTokenDetails: false,
+  dismissedOnboarding: false
 };
 
 export const SURFACE_PRESETS = {
@@ -755,7 +757,7 @@ export function compileSummaryPages(pages) {
   const list = Array.isArray(pages) ? pages : [];
   const enabledPages = list.filter(p => p && p.enabled !== false && String(p.content || '').trim());
   if (enabledPages.length === 0) return '';
-  if (list.length === 1 && enabledPages.length === 1 && String(enabledPages[0].title || '').trim() === '第 1 頁') {
+  if (list.length === 1 && enabledPages.length === 1 && /^(第 1 頁|第一幕)$/.test(String(enabledPages[0].title || '').trim())) {
     return String(enabledPages[0].content).trim();
   }
   return enabledPages
@@ -791,7 +793,7 @@ export function ensureScriptSummaryPages(script) {
   if (!Array.isArray(script.summaryPages) || script.summaryPages.length === 0) {
     script.summaryPages = [{
       id: 'sum-1',
-      title: '第 1 頁',
+      title: (Array.isArray(script.acts) && script.acts[0]?.title) ? script.acts[0].title : '第一幕',
       content: String(script.storySummary || '').slice(0, 4000),
       enabled: true
     }];

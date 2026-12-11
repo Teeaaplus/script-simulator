@@ -176,7 +176,7 @@ export function syncOpenaiEndpointUi() {
   const descEl = $('autoFallbackDesc');
   if (descEl) {
     descEl.textContent = isGroq
-      ? 'Groq 遇 429 限流、503 忙碌或 404 時，使用同一把 Key 自動查詢並無縫切換至下一個高能力模型'
+      ? 'Groq 遇額度限流 (429)、伺服器忙線 (503) 或模型下架 (404) 時，使用同一把 Key 自動查詢並無縫切換至下一個高能力模型'
       : 'Gemini 滿載或 404 時自動重試並無縫切換至下一個最新可用模型，全部失敗才提示';
   }
 

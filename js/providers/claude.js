@@ -51,6 +51,7 @@ export async function callRealClaude(script, { updateStreamingDraft }) {
   const guard = createStreamGuard();
   let rawContent = '';
   let reasoning = '';
+  let resolvedModel = '';
 
   try {
     const res = await fetchWithRateLimitRetry(
@@ -94,6 +95,7 @@ export async function callRealClaude(script, { updateStreamingDraft }) {
         if (dataStr === '[DONE]') return;
         let evt;
         try { evt = JSON.parse(dataStr); } catch { return; }
+        if (evt?.type === 'message_start' && evt?.message?.model) resolvedModel = String(evt.message.model).trim();
         if (evt?.type === 'error' || evt?.error) throw createStreamError('Claude 串流錯誤', evt, { model });
         if (evt?.type === 'message_delta' && evt?.delta?.stop_reason === 'refusal') {
           throw new Error('Claude 因政策限制拒絕此次推演');
@@ -117,6 +119,7 @@ export async function callRealClaude(script, { updateStreamingDraft }) {
       if (!sawMessageStop) throw new Error('Claude 串流中途異常中斷，未收到完整回覆');
     } else {
       const data = await res.json();
+      if (data?.model && typeof data.model === 'string') resolvedModel = data.model.trim();
       const blocks = Array.isArray(data?.content) ? data.content : [];
       for (const b of blocks) {
         if (b?.type === 'thinking' && b.thinking) reasoning += b.thinking;
@@ -134,6 +137,7 @@ export async function callRealClaude(script, { updateStreamingDraft }) {
 
   if (!rawContent.trim()) throw new Error('Claude API 未回傳有效內容');
   const parsed = parseAiOutput(rawContent, reasoning, script);
-  parsed.usedModel = model;
+  parsed.usedModel = resolvedModel || model;
+  if (resolvedModel && resolvedModel !== model) parsed.fallbackFrom = model;
   return parsed;
 }

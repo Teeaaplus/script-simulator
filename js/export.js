@@ -37,7 +37,7 @@ export function buildScriptMarkdown(script, includeThinking = false) {
     : [];
   if (nonEmptyPages.length > 0) {
     lines.push('## 前情提要');
-    if (nonEmptyPages.length === 1 && String(nonEmptyPages[0].title || '').trim() === '第 1 頁' && nonEmptyPages[0].enabled !== false) {
+    if (nonEmptyPages.length === 1 && /^(第 1 頁|第一幕)$/.test(String(nonEmptyPages[0].title || '').trim()) && nonEmptyPages[0].enabled !== false) {
       lines.push(String(nonEmptyPages[0].content).trim(), '');
     } else {
       nonEmptyPages.forEach(p => {
