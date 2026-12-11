@@ -368,3 +368,49 @@ test('bindEvents quick-switcher opens without ReferenceError and renders sanitiz
     globalThis.lucide = prevLucide;
   }
 });
+
+test('loadState automatically slims legacy snapshots (strips thinking/errorDetail/usage and caps old auto-backups)', () => {
+  globalThis.localStorage = createMemoryStorage();
+  globalThis.sessionStorage = createMemoryStorage();
+
+  const bloatedThinking = '思考過程'.repeat(500);
+  const autoSnaps = Array.from({ length: 7 }, (_, i) => ({
+    id: `snap-auto-${i}`,
+    label: `回朔前自動備份（原 ${i + 1} 則）`,
+    messages: [
+      { id: 'm1', role: 'ai', content: '開場', thinking: bloatedThinking, errorDetail: 'debug', usage: { inputTokens: 100, outputTokens: 50 }, suggestions: ['A', 'B'] },
+      { id: 'm2', role: 'user', content: '行動' },
+      { id: 'm3', role: 'ai', content: '最新', thinking: bloatedThinking, suggestions: ['C', 'D'] }
+    ],
+    characters: [{ id: 'c1', name: '主角', isNew: true, statusUpdated: true }]
+  }));
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    activeScriptId: 'legacy-1',
+    scripts: [{
+      id: 'legacy-1',
+      title: '舊版大劇本',
+      acts: [{
+        id: 'act-1',
+        title: '第一幕',
+        scene: '港口',
+        messages: [{ id: 'm1', role: 'ai', content: '保留主線', thinking: bloatedThinking }],
+        snapshots: autoSnaps
+      }],
+      activeActId: 'act-1'
+    }]
+  }));
+
+  const ok = loadState();
+  assert.equal(ok, true);
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+  const act = saved.scripts[0].acts[0];
+  assert.equal(act.messages[0].thinking, bloatedThinking);
+  assert.equal(act.snapshots.length, 5);
+  assert.equal(act.snapshots[0].messages[0].thinking, undefined);
+  assert.equal(act.snapshots[0].messages[0].errorDetail, undefined);
+  assert.equal(act.snapshots[0].messages[0].usage, undefined);
+  assert.equal(act.snapshots[0].messages[0].suggestions, undefined);
+  assert.deepEqual(act.snapshots[0].messages[2].suggestions, ['C', 'D']);
+  assert.equal(act.snapshots[0].characters[0].isNew, undefined);
+});

@@ -121,7 +121,11 @@ export function loadState() {
       if (Array.isArray(parsed.scripts) && parsed.scripts.length > 0) {
         appState.scripts = parsed.scripts;
       }
-      appState.scripts.forEach(s => { ensureScriptActs(s); ensureScriptSummaryPages(s); });
+      appState.scripts.forEach(s => {
+        ensureScriptActs(s);
+        ensureScriptSummaryPages(s);
+        if (slimLegacySnapshotsInScript(s)) migrated = true;
+      });
       appState.activeScriptId = parsed.activeScriptId && appState.scripts.some(s => s.id === parsed.activeScriptId)
         ? parsed.activeScriptId
         : appState.scripts[0].id;
@@ -440,19 +444,26 @@ export function sanitizeImportedScript(raw) {
       return safeMsg(m, id);
     }).filter(Boolean);
   };
-  const safeSnap = (sn) => ({
-    id: uid('snap'),
-    label: String(sn.label || '匯入存檔').slice(0, 120),
-    ...(sn.isAuto ? { isAuto: true } : {}),
-    createdAt: String(sn.createdAt || '').slice(0, 20),
-    currentScene: String(sn.currentScene || '').slice(0, 200),
-    ...(sn.actId ? { actId: String(sn.actId).slice(0, 64) } : {}),
-    ...(sn.actTitle ? { actTitle: String(sn.actTitle).slice(0, 60) } : {}),
-    messageCount: Array.isArray(sn.messages) ? Math.min(2000, sn.messages.length) : 0,
-    messages: sanitizeMsgList(sn.messages),
-    ...(Array.isArray(sn.characters) ? { characters: sn.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(safeChar) } : {}),
-    ...(Array.isArray(sn.clues) ? { clues: sn.clues.slice(0, 100).map(c => String(c || '').slice(0, 300)) } : {})
-  });
+  const safeSnap = (sn) => {
+    const msgs = sanitizeMsgList(sn.messages).map(m => {
+      delete m.thinking;
+      delete m.errorDetail;
+      return m;
+    });
+    return {
+      id: uid('snap'),
+      label: String(sn.label || '匯入存檔').slice(0, 120),
+      ...(sn.isAuto ? { isAuto: true } : {}),
+      createdAt: String(sn.createdAt || '').slice(0, 20),
+      currentScene: String(sn.currentScene || '').slice(0, 200),
+      ...(sn.actId ? { actId: String(sn.actId).slice(0, 64) } : {}),
+      ...(sn.actTitle ? { actTitle: String(sn.actTitle).slice(0, 60) } : {}),
+      messageCount: Array.isArray(sn.messages) ? Math.min(2000, sn.messages.length) : 0,
+      messages: msgs,
+      ...(Array.isArray(sn.characters) ? { characters: sn.characters.slice(0, 100).filter(c => c && typeof c === 'object').map(safeChar) } : {}),
+      ...(Array.isArray(sn.clues) ? { clues: sn.clues.slice(0, 100).map(c => String(c || '').slice(0, 300)) } : {})
+    };
+  };
   const sanitizeSnapList = (list) => (Array.isArray(list) ? list.slice(0, 20).filter(sn => sn && typeof sn === 'object').map(safeSnap) : []);
   const buildFallbackAct = () => [{
     id: 'act-1',
@@ -577,4 +588,57 @@ export function setCloudSyncToken(token, persist = false) {
 export function clearCloudSyncToken() {
   safeRun(() => sessionStorage.removeItem(CLOUD_TOKEN_SESSION_KEY));
   safeRun(() => localStorage.removeItem(CLOUD_TOKEN_LOCAL_KEY));
+}
+const LEGACY_AUTO_BACKUP_RE = /^(回溯前自動備份|回朔前自動備份|撤銷前自動備份|刪除前自動備份|切換分支前備份|編輯重推前備份|重生成前自動備份)/;
+
+export function slimLegacySnapshotsInScript(script) {
+  if (!script || typeof script !== 'object') return false;
+  let changed = false;
+  const slimSnapArray = (snaps) => {
+    if (!Array.isArray(snaps) || snaps.length === 0) return;
+    const isAuto = (sn) => Boolean(sn?.isAuto || LEGACY_AUTO_BACKUP_RE.test(String(sn?.label || '')));
+    while (snaps.filter(isAuto).length > 5) {
+      const idx = snaps.findLastIndex(isAuto);
+      if (idx === -1) break;
+      snaps.splice(idx, 1);
+      changed = true;
+    }
+    for (const snap of snaps) {
+      if (!snap || typeof snap !== 'object') continue;
+      if (Array.isArray(snap.messages)) {
+        let lastAiIdx = -1;
+        for (let i = snap.messages.length - 1; i >= 0; i--) {
+          if (snap.messages[i]?.role === 'ai' && !snap.messages[i]?.isError) {
+            lastAiIdx = i;
+            break;
+          }
+        }
+        snap.messages.forEach((m, i) => {
+          if (!m || typeof m !== 'object') return;
+          for (const k of ['thinking', 'errorDetail', 'usage', 'preTurnState']) {
+            if (k in m) { delete m[k]; changed = true; }
+          }
+          if (i !== lastAiIdx) {
+            if ('suggestions' in m) { delete m.suggestions; changed = true; }
+            if ('directorIdeas' in m) { delete m.directorIdeas; changed = true; }
+          }
+        });
+      }
+      if (Array.isArray(snap.characters)) {
+        snap.characters.forEach(c => {
+          if (!c || typeof c !== 'object') return;
+          for (const k of ['isNew', 'statusUpdated', 'outfitUpdated', 'locationUpdated', 'relationshipUpdated']) {
+            if (k in c) { delete c[k]; changed = true; }
+          }
+        });
+      }
+    }
+  };
+  slimSnapArray(script.snapshots);
+  if (Array.isArray(script.acts)) {
+    script.acts.forEach(act => {
+      if (act && Array.isArray(act.snapshots)) slimSnapArray(act.snapshots);
+    });
+  }
+  return changed;
 }
