@@ -303,3 +303,68 @@ test('sanitizeModelForBaseUrl and loadState auto-heal cross-endpoint model misma
   assert.equal(appState.aiConfig.modelsByBaseUrl['https://api.openai.com/v1'], 'gpt-6-luna');
   assert.equal(appState.aiConfig.modelsByBaseUrl['https://api.meta.ai/v1'], 'muse-ember-1.1');
 });
+
+test('bindEvents quick-switcher opens without ReferenceError and renders sanitized models', async () => {
+  const noop = () => {};
+  const els = new Map();
+  function makeEl(id) {
+    if (els.has(id)) return els.get(id);
+    const listeners = {};
+    const cls = new Set(['hidden']);
+    const el = {
+      id, value: '', textContent: '', innerHTML: '', disabled: false, checked: false,
+      dataset: {}, style: { setProperty: noop },
+      classList: {
+        add: (...c) => c.forEach(x => cls.add(x)),
+        remove: (...c) => c.forEach(x => cls.delete(x)),
+        toggle: (c, f) => (f === undefined ? (cls.has(c) ? cls.delete(c) : cls.add(c)) : (f ? cls.add(c) : cls.delete(c))),
+        contains: c => cls.has(c)
+      },
+      addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); },
+      click: () => (listeners.click || []).forEach(fn => fn({ stopPropagation: noop, target: el, preventDefault: noop })),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      contains: () => false,
+      closest: () => null,
+      setAttribute: noop,
+      getBoundingClientRect: () => ({ left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100 }),
+      focus: noop,
+      children: []
+    };
+    els.set(id, el);
+    return el;
+  }
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const prevLucide = globalThis.lucide;
+  globalThis.document = {
+    getElementById: makeEl,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: noop,
+    documentElement: { classList: { toggle: noop, add: noop, remove: noop }, style: { setProperty: noop } },
+    body: { classList: { toggle: noop } }
+  };
+  globalThis.window = { addEventListener: noop, innerWidth: 1280, innerHeight: 800 };
+  globalThis.lucide = { createIcons: noop };
+  try {
+    appState.aiConfig.provider = 'openai';
+    appState.aiConfig.baseUrl = 'https://api.meta.ai/v1';
+    appState.aiConfig.model = 'muse-ember-1.1';
+    appState.aiConfig.apiKey = 'test-key';
+    appState.aiConfig.apiKeysByBaseUrl = { 'https://api.meta.ai/v1': 'test-key', 'https://api.openai.com/v1': 'oa-key' };
+    appState.aiConfig.modelsByBaseUrl = { 'https://api.openai.com/v1': 'muse-ember-1.1' };
+    const { bindEvents } = await import('../js/ui/bindings.js');
+    bindEvents();
+    makeEl('btnAiSettings').click();
+    assert.equal(makeEl('aiQuickSwitcherPopover').classList.contains('hidden'), false);
+    const items = makeEl('aiQuickSwitcherList')._quickItems;
+    assert.ok(Array.isArray(items) && items.length >= 3);
+    const oaItem = items.find(i => i.baseUrl === 'https://api.openai.com/v1');
+    assert.equal(oaItem.model, 'gpt-6-luna');
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+    globalThis.lucide = prevLucide;
+  }
+});

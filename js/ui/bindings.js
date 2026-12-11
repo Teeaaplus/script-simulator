@@ -8,6 +8,8 @@ import {
   runtime,
   normalizeBaseUrlKey,
   normalizeBaseUrlMap,
+  isValidBaseUrl,
+  sanitizeModelForBaseUrl,
   resolveApiKeyForConfig,
   defaultModelForBaseUrl,
   defaultModelForProvider,
