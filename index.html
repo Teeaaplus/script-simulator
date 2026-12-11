@@ -581,10 +581,11 @@
             <button type="button" data-preset-key="openrouter" data-preset-url="https://openrouter.ai/api/v1" data-preset-model="meta/muse-ember-1.1:free" data-preset-name="OpenRouter" class="ai-preset-btn tone-violet">OpenRouter</button>
             <button type="button" data-preset-key="meta" data-preset-url="https://api.meta.ai/v1" data-preset-model="muse-ember-1.1" data-preset-name="Meta 官方" class="ai-preset-btn tone-blue">Meta 官方</button>
             <button type="button" data-preset-key="groq" data-preset-url="https://api.groq.com/openai/v1" data-preset-model="openai/gpt-oss-120b" data-preset-name="Groq (免費快)" class="ai-preset-btn tone-amber">Groq (免費快)</button>
+            <button type="button" data-preset-key="local" data-preset-url="http://localhost:1234/v1" data-preset-model="local-model" data-preset-name="本地模型" class="ai-preset-btn tone-slate">本地模型</button>
           </div>
 
           <div id="baseUrlFieldWrap" class="hidden">
-            <label for="inputApiBaseUrl" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">API Base URL（必須為 https://）</label>
+            <label for="inputApiBaseUrl" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">API Base URL（須為 https://，本機支援 http://localhost 或 http://127.0.0.1）</label>
             <input id="inputApiBaseUrl" type="url" placeholder="https://api.openai.com/v1" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
           </div>
 

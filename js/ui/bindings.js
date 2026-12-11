@@ -9,6 +9,7 @@ import {
   normalizeBaseUrlKey,
   normalizeBaseUrlMap,
   isValidBaseUrl,
+  isLocalBaseUrl,
   sanitizeModelForBaseUrl,
   resolveApiKeyForConfig,
   defaultModelForBaseUrl,
@@ -1152,6 +1153,7 @@ export function bindEvents() {
   };
 
   const getBaseUrlLabel = (baseUrl) => {
+    if (isLocalBaseUrl(baseUrl)) return '本地模型';
     const u = String(baseUrl || '').toLowerCase();
     if (u.includes('api.groq.com')) return 'Groq';
     if (u.includes('openrouter.ai')) return 'OpenRouter';
@@ -1165,7 +1167,7 @@ export function bindEvents() {
     try {
       const parsed = new URL(baseUrl);
       const path = parsed.pathname.replace(/\/+$/, '');
-      return `${parsed.hostname.replace(/^www\./, '')}${path && path !== '/' ? path : ''}`;
+      return `${parsed.host.replace(/^www\./, '')}${path && path !== '/' ? path : ''}`;
     } catch {
       return '';
     }
@@ -1200,7 +1202,10 @@ export function bindEvents() {
     });
 
     const openaiUrls = new Set(Object.keys(urlKeys).filter(u => String(urlKeys[u] || '').trim() && isValidBaseUrl(u)));
-    if (cfg.provider === 'openai' && cfg.apiKey && curBaseKey && isValidBaseUrl(curBaseKey)) openaiUrls.add(curBaseKey);
+    Object.keys(modelsByUrl).forEach(u => {
+      if (isLocalBaseUrl(u) && String(modelsByUrl[u] || '').trim()) openaiUrls.add(u);
+    });
+    if (cfg.provider === 'openai' && curBaseKey && (cfg.apiKey || isLocalBaseUrl(curBaseKey)) && isValidBaseUrl(curBaseKey)) openaiUrls.add(curBaseKey);
     openaiUrls.forEach(u => {
       const rawModel = (cfg.provider === 'openai' && curBaseKey === u && cfg.model)
         ? cfg.model
@@ -1270,21 +1275,28 @@ export function bindEvents() {
       const items = $('aiQuickSwitcherList')?._quickItems || [];
       const item = items[Number(delBtn.dataset.quickDeleteIdx)];
       if (!item || !item.deletable) return;
-      const cfg = appState.aiConfig;
-      if (item.provider === 'openai') {
-        if (cfg.apiKeysByBaseUrl) delete cfg.apiKeysByBaseUrl[item.baseUrl];
-        if (cfg.modelsByBaseUrl) delete cfg.modelsByBaseUrl[item.baseUrl];
-      } else {
-        if (cfg.apiKeys) cfg.apiKeys[item.provider] = '';
-      }
-      if (item.active) {
-        cfg.provider = 'mock';
-        cfg.apiKey = '';
-      }
-      saveState();
-      renderAiStatusPill();
-      renderAiQuickSwitcher();
-      showToast(`已移除金鑰：${item.label}`, 'info');
+      closeAiQuickSwitcher();
+      const isLocalItem = item.provider === 'openai' && isLocalBaseUrl(item.baseUrl);
+      const confirmMsg = isLocalItem
+        ? `確定要移除「${item.label}（${item.model}）」的端點設定嗎？移除後需重新填寫網址與模型名稱。`
+        : `確定要移除「${item.label}（${item.model}）」的金鑰與模型設定嗎？移除後需重新輸入 API Key。`;
+      openConfirm('移除已設定的模型？', confirmMsg, () => {
+        const cfg = appState.aiConfig;
+        if (item.provider === 'openai') {
+          if (cfg.apiKeysByBaseUrl) delete cfg.apiKeysByBaseUrl[item.baseUrl];
+          if (cfg.modelsByBaseUrl) delete cfg.modelsByBaseUrl[item.baseUrl];
+        } else {
+          if (cfg.apiKeys) cfg.apiKeys[item.provider] = '';
+        }
+        if (item.active) {
+          cfg.provider = 'mock';
+          cfg.apiKey = '';
+        }
+        saveState();
+        renderAiStatusPill();
+        renderAiQuickSwitcher();
+        showToast(`已移除設定：${item.label}`, 'info');
+      });
       return;
     }
     const btn = e.target.closest('[data-quick-switch-idx]');
@@ -1594,8 +1606,8 @@ export function bindEvents() {
   $('btnSaveAiSettings').addEventListener('click', () => {
     const baseUrlRaw = $('inputApiBaseUrl').value.trim();
     const finalBaseUrl = (baseUrlRaw || 'https://api.openai.com/v1').replace(/\/+$/, '');
-    if (aiDraft.provider === 'openai' && baseUrlRaw && !baseUrlRaw.startsWith('https://')) {
-      showToast('API Base URL 必須以 https:// 開頭', 'error');
+    if (aiDraft.provider === 'openai' && baseUrlRaw && !isValidBaseUrl(finalBaseUrl)) {
+      showToast('API Base URL 必須以 https:// 開頭（本機僅限 http://localhost 或 http://127.0.0.1）', 'error');
       return;
     }
     const enteredKey = $('inputApiKey').value.trim();

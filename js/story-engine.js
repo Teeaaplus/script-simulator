@@ -15,6 +15,7 @@ import {
   normalizeBaseUrlKey,
   resolveApiKeyForConfig,
   defaultModelForBaseUrl,
+  isLocalBaseUrl,
   uid,
   nowTimeStr,
   renderFormattedStory,
@@ -410,12 +411,13 @@ export async function requestSingleTurnPrompt(
     return blocks.filter(b => b?.type === 'text' && b.text).map(b => b.text).join('').trim();
   }
   const baseUrl = (cfg.provider === 'xai' ? 'https://api.x.ai/v1' : (cfg.baseUrl || 'https://api.openai.com/v1')).trim().replace(/\/+$/, '');
-  if (!baseUrl.startsWith('https://')) throw new Error('基於安全限制，API Base URL 必須以 https:// 開頭');
+  const isLocal = isLocalBaseUrl(baseUrl);
+  if (!baseUrl.startsWith('https://') && !isLocal) throw new Error('基於安全限制，API Base URL 必須以 https:// 開頭（本機僅限 http://localhost 或 http://127.0.0.1）');
   const apiKey = resolveApiKeyForConfig(cfg, {
     provider: cfg.provider === 'xai' ? 'xai' : 'openai',
     baseUrl
   });
-  if (!apiKey) throw new Error('請先在「AI 設定」填寫對應的 API Key');
+  if (!apiKey && !isLocal) throw new Error('請先在「AI 設定」填寫對應的 API Key');
   const model = (cfg.model || (cfg.provider === 'xai' ? 'grok-4.3' : defaultModelForBaseUrl(baseUrl))).trim();
   if (cfg.provider !== 'xai' && isGroqBaseUrl(baseUrl)) {
     return requestGroqSingleTurn(prompt, errPrefix, temperature, { baseUrl, apiKey, model, signal, timeoutMs });
@@ -424,7 +426,7 @@ export async function requestSingleTurnPrompt(
     `${baseUrl}/chat/completions`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      headers: apiKey ? { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` } : { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature, stream: false })
     },
     { signal, timeoutMs, timeoutMessage }

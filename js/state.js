@@ -344,10 +344,20 @@ export const runtime = {
   lastQuotaWarnAt: 0
 };
 
-export function isValidBaseUrl(url) {
+export function isLocalBaseUrl(url) {
   try {
     const u = new URL(String(url || '').trim());
-    return (u.protocol === 'https:' || (u.protocol === 'http:' && u.hostname === 'localhost')) && (u.hostname === 'localhost' || /\.[a-z]{2,}$/i.test(u.hostname));
+    return (u.protocol === 'http:' || u.protocol === 'https:') && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
+  } catch {
+    return false;
+  }
+}
+
+export function isValidBaseUrl(url) {
+  if (isLocalBaseUrl(url)) return true;
+  try {
+    const u = new URL(String(url || '').trim());
+    return u.protocol === 'https:' && /\.[a-z]{2,}$/i.test(u.hostname);
   } catch {
     return false;
   }
@@ -434,6 +444,7 @@ export function maskApiKeyPreview(key) {
 }
 
 export function defaultModelForBaseUrl(url) {
+  if (isLocalBaseUrl(url)) return 'local-model';
   const u = normalizeBaseUrlKey(url);
   if (u.includes('deepseek.com')) return 'deepseek-flash';
   if (u.includes('groq.com')) return 'openai/gpt-oss-120b';
@@ -484,7 +495,7 @@ export function sanitizeScriptAiPreset(raw) {
   if (!VALID_AI_PROVIDERS.has(provider)) return null;
   const baseUrlRaw = String(raw.baseUrl || '').trim().replace(/\/+$/, '').slice(0, 200);
   const baseUrl = provider === 'openai'
-    ? (baseUrlRaw.startsWith('https://') ? baseUrlRaw : 'https://api.openai.com/v1')
+    ? (isValidBaseUrl(baseUrlRaw) ? baseUrlRaw : 'https://api.openai.com/v1')
     : '';
   const modelRaw = String(raw.model || '').trim().slice(0, 120);
   const model = provider === 'mock'

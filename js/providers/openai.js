@@ -1,5 +1,5 @@
 // OpenAI & OpenAI-compatible SSE streaming provider (OpenAI / DeepSeek / OpenRouter / Groq)
-import { appState, resolveApiKeyForConfig, defaultModelForBaseUrl, getValidStoryMessages } from '../state.js';
+import { appState, resolveApiKeyForConfig, defaultModelForBaseUrl, isLocalBaseUrl, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
 import { createApiError, createStreamError } from './error-utils.js';
 import { createStreamGuard, readSseStream, recoverAbortedOrThrow, fetchWithRateLimitRetry } from './stream-utils.js';
@@ -8,14 +8,15 @@ import { isGroqBaseUrl, callRealGroq } from './groq.js';
 export async function callRealOpenAI(script, overrides = {}, { updateStreamingDraft = () => {} } = {}) {
   const cfg = appState.aiConfig;
   const baseUrl = (overrides.baseUrl || cfg.baseUrl || 'https://api.openai.com/v1').trim().replace(/\/+$/, '');
-  if (!baseUrl.startsWith('https://')) {
-    throw new Error('基於安全限制，API Base URL 必須以 https:// 開頭');
+  const isLocal = isLocalBaseUrl(baseUrl);
+  if (!baseUrl.startsWith('https://') && !isLocal) {
+    throw new Error('基於安全限制，API Base URL 必須以 https:// 開頭（本機僅限 http://localhost 或 http://127.0.0.1）');
   }
   const apiKey = resolveApiKeyForConfig(cfg, {
     provider: overrides.providerKey === 'xai' ? 'xai' : 'openai',
     baseUrl
   });
-  if (!apiKey) throw new Error(`請先在右上角「AI 設定」中填寫 ${overrides.providerLabel || 'API'} 金鑰`);
+  if (!apiKey && !isLocal) throw new Error(`請先在右上角「AI 設定」中填寫 ${overrides.providerLabel || 'API'} 金鑰`);
 
   const providerLabel = overrides.providerLabel || 'OpenAI 相容';
   const model = (cfg.model || overrides.defaultModel || defaultModelForBaseUrl(baseUrl)).trim();
@@ -41,7 +42,7 @@ export async function callRealOpenAI(script, overrides = {}, { updateStreamingDr
     const res = await fetchWithRateLimitRetry(
       () => fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        headers: apiKey ? { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` } : { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model, messages: msgs, temperature: Number(cfg.temperature) || 0.8, stream: true }),
         signal: guard.signal
       }),
