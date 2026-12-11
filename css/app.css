@@ -1604,3 +1604,36 @@ html.dark .ai-pill-tag > span {
   outline-offset: 2px;
   transition: outline-color 0.4s ease;
 }
+
+/* =========================================================
+   MOBILE HEALTH CHECK: TOUCH TARGETS, POPOVER & iOS ZOOM GUARD
+   ========================================================= */
+button,
+[role="button"],
+select {
+  touch-action: manipulation;
+}
+
+#aiQuickSwitcherPopover {
+  width: 18rem;
+  max-width: calc(100vw - 1rem);
+}
+
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  header select {
+    min-height: 32px;
+  }
+
+  #modalAiSettings input:not([type="checkbox"]):not([type="range"]),
+  #modalCharacter input:not([type="checkbox"]),
+  #modalScriptManager input:not([type="checkbox"]),
+  #modalUiSettings input:not([type="checkbox"]):not([type="range"]):not([type="color"]) {
+    min-height: 38px;
+  }
+}

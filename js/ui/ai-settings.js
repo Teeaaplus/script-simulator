@@ -12,7 +12,9 @@ import {
   escapeHtml,
   maskApiKeyPreview,
   normalizeBaseUrlKey,
-  normalizeBaseUrlMap
+  normalizeBaseUrlMap,
+  isValidBaseUrl,
+  sanitizeModelForBaseUrl
 } from '../state.js';
 import { GROQ_CURATED_FALLBACKS, isGroqBaseUrl } from '../providers/groq.js';
 
@@ -200,14 +202,16 @@ export function syncOpenaiEndpointUi() {
 export function switchOpenaiBaseUrlInModal(newUrl, forcedModel = null, savePrev = true) {
   const keyInput = $('inputApiKey');
   const modelInput = $('inputApiModel');
-  if (savePrev && aiDraft.provider === 'openai' && aiDraft.openaiBaseUrl) {
-    aiDraft.apiKeysByBaseUrl[aiDraft.openaiBaseUrl] = keyInput.value.trim();
+  if (savePrev && aiDraft.provider === 'openai' && isValidBaseUrl(aiDraft.openaiBaseUrl)) {
+    const prevKey = keyInput.value.trim();
+    if (prevKey) aiDraft.apiKeysByBaseUrl[aiDraft.openaiBaseUrl] = prevKey;
+    else delete aiDraft.apiKeysByBaseUrl[aiDraft.openaiBaseUrl];
     const prevModel = modelInput.value.trim();
-    if (prevModel) aiDraft.modelsByBaseUrl[aiDraft.openaiBaseUrl] = prevModel;
+    if (prevModel) aiDraft.modelsByBaseUrl[aiDraft.openaiBaseUrl] = sanitizeModelForBaseUrl(aiDraft.openaiBaseUrl, prevModel);
   }
   aiDraft.openaiBaseUrl = normalizeBaseUrlKey(newUrl);
   keyInput.value = aiDraft.apiKeysByBaseUrl[aiDraft.openaiBaseUrl] || '';
-  const nextModel = forcedModel || aiDraft.modelsByBaseUrl[aiDraft.openaiBaseUrl] || defaultModelForBaseUrl(aiDraft.openaiBaseUrl);
+  const nextModel = forcedModel || sanitizeModelForBaseUrl(aiDraft.openaiBaseUrl, aiDraft.modelsByBaseUrl[aiDraft.openaiBaseUrl]);
   modelInput.value = nextModel;
   modelInput.placeholder = defaultModelForBaseUrl(aiDraft.openaiBaseUrl);
   if (forcedModel) aiDraft.modelsByBaseUrl[aiDraft.openaiBaseUrl] = forcedModel;
@@ -319,7 +323,7 @@ export function selectProviderInModal(provider, opts = {}) {
     aiDraft.openaiBaseUrl = normalizeBaseUrlKey($('inputApiBaseUrl').value);
     keyInput.value = aiDraft.apiKeysByBaseUrl[aiDraft.openaiBaseUrl] || '';
     modelInput.placeholder = defaultModelForBaseUrl(aiDraft.openaiBaseUrl);
-    modelInput.value = aiDraft.modelsByBaseUrl[aiDraft.openaiBaseUrl] || defaultModelForBaseUrl(aiDraft.openaiBaseUrl);
+    modelInput.value = sanitizeModelForBaseUrl(aiDraft.openaiBaseUrl, aiDraft.modelsByBaseUrl[aiDraft.openaiBaseUrl]);
   } else {
     keyInput.value = aiDraft.apiKeys[provider] || '';
     modelInput.placeholder = defaultModelForProvider(provider);

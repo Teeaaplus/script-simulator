@@ -11,6 +11,7 @@ import {
   runtime,
   normalizeBaseUrlKey,
   normalizeBaseUrlMap,
+  sanitizeModelForBaseUrl,
   resolveApiKeyForConfig,
   defaultModelForBaseUrl,
   defaultModelForProvider,
@@ -235,12 +236,20 @@ export function loadState() {
     }
 
     appState.aiConfig.apiKeysByBaseUrl = normalizeBaseUrlMap(appState.aiConfig.apiKeysByBaseUrl);
-    appState.aiConfig.modelsByBaseUrl = normalizeBaseUrlMap(appState.aiConfig.modelsByBaseUrl);
+    const cleanModelsByUrl = normalizeBaseUrlMap(appState.aiConfig.modelsByBaseUrl);
+    for (const [u, m] of Object.entries(cleanModelsByUrl)) {
+      cleanModelsByUrl[u] = sanitizeModelForBaseUrl(u, m);
+    }
+    appState.aiConfig.modelsByBaseUrl = cleanModelsByUrl;
     appState.aiConfig.apiKey = resolveApiKeyForConfig(appState.aiConfig, { allowDirectFallback: false });
     const activeP = appState.aiConfig.provider;
     const activeBaseKey = normalizeBaseUrlKey(appState.aiConfig.baseUrl);
-    if (activeP === 'openai' && !appState.aiConfig.model) {
-      appState.aiConfig.model = appState.aiConfig.modelsByBaseUrl[activeBaseKey] || defaultModelForBaseUrl(activeBaseKey);
+    appState.aiConfig.baseUrl = activeBaseKey;
+    if (activeP === 'openai') {
+      appState.aiConfig.model = sanitizeModelForBaseUrl(
+        activeBaseKey,
+        appState.aiConfig.model || appState.aiConfig.modelsByBaseUrl[activeBaseKey]
+      );
     } else if (activeP !== 'mock' && activeP !== 'openai' && !appState.aiConfig.model) {
       appState.aiConfig.model = appState.aiConfig.modelsByProvider[activeP] || defaultModelForProvider(activeP);
     }

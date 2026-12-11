@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appState, STORAGE_KEY, SESSION_KEY_STORAGE, migrateLegacyModelId, PROVIDER_DEFAULT_MODELS, defaultModelForBaseUrl } from '../js/state.js';
+import { appState, STORAGE_KEY, SESSION_KEY_STORAGE, migrateLegacyModelId, PROVIDER_DEFAULT_MODELS, defaultModelForBaseUrl, normalizeBaseUrlKey, normalizeBaseUrlMap, sanitizeModelForBaseUrl } from '../js/state.js';
 import { sanitizeImportedScript, saveState, loadState, scheduleSave, flushPendingSave, hasPendingSave, getStorageUsageInfo, getStorageLoadError, clearStorageLoadError, resetCorruptedStorage, setStorageHooks } from '../js/storage.js';
 
 function createMemoryStorage() {
@@ -252,4 +252,54 @@ test('saveState cancels any pending scheduleSave timer cleanly', async () => {
   saveState(false);
   assert.equal(hasPendingSave(), false);
   assert.notEqual(globalThis.localStorage.getItem(STORAGE_KEY), null);
+});
+
+test('normalizeBaseUrlKey strips /chat/completions and normalizes root endpoints while normalizeBaseUrlMap drops partial URLs', () => {
+  assert.equal(normalizeBaseUrlKey('https://api.meta.ai/v1/chat/completions/'), 'https://api.meta.ai/v1');
+  assert.equal(normalizeBaseUrlKey('https://api.openai.com/v1/chat/completions'), 'https://api.openai.com/v1');
+  assert.equal(normalizeBaseUrlKey('https://api.openai.com'), 'https://api.openai.com/v1');
+  assert.equal(normalizeBaseUrlKey('https://api.groq.com/openai'), 'https://api.groq.com/openai/v1');
+
+  const cleaned = normalizeBaseUrlMap({
+    'https://api.meta.ai/v1/chat/completions': 'meta-key-1',
+    'https://api': 'partial-junk',
+    'https://': 'broken-junk',
+    'https://api.openai.com/v1/': 'oa-key-1'
+  });
+  assert.deepEqual(cleaned, {
+    'https://api.meta.ai/v1': 'meta-key-1',
+    'https://api.openai.com/v1': 'oa-key-1'
+  });
+});
+
+test('sanitizeModelForBaseUrl and loadState auto-heal cross-endpoint model mismatches', () => {
+  assert.equal(sanitizeModelForBaseUrl('https://api.openai.com/v1', 'muse-ember-1.1'), 'gpt-6-luna');
+  assert.equal(sanitizeModelForBaseUrl('https://api.meta.ai/v1', 'gpt-6-luna'), 'muse-ember-1.1');
+  assert.equal(sanitizeModelForBaseUrl('https://api.openai.com/v1', 'gpt-6.1-sol'), 'gpt-6.1-sol');
+
+  const mem = createMemoryStorage();
+  const sess = createMemoryStorage();
+  globalThis.localStorage = mem;
+  globalThis.sessionStorage = sess;
+  clearStorageLoadError();
+
+  mem.setItem(STORAGE_KEY, JSON.stringify({
+    activeScriptId: 's1',
+    scripts: [],
+    aiConfig: {
+      provider: 'openai',
+      baseUrl: 'https://api.openai.com/v1/chat/completions',
+      model: 'muse-ember-1.1',
+      modelsByBaseUrl: {
+        'https://api.openai.com/v1': 'muse-ember-1.1',
+        'https://api.meta.ai/v1': 'gpt-6-luna'
+      }
+    }
+  }));
+
+  loadState();
+  assert.equal(appState.aiConfig.baseUrl, 'https://api.openai.com/v1');
+  assert.equal(appState.aiConfig.model, 'gpt-6-luna');
+  assert.equal(appState.aiConfig.modelsByBaseUrl['https://api.openai.com/v1'], 'gpt-6-luna');
+  assert.equal(appState.aiConfig.modelsByBaseUrl['https://api.meta.ai/v1'], 'muse-ember-1.1');
 });

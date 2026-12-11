@@ -1073,6 +1073,16 @@ export function bindEvents() {
     try { return new URL(baseUrl).hostname.replace(/^www\./, ''); } catch { return '自訂端點'; }
   };
 
+  const formatShortBaseUrl = (baseUrl) => {
+    try {
+      const parsed = new URL(baseUrl);
+      const path = parsed.pathname.replace(/\/+$/, '');
+      return `${parsed.hostname.replace(/^www\./, '')}${path && path !== '/' ? path : ''}`;
+    } catch {
+      return '';
+    }
+  };
+
   const renderAiQuickSwitcher = () => {
     const listEl = $('aiQuickSwitcherList');
     if (!listEl) return;
@@ -1093,25 +1103,31 @@ export function bindEvents() {
         provider: p,
         baseUrl: '',
         model,
+        subLabel: model,
         label: meta.pillPrefix,
         dot: meta.dot,
-        active: cfg.provider === p
+        active: cfg.provider === p,
+        deletable: true
       });
     });
 
-    const openaiUrls = new Set(Object.keys(urlKeys).filter(u => String(urlKeys[u] || '').trim()));
-    if (cfg.provider === 'openai' && cfg.apiKey && curBaseKey) openaiUrls.add(curBaseKey);
+    const openaiUrls = new Set(Object.keys(urlKeys).filter(u => String(urlKeys[u] || '').trim() && isValidBaseUrl(u)));
+    if (cfg.provider === 'openai' && cfg.apiKey && curBaseKey && isValidBaseUrl(curBaseKey)) openaiUrls.add(curBaseKey);
     openaiUrls.forEach(u => {
-      const model = (cfg.provider === 'openai' && curBaseKey === u && cfg.model)
+      const rawModel = (cfg.provider === 'openai' && curBaseKey === u && cfg.model)
         ? cfg.model
-        : (modelsByUrl[u] || defaultModelForBaseUrl(u));
+        : modelsByUrl[u];
+      const model = sanitizeModelForBaseUrl(u, rawModel);
+      const shortHost = formatShortBaseUrl(u);
       items.push({
         provider: 'openai',
         baseUrl: u,
         model,
+        subLabel: shortHost ? `${model} · ${shortHost}` : model,
         label: getBaseUrlLabel(u),
         dot: 'bg-emerald-500',
-        active: cfg.provider === 'openai' && curBaseKey === u
+        active: cfg.provider === 'openai' && curBaseKey === u,
+        deletable: true
       });
     });
 
@@ -1119,22 +1135,27 @@ export function bindEvents() {
       provider: 'mock',
       baseUrl: '',
       model: '離線模擬模式',
+      subLabel: '離線模擬模式',
       label: '模擬展示 (Mock)',
       dot: 'bg-slate-400',
-      active: cfg.provider === 'mock'
+      active: cfg.provider === 'mock',
+      deletable: false
     });
 
     listEl.innerHTML = items.map((item, idx) => `
-      <button type="button" data-quick-switch-idx="${idx}" class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left transition ${item.active ? 'bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 font-semibold' : 'hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-200'}">
-        <span class="flex items-center gap-2 min-w-0">
-          <span class="w-2 h-2 rounded-full ${item.dot} shrink-0"></span>
-          <span class="min-w-0">
-            <span class="block text-xs truncate">${escapeHtml(item.label)}</span>
-            <span class="block text-[10px] font-mono text-slate-400 truncate">${escapeHtml(item.model)}</span>
+      <div class="flex items-center gap-1 rounded-lg transition ${item.active ? 'bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 font-semibold' : 'hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-200'}">
+        <button type="button" data-quick-switch-idx="${idx}" class="flex-1 min-w-0 flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left">
+          <span class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full ${item.dot} shrink-0"></span>
+            <span class="min-w-0">
+              <span class="block text-xs truncate">${escapeHtml(item.label)}</span>
+              <span class="block text-[10px] font-mono text-slate-400 truncate">${escapeHtml(item.subLabel)}</span>
+            </span>
           </span>
-        </span>
-        ${item.active ? '<i data-lucide="check" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i>' : ''}
-      </button>
+          ${item.active ? '<i data-lucide="check" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i>' : ''}
+        </button>
+        ${item.deletable ? `<button type="button" data-quick-delete-idx="${idx}" class="p-1.5 mr-1 rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition shrink-0" title="移除這組金鑰設定" aria-label="移除這組金鑰設定"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+      </div>
     `).join('');
 
     listEl._quickItems = items;
@@ -1155,6 +1176,29 @@ export function bindEvents() {
   });
 
   $('aiQuickSwitcherList')?.addEventListener('click', (e) => {
+    const delBtn = e.target.closest('[data-quick-delete-idx]');
+    if (delBtn) {
+      e.stopPropagation();
+      const items = $('aiQuickSwitcherList')?._quickItems || [];
+      const item = items[Number(delBtn.dataset.quickDeleteIdx)];
+      if (!item || !item.deletable) return;
+      const cfg = appState.aiConfig;
+      if (item.provider === 'openai') {
+        if (cfg.apiKeysByBaseUrl) delete cfg.apiKeysByBaseUrl[item.baseUrl];
+        if (cfg.modelsByBaseUrl) delete cfg.modelsByBaseUrl[item.baseUrl];
+      } else {
+        if (cfg.apiKeys) cfg.apiKeys[item.provider] = '';
+      }
+      if (item.active) {
+        cfg.provider = 'mock';
+        cfg.apiKey = '';
+      }
+      saveState();
+      renderAiStatusPill();
+      renderAiQuickSwitcher();
+      showToast(`已移除金鑰：${item.label}`, 'info');
+      return;
+    }
     const btn = e.target.closest('[data-quick-switch-idx]');
     if (!btn) return;
     const items = $('aiQuickSwitcherList')?._quickItems || [];
@@ -1333,11 +1377,17 @@ export function bindEvents() {
       if (curModel) aiDraft.modelsByBaseUrl[aiDraft.openaiBaseUrl] = curModel;
     }
   });
-  baseUrlInputEl.addEventListener('input', (e) => {
-    if (aiDraft.provider === 'openai' && normalizeBaseUrlKey(e.target.value) !== aiDraft.openaiBaseUrl) {
+  baseUrlInputEl.addEventListener('change', (e) => {
+    if (aiDraft.provider === 'openai' && isValidBaseUrl(e.target.value) && normalizeBaseUrlKey(e.target.value) !== aiDraft.openaiBaseUrl) {
       switchOpenaiBaseUrlInModal(e.target.value, null, false);
+      refreshGuidePopoverIfOpen(aiDraft.provider);
     }
-    refreshGuidePopoverIfOpen(aiDraft.provider);
+  });
+  baseUrlInputEl.addEventListener('blur', (e) => {
+    if (aiDraft.provider === 'openai' && isValidBaseUrl(e.target.value) && normalizeBaseUrlKey(e.target.value) !== aiDraft.openaiBaseUrl) {
+      switchOpenaiBaseUrlInModal(e.target.value, null, false);
+      refreshGuidePopoverIfOpen(aiDraft.provider);
+    }
   });
 
   // Model Selection Guide Floating Popover
@@ -1386,8 +1436,12 @@ export function bindEvents() {
   $('inputApiKey')?.addEventListener('input', (e) => {
     const val = String(e.target.value || '').trim();
     if (aiDraft.provider === 'openai') {
-      if (val) aiDraft.apiKeysByBaseUrl[aiDraft.openaiBaseUrl] = val;
-      else delete aiDraft.apiKeysByBaseUrl[aiDraft.openaiBaseUrl];
+      const targetUrl = normalizeBaseUrlKey($('inputApiBaseUrl')?.value || aiDraft.openaiBaseUrl);
+      if (isValidBaseUrl(targetUrl)) {
+        aiDraft.openaiBaseUrl = targetUrl;
+        if (val) aiDraft.apiKeysByBaseUrl[targetUrl] = val;
+        else delete aiDraft.apiKeysByBaseUrl[targetUrl];
+      }
     } else if (aiDraft.provider !== 'mock') {
       aiDraft.apiKeys[aiDraft.provider] = val;
     }

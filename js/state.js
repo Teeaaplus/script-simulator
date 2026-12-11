@@ -340,8 +340,27 @@ export const runtime = {
   lastQuotaWarnAt: 0
 };
 
+export function isValidBaseUrl(url) {
+  try {
+    const u = new URL(String(url || '').trim());
+    return (u.protocol === 'https:' || (u.protocol === 'http:' && u.hostname === 'localhost')) && (u.hostname === 'localhost' || /\.[a-z]{2,}$/i.test(u.hostname));
+  } catch {
+    return false;
+  }
+}
+
 export function normalizeBaseUrlKey(url) {
-  return String(url || 'https://api.openai.com/v1').trim().toLowerCase().replace(/\/+$/, '') || 'https://api.openai.com/v1';
+  let clean = String(url || 'https://api.openai.com/v1').trim().toLowerCase().replace(/\/+$/, '');
+  if (!clean) return 'https://api.openai.com/v1';
+  clean = clean.replace(/\/(?:chat\/completions|completions|responses|models)$/, '').replace(/\/+$/, '');
+  if (clean === 'https://api.openai.com' || clean === 'https://api.meta.ai' || clean === 'https://api.deepseek.com') {
+    clean += '/v1';
+  } else if (clean === 'https://api.groq.com' || clean === 'https://api.groq.com/openai') {
+    clean = 'https://api.groq.com/openai/v1';
+  } else if (clean === 'https://openrouter.ai/api') {
+    clean = 'https://openrouter.ai/api/v1';
+  }
+  return clean || 'https://api.openai.com/v1';
 }
 
 export function normalizeBaseUrlMap(mapObj) {
@@ -351,9 +370,27 @@ export function normalizeBaseUrlMap(mapObj) {
     const cleanVal = typeof v === 'string' ? v.trim() : '';
     if (!cleanVal) continue;
     const cleanKey = normalizeBaseUrlKey(k);
-    if (cleanKey) out[cleanKey] = cleanVal;
+    if (cleanKey && isValidBaseUrl(cleanKey)) out[cleanKey] = cleanVal;
   }
   return out;
+}
+
+export function sanitizeModelForBaseUrl(baseUrl, model) {
+  const u = normalizeBaseUrlKey(baseUrl);
+  const m = String(model || '').trim();
+  const fallback = defaultModelForBaseUrl(u);
+  if (!m) return fallback;
+  const lower = m.toLowerCase();
+  if (u.includes('api.openai.com')) {
+    if (lower.includes('/') || /^(?:muse-|deepseek-|claude-|grok-|gemini-)/.test(lower)) return fallback;
+  } else if (u.includes('api.meta.ai')) {
+    if (lower.includes('/') || /^(?:gpt-|deepseek-|claude-|grok-|gemini-)/.test(lower)) return fallback;
+  } else if (u.includes('api.deepseek.com')) {
+    if (lower.includes('/') || /^(?:gpt-|muse-|claude-|grok-|gemini-)/.test(lower)) return fallback;
+  } else if (u.includes('api.groq.com')) {
+    if (/^(?:gpt-6|muse-|deepseek-flash|claude-|grok-|gemini-)/.test(lower)) return fallback;
+  }
+  return m;
 }
 
 export function resolveApiKeyForConfig(cfg = appState.aiConfig, opts = {}) {
