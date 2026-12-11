@@ -250,6 +250,13 @@ export function openAiSettingsModal() {
   $('toggleAutoCluesInAi').checked = cfg.autoUpdateClues !== false;
   $('toggleAutoFallback').checked = cfg.autoFallback !== false;
   $('promptPreviewBox').classList.add('hidden');
+  const smartPasteEl = $('inputSmartApiKeyPaste');
+  if (smartPasteEl) smartPasteEl.value = '';
+  const smartFeedbackEl = $('smartApiKeyFeedback');
+  if (smartFeedbackEl) {
+    smartFeedbackEl.textContent = '';
+    smartFeedbackEl.classList.add('hidden');
+  }
 
   aiDraft.provider = cfg.provider || 'mock';
   selectProviderInModal(aiDraft.provider, { skipSavePrev: true });
@@ -332,4 +339,149 @@ export function selectProviderInModal(provider, opts = {}) {
   syncOpenaiEndpointUi();
   renderApiKeyStatusBadge();
   refreshGuidePopoverIfOpen(aiDraft.provider);
+}
+
+const KNOWN_KEY_PATTERNS = [
+  { re: /AIza[0-9A-Za-z_-]{10,}/, provider: 'gemini', baseUrl: '', label: 'Gemini', confident: true },
+  { re: /AQ\.[0-9A-Za-z_.-]{10,}/, provider: 'gemini', baseUrl: '', label: 'Gemini', confident: true },
+  { re: /sk-ant-[0-9A-Za-z_-]{10,}/, provider: 'claude', baseUrl: '', label: 'Claude', confident: true },
+  { re: /sk-or-v1-[0-9A-Za-z_-]{10,}/, provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', label: 'OpenRouter', confident: true },
+  { re: /xai-[0-9A-Za-z_-]{10,}/, provider: 'xai', baseUrl: '', label: 'xAI Grok', confident: true },
+  { re: /gsk_[0-9A-Za-z_-]{10,}/, provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1', label: 'Groq', confident: true },
+  { re: /llm\|[^\s"'`<>]{10,}/, provider: 'openai', baseUrl: 'https://api.meta.ai/v1', label: 'Meta 官方', confident: true },
+  { re: /sk-proj-[0-9A-Za-z_-]{10,}/, provider: 'openai', baseUrl: 'https://api.openai.com/v1', label: 'OpenAI GPT', confident: true },
+  { re: /sk-[0-9A-Za-z_-]{10,}/, provider: 'openai', baseUrl: '', label: 'OpenAI 相容 (sk-)', confident: false }
+];
+
+export function cleanApiKeyInput(rawInput) {
+  let s = String(rawInput || '').trim();
+  if (!s) return '';
+  for (const rule of KNOWN_KEY_PATTERNS) {
+    const m = s.match(rule.re);
+    if (m) return m[0];
+  }
+  const eqMatch = s.match(/^[A-Za-z_][A-Za-z0-9_]*\s*=\s*(.+)$/s);
+  if (eqMatch) s = eqMatch[1].trim();
+  s = s.replace(/^(?:authorization\s*:\s*)?bearer\s+/i, '').trim();
+  s = s.replace(/^["'`]+|["'`,;]+$/g, '').trim();
+  const firstToken = s.split(/\s+/)[0] || '';
+  return firstToken.replace(/^["'`]+|["'`,;]+$/g, '').trim();
+}
+
+export function parseAndDetectApiKey(rawInput) {
+  const key = cleanApiKeyInput(rawInput);
+  if (!key) {
+    return { key: '', provider: '', baseUrl: '', label: '', defaultModel: '', confident: false };
+  }
+  for (const rule of KNOWN_KEY_PATTERNS) {
+    if (rule.re.test(key)) {
+      const defaultModel = rule.provider === 'openai'
+        ? defaultModelForBaseUrl(rule.baseUrl || 'https://api.openai.com/v1')
+        : defaultModelForProvider(rule.provider);
+      return {
+        key,
+        provider: rule.provider,
+        baseUrl: rule.baseUrl,
+        label: rule.label,
+        defaultModel,
+        confident: rule.confident
+      };
+    }
+  }
+  return { key, provider: '', baseUrl: '', label: '', defaultModel: '', confident: false };
+}
+
+function setSmartKeyFeedback(text, tone = 'success') {
+  const el = $('smartApiKeyFeedback');
+  if (!el) return;
+  if (!text) {
+    el.textContent = '';
+    el.classList.add('hidden');
+    return;
+  }
+  const toneCls = tone === 'warn'
+    ? 'text-amber-700 dark:text-amber-300'
+    : 'text-emerald-700 dark:text-emerald-300';
+  el.className = `text-[11px] leading-relaxed ${toneCls}`;
+  el.classList.remove('hidden');
+  el.textContent = text;
+}
+
+export function applySmartApiKeyInModal(rawInput, opts = {}) {
+  const { fromDirectInput = false } = opts;
+  const detected = parseAndDetectApiKey(rawInput);
+  if (!detected.key) {
+    return { ok: false, reason: 'empty', key: '', detected };
+  }
+
+  const keyInput = $('inputApiKey');
+  const baseUrlInput = $('inputApiBaseUrl');
+
+  if (!detected.provider) {
+    if (aiDraft.provider === 'mock') {
+      const msg = '無法從前綴自動判斷引擎，請先點選下方引擎模式後再貼上';
+      setSmartKeyFeedback(msg, 'warn');
+      return { ok: false, matched: false, key: detected.key, detected, message: msg };
+    }
+    if (keyInput) keyInput.value = detected.key;
+    if (aiDraft.provider === 'openai') {
+      const curUrl = normalizeBaseUrlKey(baseUrlInput?.value || aiDraft.openaiBaseUrl);
+      if (isValidBaseUrl(curUrl)) aiDraft.apiKeysByBaseUrl[curUrl] = detected.key;
+    } else {
+      aiDraft.apiKeys[aiDraft.provider] = detected.key;
+    }
+    renderApiKeyStatusBadge();
+    const msg = '未識別出特定前綴，已自動清除雜訊並填入目前引擎金鑰欄';
+    if (!fromDirectInput) {
+      const sp = $('inputSmartApiKeyPaste');
+      if (sp) sp.value = '';
+      setSmartKeyFeedback(msg, 'warn');
+    }
+    return { ok: true, matched: false, key: detected.key, detected, message: msg };
+  }
+
+  if (detected.provider === 'openai') {
+    const currentUrl = normalizeBaseUrlKey(baseUrlInput?.value || aiDraft.openaiBaseUrl);
+    const targetUrl = detected.baseUrl
+      ? normalizeBaseUrlKey(detected.baseUrl)
+      : (aiDraft.provider === 'openai' && isValidBaseUrl(currentUrl) ? currentUrl : 'https://api.openai.com/v1');
+
+    if (aiDraft.provider !== 'openai') {
+      selectProviderInModal('openai');
+    }
+    if (baseUrlInput) baseUrlInput.value = targetUrl;
+    aiDraft.apiKeysByBaseUrl[targetUrl] = detected.key;
+    switchOpenaiBaseUrlInModal(targetUrl, null, false);
+    if (keyInput) keyInput.value = detected.key;
+    renderApiKeyStatusBadge();
+    refreshGuidePopoverIfOpen('openai');
+
+    const boundModel = $('inputApiModel')?.value?.trim() || detected.defaultModel;
+    const msg = detected.confident
+      ? `✓ 已自動識別為 ${detected.label}，並綁定端點與模型 ${boundModel}`
+      : `✓ 已識別為 sk- 相容金鑰，已填入目前端點（若為 DeepSeek 或中轉站請確認下方站點）`;
+    if (!fromDirectInput) {
+      const sp = $('inputSmartApiKeyPaste');
+      if (sp) sp.value = '';
+    }
+    setSmartKeyFeedback(msg, detected.confident ? 'success' : 'warn');
+    return { ok: true, matched: true, key: detected.key, detected, targetUrl, model: boundModel, message: msg };
+  }
+
+  if (aiDraft.provider !== detected.provider) {
+    selectProviderInModal(detected.provider);
+  }
+  aiDraft.apiKeys[detected.provider] = detected.key;
+  if (keyInput) keyInput.value = detected.key;
+  renderApiKeyStatusBadge();
+  refreshGuidePopoverIfOpen(detected.provider);
+
+  const boundModel = $('inputApiModel')?.value?.trim() || detected.defaultModel;
+  const msg = `✓ 已自動識別為 ${detected.label}，並綁定模型 ${boundModel}`;
+  if (!fromDirectInput) {
+    const sp = $('inputSmartApiKeyPaste');
+    if (sp) sp.value = '';
+  }
+  setSmartKeyFeedback(msg, 'success');
+  return { ok: true, matched: true, key: detected.key, detected, model: boundModel, message: msg };
 }

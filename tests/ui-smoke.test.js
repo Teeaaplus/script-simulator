@@ -137,3 +137,56 @@ test('UI smoke test: bindEvents and key toolbar, modal, and sidebar tab actions 
     globalThis.requestAnimationFrame = prevRaf;
   }
 });
+
+test('userInput Enter inserts newline on touch mobile (pointer: coarse) and sends on desktop (pointer: fine)', async () => {
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const prevLucide = globalThis.lucide;
+  const prevRaf = globalThis.requestAnimationFrame;
+
+  const { makeEl, doc } = createDomMock();
+  let isCoarse = true;
+  globalThis.document = doc;
+  globalThis.window = {
+    addEventListener: () => {},
+    innerWidth: 390,
+    innerHeight: 844,
+    matchMedia: (q) => ({ matches: q === '(pointer: coarse)' ? isCoarse : (q === '(pointer: fine)' ? !isCoarse : false) })
+  };
+  globalThis.lucide = { createIcons: () => {} };
+  globalThis.requestAnimationFrame = (cb) => { cb(); return 0; };
+
+  try {
+    const { appState, runtime } = await import('../js/state.js');
+    const { bindEvents } = await import('../js/ui/bindings.js');
+    const { setEngineHooks } = await import('../js/story-engine.js');
+    const { renderAll, renderCharactersTab, renderPlotTab, renderMessages, renderInputModeButtons, scrollToBottom } = await import('../js/ui/render.js');
+    const { showToast, openConfirm } = await import('../js/ui/feedback.js');
+
+    setEngineHooks({ renderAll, renderCharactersTab, renderPlotTab, renderMessages, renderInputModeButtons, scrollToBottom, showToast, openConfirm });
+    bindEvents();
+
+    appState.aiConfig.provider = 'mock';
+    const userInput = makeEl('userInput');
+    userInput.value = '第一行文字';
+
+    // Mobile (pointer: coarse): Enter should NOT call preventDefault or trigger generation
+    let mobilePrevented = false;
+    userInput.dispatch('keydown', { key: 'Enter', shiftKey: false, isComposing: false, preventDefault: () => { mobilePrevented = true; } });
+    assert.equal(mobilePrevented, false);
+    assert.equal(runtime.isGenerating, false);
+
+    // Desktop (pointer: fine): Enter SHOULD call preventDefault and trigger send
+    isCoarse = false;
+    let desktopPrevented = false;
+    userInput.dispatch('keydown', { key: 'Enter', shiftKey: false, isComposing: false, preventDefault: () => { desktopPrevented = true; } });
+    assert.equal(desktopPrevented, true);
+    if (runtime.activeAbortController) runtime.activeAbortController.abort();
+    while (runtime.isGenerating) await new Promise(r => setTimeout(r, 20));
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+    globalThis.lucide = prevLucide;
+    globalThis.requestAnimationFrame = prevRaf;
+  }
+});

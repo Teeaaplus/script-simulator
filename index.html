@@ -344,7 +344,7 @@
 
           <!-- Single-Line Input Row -->
           <div class="flex items-center gap-1.5 sm:gap-2">
-            <textarea id="userInput" rows="1" placeholder="輸入行動或對話... (Enter 送出，Shift+Enter 換行)" class="ui-input flex-1 min-w-0 h-10 min-h-[40px] max-h-28 border rounded-xl px-3 py-2 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-none overflow-y-auto"></textarea>
+            <textarea id="userInput" rows="1" enterkeyhint="enter" placeholder="輸入行動或對話... (Enter 送出，Shift+Enter 換行)" class="ui-input flex-1 min-w-0 h-10 min-h-[40px] max-h-28 border rounded-xl px-3 py-2 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-none overflow-y-auto"></textarea>
             <button id="btnSend" class="btn-accent h-10 px-3 sm:px-4 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition shadow-sm shrink-0" aria-label="送出推演">
               <i data-lucide="send" class="w-4 h-4"></i>
               <span class="hidden sm:inline">推演</span>
@@ -493,6 +493,19 @@
         </button>
       </div>
       <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-sm">
+        <!-- Smart API Key Paste -->
+        <div class="rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/60 dark:bg-indigo-950/20 p-3 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="inputSmartApiKeyPaste" class="text-xs font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>智慧貼上金鑰（自動篩檢並綁定）</span>
+            </label>
+            <span class="text-[10px] text-slate-500 dark:text-slate-400">可含引號、換行或 Bearer</span>
+          </div>
+          <input id="inputSmartApiKeyPaste" type="text" autocomplete="off" spellcheck="false" placeholder="直接貼上任意 API Key（AIza / gsk_ / sk-or-v1- / llm| / sk-ant- / xai- / sk-）..." class="w-full bg-white dark:bg-[#161b28] border border-indigo-200 dark:border-indigo-500/40 rounded-lg px-3 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          <div id="smartApiKeyFeedback" class="hidden text-[11px] leading-relaxed"></div>
+        </div>
+
         <!-- Provider selector -->
         <div>
           <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">推演引擎模式</label>

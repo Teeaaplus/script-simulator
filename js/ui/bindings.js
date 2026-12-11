@@ -134,7 +134,9 @@ import {
   renderApiKeyStatusBadge,
   syncOpenaiEndpointUi,
   switchOpenaiBaseUrlInModal,
+  applySmartApiKeyInModal,
   openAiSettingsModal,
+  parseAndDetectApiKey,
   selectProviderInModal,
 } from './ai-settings.js';
 import {
@@ -1049,8 +1051,17 @@ export function bindEvents() {
     handleSendMessage();
     userInputEl.style.height = '40px';
   });
+  const isTouchMobileDevice = () => {
+    if (typeof window === 'undefined') return false;
+    if (typeof window.matchMedia === 'function') {
+      if (window.matchMedia('(pointer: coarse)').matches) return true;
+      if (window.matchMedia('(pointer: fine)').matches) return false;
+    }
+    const maxTouch = typeof navigator !== 'undefined' ? (navigator.maxTouchPoints || 0) : 0;
+    return maxTouch > 0 && window.innerWidth < 768;
+  };
   userInputEl.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !isTouchMobileDevice()) {
       e.preventDefault();
       handleSendMessage();
       userInputEl.style.height = '40px';
@@ -1435,6 +1446,35 @@ export function bindEvents() {
     box.textContent = buildSystemPrompt(getActiveScript());
     box.classList.toggle('hidden');
   });
+  const smartPasteEl = $('inputSmartApiKeyPaste');
+  const handleSmartPasteValue = (rawVal) => {
+    const res = applySmartApiKeyInModal(rawVal, { fromDirectInput: false });
+    if (res.message) showToast(res.message, res.ok && res.matched ? 'success' : 'info');
+  };
+  smartPasteEl?.addEventListener('paste', (e) => {
+    const text = e.clipboardData?.getData('text');
+    if (text) {
+      e.preventDefault();
+      handleSmartPasteValue(text);
+    } else {
+      setTimeout(() => handleSmartPasteValue(smartPasteEl.value), 0);
+    }
+  });
+  smartPasteEl?.addEventListener('change', (e) => {
+    if (String(e.target.value || '').trim()) handleSmartPasteValue(e.target.value);
+  });
+
+  $('inputApiKey')?.addEventListener('paste', (e) => {
+    const text = e.clipboardData?.getData('text');
+    if (!text) return;
+    const detected = parseAndDetectApiKey(text);
+    if (detected.key && (detected.confident || text !== detected.key)) {
+      e.preventDefault();
+      const res = applySmartApiKeyInModal(text, { fromDirectInput: true });
+      if (res.message && res.matched) showToast(res.message, 'success');
+    }
+  });
+
   $('inputApiKey')?.addEventListener('input', (e) => {
     const val = String(e.target.value || '').trim();
     if (aiDraft.provider === 'openai') {
