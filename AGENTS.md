@@ -5,7 +5,7 @@
 ## 1. 專案定位與執行環境
 - **純前端、零建置、零執行期依賴**：原生瀏覽器 ES Modules（`<script type="module">`），直接開靜態伺服器（`python3 -m http.server 8080`）即可運行。
 - **CSS 規則（重要）**：`tailwind.min.css` 為**預編譯靜態檔**，專案沒有 Tailwind CLI 建置流程。新增自訂樣式、主題色或動畫請一律寫在 `css/app.css`，**切勿假設未編譯過的 Tailwind 任意值類別（arbitrary classes）會生效**。
-- **測試環境**：Node.js 18+ 原生 `node:test`，執行 `npm test`（目前 13 133 項測試）。
+- **測試環境**：Node.js 18+ 原生 `node:test`，執行 `npm test`（目前 18 個測試檔、共 158 項測試）。
 
 ## 2. 模組地圖與核心資料流
 資料流向：`state.js`（單一狀態源）→ `prompt-builder.js`（提示詞組裝＋XML 解析）→ `story-engine.js`（串流協調與自動同步）→ `providers/*`（各家 API 實作）→ `storage.js`（分離持久化）。
@@ -19,7 +19,7 @@
 | `js/prompt-builder.js` | `buildSystemPrompt`（全場在場角色結構化人設模板）、`buildRefreshSuggestionsPrompt`、`extractLiveStreamPreview`、`parseAiOutput` |
 | `js/story-engine.js` | 發送推演、串流更新、中斷控制、自動摘要、線索整理與角色深度整理 |
 | `js/character-manager.js` | 角色 CRUD、排序（index 0 為主角）、`<new_characters>` 與 `<character_updates>` 套用 |
-| `js/timeline.js` | 存檔快照（含 `actId`/`actTitle`）、跨幕還原確認、刪除前自動備份、回朔、撤銷、分支對比與跨幕全文搜尋 |
+| `js/timeline.js` | 存檔快照（含 `actId`/`actTitle`）、跨幕還原確認、刪除前自動備份、回溯、撤銷、分支對比與跨幕全文搜尋 |
 | `js/cloud-sync.js` | GitHub Secret Gist 私人備份、合併計畫（`planCloudMerge`）與衝突處理 |
 | `js/providers/*` | `stream-utils.js`（SSE 讀取、429/503 重試退避、逾時守衛）、`error-utils.js`、各供應商實作（`gemini`/`groq`/`openai`/`claude`/`xai`/`mock`） |
 | `js/app.js` | 精簡啟動入口（初始化狀態、註冊引擎與時間軸 hooks、觸發首屏渲染與事件綁定） |
@@ -39,7 +39,7 @@
 - **金鑰不落地與去敏**：API Key（依供應商與 OpenAI 相容 `baseUrl` 分流）與 GitHub Token 預設僅存 `sessionStorage`，僅使用者勾選才寫入 `localStorage`；禁止把金鑰拼進 URL query 或印到 `console.log`；Gist 必須強制 `public: false` 並經 `stripSensitiveKeys`，損壞儲存下載必經 `sanitizeRawStorageForExport`。
 - **XSS 防護**：所有寫入 `innerHTML` 的動態文字一律先經 `escapeHtml()`；AI 輸出先轉義再套輕量 Markdown。
 - **離線與防呆**：呼叫 Lucide 圖示一律透過 `refreshIcons()`（或先檢查 `typeof lucide !== 'undefined'`），禁止裸呼叫 `lucide.createIcons()`。
-- **時間軸資料安全**：會改動或刪減對話的操作（回朔、撤銷、還原快照、刪除訊息）皆須先呼叫 `createSnapshotRecord` 自動備份。
+- **時間軸資料安全**：會改動或刪減對話的操作（回溯、撤銷、還原快照、刪除訊息）皆須先呼叫 `createSnapshotRecord` 自動備份。
 - **人物角色約定**：`script.characters[0]` 永遠代表主角；「鎖定狀態與服裝（`statusLocked`）」仍須允許 `active`（在場／離場）同步；`relationship` 僅適用於非主角。
 
 ## 5. 架構與樣式邊界（請持續遵守）

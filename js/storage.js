@@ -388,11 +388,11 @@ export function sanitizeImportedScript(raw) {
     const outputTokens = Math.max(0, Math.min(10000000, Math.round(Number(u.outputTokens) || 0)));
     return (inputTokens || outputTokens) ? { inputTokens, outputTokens, estimated: Boolean(u.estimated) } : undefined;
   };
-  const safeMsg = (m) => {
+  const safeMsg = (m, preservedId = '') => {
     if (!m || typeof m !== 'object') return null;
     const usage = safeUsage(m.usage);
     return {
-      id: uid('m'),
+      id: preservedId || uid('m'),
       role: m.role === 'ai' || m.role === 'director' ? m.role : 'user',
       content: String(m.content || '').slice(0, 20000),
       thinking: m.thinking ? String(m.thinking).slice(0, 10000) : '',
@@ -429,7 +429,17 @@ export function sanitizeImportedScript(raw) {
     statusLocked: Boolean(c.statusLocked)
   };
   };
-  const sanitizeMsgList = (list) => (Array.isArray(list) ? list.slice(0, 2000).map(safeMsg).filter(Boolean) : []);
+  const sanitizeMsgList = (list) => {
+    if (!Array.isArray(list)) return [];
+    const seenIds = new Set();
+    return list.slice(0, 2000).map(m => {
+      if (!m || typeof m !== 'object') return null;
+      const rawId = typeof m.id === 'string' ? m.id.trim() : '';
+      const id = (/^[a-zA-Z0-9_-]{1,64}$/.test(rawId) && !seenIds.has(rawId)) ? rawId : uid('m');
+      seenIds.add(id);
+      return safeMsg(m, id);
+    }).filter(Boolean);
+  };
   const safeSnap = (sn) => ({
     id: uid('snap'),
     label: String(sn.label || '匯入存檔').slice(0, 120),

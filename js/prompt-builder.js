@@ -76,10 +76,18 @@ function formatCluesBlock(clues) {
     : '（暫無）';
 }
 
-function extractXmlTag(text, tagName) {
-  const match = text.match(new RegExp(`<${tagName}>([\\s\\S]*?)<\\/${tagName}>`, 'i'));
-  if (!match) return { inner: null, rest: text };
-  return { inner: match[1], rest: text.replace(match[0], '').trim() };
+function extractXmlTag(text, tagName, { allowUnclosed = false } = {}) {
+  const closedRe = new RegExp(`[<＜]\\s*${tagName}\\s*[>＞]([\\s\\S]*?)[<＜]\\s*\\/\\s*${tagName}\\s*[>＞]`, 'i');
+  const match = text.match(closedRe);
+  if (match) return { inner: match[1], rest: text.replace(match[0], '').trim() };
+  if (allowUnclosed) {
+    const openRe = new RegExp(`[<＜]\\s*${tagName}\\s*[>＞]([\\s\\S]*?)(?=[<＜]\\s*\\/?\\s*(?:thinking|new_characters|character_updates|clue_updates|suggestions|director_ideas)\\b|$)`, 'i');
+    const openMatch = text.match(openRe);
+    if (openMatch && openMatch[1].trim()) {
+      return { inner: openMatch[1], rest: text.replace(openMatch[0], '').trim() };
+    }
+  }
+  return { inner: null, rest: text };
 }
 
 function parseTagJson(raw) {
@@ -513,19 +521,25 @@ export function parseAiOutput(rawText, externalReasoning = '', script = null) {
     content = clueRes.rest;
   }
 
-  const dirRes = extractXmlTag(content, 'director_ideas');
+  const dirRes = extractXmlTag(content, 'director_ideas', { allowUnclosed: true });
   if (dirRes.inner !== null) {
     directorIdeas = splitSuggestionItems(dirRes.inner);
     content = dirRes.rest;
   }
 
-  const sugRes = extractXmlTag(content, 'suggestions');
+  const sugRes = extractXmlTag(content, 'suggestions', { allowUnclosed: true });
   if (sugRes.inner !== null) {
     suggestions = splitSuggestionItems(sugRes.inner);
     content = sugRes.rest;
   }
 
+  const unclosedThinkMatch = content.match(/<thinking>([\s\S]*)$/i);
   content = content.replace(/<(?:thinking|new_characters|character_updates|clue_updates|suggestions|director_ideas)[\s\S]*$/i, '').trim();
+  if (!content && unclosedThinkMatch) {
+    content = unclosedThinkMatch[1]
+      .replace(/<\/?(?:thinking|new_characters|character_updates|clue_updates|suggestions|director_ideas)[^>]*>/gi, '')
+      .trim();
+  }
 
   const fb = buildContextualFallbacks(script || getActiveScript());
   if (suggestions.length === 0) suggestions = fb.suggestions;

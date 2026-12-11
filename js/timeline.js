@@ -23,9 +23,15 @@ function isAutoSnapshot(snap) {
   return Boolean(snap?.isAuto || AUTO_BACKUP_LABEL_RE.test(String(snap?.label || '')));
 }
 
-function slimSnapshotMessage(m) {
+function slimSnapshotMessage(m, { keepSuggestions = false } = {}) {
   if (!m || typeof m !== 'object') return null;
-  // 快照只保留還原與分支對比所需欄位，略過 thinking / suggestions / directorIdeas / errorDetail / usage 以大幅瘦身
+  // 快照瘦身：略過 thinking / errorDetail / usage，並僅保留最後一則 AI 訊息的 suggestions / directorIdeas，避免還原後退回預設模板
+  const keptSuggestions = keepSuggestions && Array.isArray(m.suggestions) && m.suggestions.length > 0
+    ? m.suggestions.slice(0, 3).map(s => String(s || '').slice(0, 200)).filter(Boolean)
+    : [];
+  const keptDirectorIdeas = keepSuggestions && Array.isArray(m.directorIdeas) && m.directorIdeas.length > 0
+    ? m.directorIdeas.slice(0, 3).map(s => String(s || '').slice(0, 200)).filter(Boolean)
+    : [];
   return {
     id: m.id,
     role: m.role,
@@ -33,6 +39,8 @@ function slimSnapshotMessage(m) {
     ...(m.timestamp ? { timestamp: m.timestamp } : {}),
     ...(m.usedModel ? { usedModel: m.usedModel } : {}),
     ...(m.fallbackFrom ? { fallbackFrom: m.fallbackFrom } : {}),
+    ...(keptSuggestions.length > 0 ? { suggestions: keptSuggestions } : {}),
+    ...(keptDirectorIdeas.length > 0 ? { directorIdeas: keptDirectorIdeas } : {}),
     ...(m.isError ? { isError: true } : {})
   };
 }
@@ -63,7 +71,17 @@ export function createSnapshotRecord(script, label = '', options = {}) {
     actId: activeAct ? activeAct.id : (script.activeActId || ''),
     actTitle: activeAct ? String(activeAct.title || '') : '',
     messageCount: script.messages.length,
-    messages: (script.messages || []).map(slimSnapshotMessage).filter(Boolean),
+    messages: (() => {
+      const msgs = script.messages || [];
+      let lastAiIdx = -1;
+      for (let i = msgs.length - 1; i >= 0; i--) {
+        if (msgs[i]?.role === 'ai' && !msgs[i]?.isError) {
+          lastAiIdx = i;
+          break;
+        }
+      }
+      return msgs.map((m, i) => slimSnapshotMessage(m, { keepSuggestions: i === lastAiIdx })).filter(Boolean);
+    })(),
     ...(Array.isArray(script.characters) ? { characters: script.characters.map(slimSnapshotCharacter).filter(Boolean) } : {}),
     ...(Array.isArray(script.clues) ? { clues: JSON.parse(JSON.stringify(script.clues)) } : {})
   };
@@ -97,17 +115,28 @@ export function applyRewindToIndex(script, idx) {
 }
 
 export function applyUndoLastTurn(script) {
-  if (script.messages.length <= 1) return { ok: false, restoredInput: null };
+  if (script.messages.length <= 1) return { ok: false, restoredInput: null, restoredState: false };
   createSnapshotRecord(script, `撤銷前自動備份（原 ${script.messages.length} 則）`, { auto: true });
   const last = script.messages[script.messages.length - 1];
   let restoredInput = null;
+  let restoredState = false;
+  if (last.role === 'ai' && last.preTurnState && typeof last.preTurnState === 'object') {
+    if (Array.isArray(last.preTurnState.characters)) {
+      script.characters = JSON.parse(JSON.stringify(last.preTurnState.characters));
+      restoredState = true;
+    }
+    if (Array.isArray(last.preTurnState.clues)) {
+      script.clues = JSON.parse(JSON.stringify(last.preTurnState.clues));
+      restoredState = true;
+    }
+  }
   if (last.role === 'ai' && script.messages.length >= 2 && script.messages[script.messages.length - 2].role !== 'ai') {
     restoredInput = script.messages[script.messages.length - 2].content;
     script.messages.splice(-2, 2);
   } else {
     script.messages.pop();
   }
-  return { ok: true, restoredInput };
+  return { ok: true, restoredInput, restoredState };
 }
 
 export function applyRestoreSnapshot(script, snapId) {
@@ -169,9 +198,15 @@ export function undoLastTurn() {
     if (input) input.value = res.restoredInput;
   }
   saveState();
-  timelineHooks.renderMessages();
-  timelineHooks.renderSnapshots();
-  timelineHooks.showToast('已回溯上一輪輸出，原輸入已放回輸入框', 'info');
+  if (res.restoredState) timelineHooks.renderAll();
+  else {
+    timelineHooks.renderMessages();
+    timelineHooks.renderSnapshots();
+  }
+  const msg = res.restoredState
+    ? '已撤銷上一輪（對話、人物與線索已還原，原輸入已放回輸入框）'
+    : '已退回上一輪對話（人物與線索未變更），原輸入已放回輸入框';
+  timelineHooks.showToast(msg, 'info');
 }
 
 export function applyDeleteMessage(script, msgId) {

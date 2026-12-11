@@ -1072,6 +1072,10 @@ export async function triggerAiResponse() {
       outputTokens: estimateTokens((result.thinking || '') + (result.content || '')),
       estimated: true
     };
+    const preTurnState = {
+      characters: JSON.parse(JSON.stringify(script.characters || [])),
+      clues: JSON.parse(JSON.stringify(script.clues || []))
+    };
     script.messages.push({
       id: uid('m'),
       role: 'ai',
@@ -1082,6 +1086,7 @@ export async function triggerAiResponse() {
       usedModel: result.usedModel || '',
       ...(result.fallbackFrom ? { fallbackFrom: result.fallbackFrom } : {}),
       usage: computedUsage,
+      preTurnState,
       timestamp: nowTimeStr()
     });
     const hadPrevHighlights = clearCharacterTransientHighlights(script);
