@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -165,4 +166,10 @@ test('quick switcher lists local endpoint without key and asks confirmation befo
     globalThis.lucide = prevLucide;
     appState.aiConfig = prevCfg;
   }
+});
+
+test('index.html CSP connect-src allows http://localhost:* and http://127.0.0.1:*', () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /connect-src[^;]*http:\/\/localhost:\*/);
+  assert.match(html, /connect-src[^;]*http:\/\/127\.0\.0\.1:\*/);
 });
