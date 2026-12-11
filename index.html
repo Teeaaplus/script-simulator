@@ -530,6 +530,18 @@
           </div>
           <input id="inputSmartApiKeyPaste" type="text" autocomplete="off" spellcheck="false" placeholder="直接貼上任意 API Key（AIza / gsk_ / sk-or-v1- / llm| / sk-ant- / xai- / sk-）..." class="w-full bg-white dark:bg-[#161b28] border border-indigo-200 dark:border-indigo-500/40 rounded-lg px-3 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
           <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">金鑰預設只暫存於本分頁、不會上傳任何伺服器。新手建議先申請免費的 Gemini 或 Groq 金鑰直接貼上即可。</p>
+          <details id="geminiKeyGuideDetails" class="rounded-lg border border-indigo-200/70 dark:border-indigo-500/30 bg-white/75 dark:bg-[#161b28]/80 px-2.5 py-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+            <summary class="cursor-pointer select-none font-medium text-indigo-700 dark:text-indigo-300 hover:underline">
+              還沒有金鑰？點我看 Google Gemini 免費 API 申請教學（約 30 秒）
+            </summary>
+            <ol class="mt-2 space-y-1.5 list-decimal list-inside leading-relaxed text-slate-600 dark:text-slate-300">
+              <li>開啟 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 underline font-medium">Google AI Studio（API Keys 頁面）</a> 並登入你的 Google 帳號。</li>
+              <li>點擊頁面中的 <strong>「Create API key」</strong>（建立 API 金鑰）。</li>
+              <li>選擇 <strong>「Create API key in new project」</strong>（在新的專案中建立），免費方案不需綁定信用卡。</li>
+              <li>複製產生的 <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[10px]">AIza...</code> 金鑰，直接貼回上方「智慧貼上金鑰」欄位，系統會自動切換至 Gemini 並套用免費主力模型。</li>
+            </ol>
+            <p class="mt-2 text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">提醒：免費方案有每日／每分鐘次數限制；且依 Google 免費層條款，輸入內容可能用於模型改善，重要隱私建議自行評估或改用付費專案。</p>
+          </details>
           <div id="smartApiKeyFeedback" class="hidden text-[11px] leading-relaxed"></div>
         </div>
 
