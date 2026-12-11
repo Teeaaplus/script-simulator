@@ -93,11 +93,22 @@ export function applyUiPrefs() {
     '--ui-card-head': preset.cardHead,
     '--ui-input': preset.input,
     '--ui-border': preset.border,
+    '--ui-border-subtle': preset.isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.06)',
     '--ui-text': pickColor(prefs.customStoryText, preset.text),
     '--ui-text-muted': preset.muted,
     '--ui-accent': accent,
-    '--ui-accent-soft': hexToRgba(accent, preset.isDark ? 0.18 : 0.12),
-    '--ui-accent-border': hexToRgba(accent, 0.45),
+    '--ui-accent-soft': hexToRgba(accent, preset.isDark ? 0.14 : 0.09),
+    '--ui-accent-border': hexToRgba(accent, preset.isDark ? 0.34 : 0.28),
+    '--ui-accent-ring': hexToRgba(accent, preset.isDark ? 0.26 : 0.2),
+    '--ui-shadow-sm': preset.isDark
+      ? '0 1px 2px rgba(0, 0, 0, 0.28), 0 6px 18px rgba(0, 0, 0, 0.18)'
+      : '0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px rgba(15, 23, 42, 0.05)',
+    '--ui-shadow-md': preset.isDark
+      ? '0 8px 24px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.24)'
+      : '0 8px 24px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04)',
+    '--ui-shadow-modal': preset.isDark
+      ? '0 24px 56px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(255, 255, 255, 0.05)'
+      : '0 24px 56px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06)',
     '--ui-dialogue': pickColor(prefs.customDialogueColor, preset.dialogue),
     '--story-max-width': widthMap[prefs.readingWidth] || '768px',
     '--story-font-family': prefs.fontFamily === 'serif'
