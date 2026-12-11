@@ -445,7 +445,13 @@ export function renderCharactersTab() {
   list.innerHTML = s.characters.length === 0
     ? '<div class="text-center py-8 text-xs text-slate-400">尚無人物，點擊上方「新增人物」開始建立。</div>'
     : s.characters.map((c, idx) => {
-      const cardClasses = ['char-card', idx === 0 && 'is-protag', c.isNew && 'is-new', !c.active && 'is-offstage'].filter(Boolean).join(' ');
+      const cardClasses = [
+        'char-card',
+        idx === 0 && 'is-protag',
+        c.pinned && idx > 0 && 'is-pinned',
+        c.isNew && 'is-new',
+        c.active ? 'is-onstage' : 'is-offstage'
+      ].filter(Boolean).join(' ');
       const liveRows = [];
       if (c.location) {
         liveRows.push(`
@@ -506,6 +512,7 @@ export function renderCharactersTab() {
                 <i data-lucide="sparkles" class="w-3 h-3"></i>
                 <span>整理</span>
               </button>
+              ${idx > 0 ? `<button type="button" data-pin-char="${escapeHtml(c.id)}" class="char-pin-btn ${c.pinned ? 'is-pinned' : ''}" title="${c.pinned ? '取消釘選（恢復依在場狀態自動排序）' : '釘選在列表上方（不受在場/離場排序影響）'}" aria-label="${c.pinned ? '取消釘選' : '釘選角色'}" aria-pressed="${c.pinned ? 'true' : 'false'}"><i data-lucide="pin" class="w-3 h-3"></i></button>` : ''}
               <button data-toggle-char="${escapeHtml(c.id)}" class="px-2 py-0.5 rounded-md text-[10px] font-medium border transition ${c.active ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' : 'bg-slate-200/70 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700'}" title="切換在場/離場狀態">
                 ${c.active ? '在場' : '離場'}
               </button>
@@ -749,12 +756,8 @@ export function renderSuggestions() {
   const isRefreshing = runtime.refreshingSuggestionsMode === appState.inputMode;
   sugContainer.setAttribute('aria-busy', isRefreshing ? 'true' : 'false');
   sugContainer.innerHTML = items.map(sug => `
-    <button data-use-suggestion="${escapeHtml(sug)}" ${isRefreshing ? 'disabled' : ''} class="shrink-0 text-left text-xs px-3 py-1.5 rounded-full transition truncate max-w-[82vw] sm:max-w-full border ${
-      isRefreshing ? 'opacity-50 pointer-events-none ' : ''
-    }${
-      isDirector
-        ? 'bg-amber-50/80 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 border-amber-200 dark:border-amber-500/40 text-amber-800 dark:text-amber-200'
-        : 'bg-white dark:bg-[#161b28] hover:bg-indigo-50 dark:hover:bg-indigo-500/20 border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 hover:border-indigo-300 dark:hover:border-indigo-500/50'
+    <button data-use-suggestion="${escapeHtml(sug)}" ${isRefreshing ? 'disabled' : ''} class="suggestion-pill ${isDirector ? 'is-director' : 'is-action'} shrink-0 text-left text-xs px-3 py-1.5 rounded-full transition truncate max-w-[82vw] sm:max-w-full border ${
+      isRefreshing ? 'opacity-50 pointer-events-none' : ''
     }">
       ${isDirector ? '🎬' : '✦'} ${escapeHtml(sug)}
     </button>

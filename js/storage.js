@@ -134,6 +134,12 @@ export function loadState() {
       if (parsed.uiPrefs && typeof parsed.uiPrefs === 'object') {
         const u = { ...DEFAULT_UI_PREFS, ...parsed.uiPrefs };
         if (!SURFACE_PRESETS[u.surfacePreset]) u.surfacePreset = appState.theme === 'light' ? 'slate-light' : 'midnight';
+        if (!SURFACE_PRESETS[u.lastLightPreset] || SURFACE_PRESETS[u.lastLightPreset].isDark) {
+          u.lastLightPreset = !SURFACE_PRESETS[u.surfacePreset].isDark ? u.surfacePreset : 'slate-light';
+        }
+        if (!SURFACE_PRESETS[u.lastDarkPreset] || !SURFACE_PRESETS[u.lastDarkPreset].isDark) {
+          u.lastDarkPreset = SURFACE_PRESETS[u.surfacePreset].isDark ? u.surfacePreset : 'midnight';
+        }
         u.sidebarWidth = Math.min(480, Math.max(260, Number(u.sidebarWidth) || 340));
         u.lineHeight = Math.min(2.2, Math.max(1.5, Number(u.lineHeight) || 1.85));
         u.accentColor = sanitizeHexColor(u.accentColor, '#6366f1');
@@ -418,6 +424,7 @@ export function sanitizeImportedScript(raw) {
     traits: String(c.traits || '').slice(0, 400),
     motivation: String(c.motivation || '').slice(0, 800),
     active: c.active !== false,
+    pinned: Boolean(c.pinned),
     statusLocked: Boolean(c.statusLocked)
   };
   };

@@ -190,3 +190,53 @@ test('userInput Enter inserts newline on touch mobile (pointer: coarse) and send
     globalThis.requestAnimationFrame = prevRaf;
   }
 });
+
+test('btnThemeToggle remembers last light/dark presets and character cards render is-onstage + pin button', async () => {
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const prevLucide = globalThis.lucide;
+  const prevRaf = globalThis.requestAnimationFrame;
+
+  const { makeEl, doc } = createDomMock();
+  globalThis.document = doc;
+  globalThis.window = {
+    addEventListener: () => {},
+    innerWidth: 1280,
+    innerHeight: 800,
+    matchMedia: () => ({ matches: false })
+  };
+  globalThis.lucide = { createIcons: () => {} };
+  globalThis.requestAnimationFrame = (cb) => { cb(); return 0; };
+
+  try {
+    const { appState } = await import('../js/state.js');
+    const { bindEvents } = await import('../js/ui/bindings.js');
+    const { renderCharactersTab } = await import('../js/ui/render.js');
+
+    bindEvents();
+
+    // Simulate user having picked sepia-dark & parchment previously, currently on parchment
+    appState.uiPrefs.surfacePreset = 'parchment';
+    appState.uiPrefs.lastLightPreset = 'parchment';
+    appState.uiPrefs.lastDarkPreset = 'sepia-dark';
+
+    const toggleBtn = makeEl('btnThemeToggle');
+    toggleBtn.dispatch('click', {});
+    assert.equal(appState.uiPrefs.surfacePreset, 'sepia-dark');
+
+    toggleBtn.dispatch('click', {});
+    assert.equal(appState.uiPrefs.surfacePreset, 'parchment');
+
+    // Verify rendered HTML includes is-onstage and data-pin-char for non-protagonist cards
+    renderCharactersTab();
+    const listHtml = makeEl('characterList').innerHTML;
+    assert.ok(listHtml.includes('is-protag'));
+    assert.ok(listHtml.includes('is-onstage'));
+    assert.ok(listHtml.includes('data-pin-char='));
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+    globalThis.lucide = prevLucide;
+    globalThis.requestAnimationFrame = prevRaf;
+  }
+});

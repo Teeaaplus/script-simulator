@@ -194,6 +194,9 @@ export function applyCharacterStateSync(script, updates, options = {}) {
     if (ch.traitsChanged) target.traits = ch.nextTraits;
     if (ch.motivationChanged) target.motivation = ch.nextMotivation;
   }
+  if (changes.some(ch => ch.activeChanged)) {
+    sortCharactersByPriority(script);
+  }
   return changes;
 }
 
@@ -246,6 +249,9 @@ export function insertNewCharactersBelowProtagonist(script, newCharacters) {
   script.characters.forEach(c => { delete c.isNew; });
 
   let insertIndex = script.characters.length > 0 ? 1 : 0;
+  while (insertIndex < script.characters.length && script.characters[insertIndex]?.pinned) {
+    insertIndex += 1;
+  }
   for (const nc of newCharacters) {
     const key = nc.name.trim().toLowerCase();
     if (!key || existingNames.has(key) || findMatchingCharacter(script.characters, nc.name)) continue;
@@ -272,6 +278,41 @@ export function insertNewCharactersBelowProtagonist(script, newCharacters) {
   return added;
 }
 
+export function sortCharactersByPriority(script) {
+  if (!script || !Array.isArray(script.characters) || script.characters.length <= 2) return false;
+  const protagonist = script.characters[0];
+  const rest = script.characters.slice(1);
+  const pinned = [];
+  const active = [];
+  const offstage = [];
+  for (const c of rest) {
+    if (c && c.pinned) pinned.push(c);
+    else if (c && c.active !== false) active.push(c);
+    else offstage.push(c);
+  }
+  const next = [protagonist, ...pinned, ...active, ...offstage];
+  let changed = false;
+  for (let i = 0; i < next.length; i++) {
+    if (next[i] !== script.characters[i]) {
+      changed = true;
+      break;
+    }
+  }
+  if (changed) script.characters = next;
+  return changed;
+}
+
+export function toggleCharacterPinned(script, charId) {
+  if (!script || !Array.isArray(script.characters)) return null;
+  const idx = script.characters.findIndex(x => x.id === charId);
+  if (idx <= 0) return null;
+  const c = script.characters[idx];
+  if (c.pinned) delete c.pinned;
+  else c.pinned = true;
+  sortCharactersByPriority(script);
+  return c;
+}
+
 export function toggleCharacterActive(script, charId) {
   const c = script.characters.find(x => x.id === charId);
   if (!c) return null;
@@ -283,11 +324,14 @@ export function toggleCharacterActive(script, charId) {
     delete c.locationUpdated;
     delete c.relationshipUpdated;
   }
+  sortCharactersByPriority(script);
   return c;
 }
 
 export function upsertCharacter(script, payload) {
   const id = payload.id || '';
+  const existingIdx = id ? script.characters.findIndex(c => c.id === id) : -1;
+  const existing = existingIdx !== -1 ? script.characters[existingIdx] : null;
   const record = {
     id: id || uid('c'),
     avatar: (payload.avatar || '').trim() || '👤',
@@ -304,14 +348,17 @@ export function upsertCharacter(script, payload) {
     active: payload.active !== false,
     statusLocked: Boolean(payload.statusLocked)
   };
-  if (id) {
-    const idx = script.characters.findIndex(c => c.id === id);
-    if (idx !== -1) {
-      script.characters[idx] = record;
-      return { record, isNew: false };
-    }
+  if (payload.pinned !== undefined ? Boolean(payload.pinned) : Boolean(existing?.pinned)) {
+    record.pinned = true;
+  }
+  if (existingIdx !== -1) {
+    const activeChanged = (existing.active !== false) !== (record.active !== false);
+    script.characters[existingIdx] = record;
+    if (activeChanged) sortCharactersByPriority(script);
+    return { record, isNew: false };
   }
   script.characters.push(record);
+  sortCharactersByPriority(script);
   return { record, isNew: true };
 }
 

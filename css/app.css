@@ -1885,3 +1885,171 @@ select.ui-input.ui-input:focus {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.42);
 }
+
+
+/* =========================================================
+   Character On-Stage Highlight, Pin Toggle & Full Theme Sync
+   ========================================================= */
+
+/* Native range sliders, checkboxes & radios follow chosen accent color */
+input[type="range"],
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--ui-accent);
+}
+
+/* Character card on-stage / offstage / protagonist / pin states */
+.char-card.is-protag {
+  border-color: var(--ui-border);
+}
+
+.char-card.is-protag .char-avatar-box {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.char-card.is-onstage {
+  border-color: rgba(16, 185, 129, 0.48);
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.14);
+}
+
+html.dark .char-card.is-onstage {
+  border-color: rgba(52, 211, 153, 0.44);
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.12);
+}
+
+.char-card.is-onstage:hover {
+  border-color: rgba(16, 185, 129, 0.72);
+  box-shadow: var(--ui-shadow-sm), 0 0 0 1px rgba(16, 185, 129, 0.22);
+}
+
+html.dark .char-card.is-onstage:hover {
+  border-color: rgba(52, 211, 153, 0.68);
+  box-shadow: var(--ui-shadow-sm), 0 0 0 1px rgba(52, 211, 153, 0.2);
+}
+
+.char-card.is-offstage {
+  border-color: var(--ui-border);
+  box-shadow: none;
+  opacity: 0.65;
+}
+
+.char-card.is-new {
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 1px var(--ui-accent-soft);
+}
+
+.char-pin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border-radius: 0.375rem;
+  border: 1px solid transparent;
+  color: var(--ui-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.char-pin-btn:hover {
+  color: var(--ui-text);
+  background-color: var(--ui-accent-soft);
+}
+
+.char-pin-btn.is-pinned {
+  color: var(--ui-accent);
+  background-color: var(--ui-accent-soft);
+  border-color: var(--ui-accent-border);
+}
+
+/* Suggestion Pills: Follow active surface & accent theme */
+.suggestion-pill.is-action {
+  background-color: var(--ui-card);
+  border-color: var(--ui-border);
+  color: var(--ui-text);
+}
+
+.suggestion-pill.is-action:hover:not(:disabled) {
+  background-color: var(--ui-accent-soft);
+  border-color: var(--ui-accent-border);
+  color: var(--ui-accent);
+}
+
+.suggestion-pill.is-director {
+  background-color: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.32);
+  color: #92400e;
+}
+
+html.dark .suggestion-pill.is-director {
+  background-color: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.36);
+  color: #fcd34d;
+}
+
+.suggestion-pill.is-director:hover:not(:disabled) {
+  background-color: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+/* Full-site Popovers & Modals: Sync background, borders, inputs & primary buttons to theme */
+#aiQuickSwitcherPopover,
+#modelGuidePopover,
+[id^="modal"] > div {
+  background-color: var(--ui-card);
+  border-color: var(--ui-border);
+  color: var(--ui-text);
+  box-shadow: var(--ui-shadow-modal);
+}
+
+#aiQuickSwitcherPopover .border-b,
+#aiQuickSwitcherPopover .border-t,
+#modelGuidePopover .border-b,
+#modelGuidePopover .border-t,
+[id^="modal"] .border-b,
+[id^="modal"] .border-t {
+  border-color: var(--ui-border-subtle);
+}
+
+#aiQuickSwitcherPopover button.bg-indigo-50\/70,
+#aiQuickSwitcherPopover .bg-indigo-50\/70 {
+  background-color: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+#aiQuickSwitcherPopover button:not(.bg-indigo-50\/70):hover {
+  background-color: var(--ui-surface);
+}
+
+[id^="modal"] .bg-slate-50,
+[id^="modal"] .bg-slate-100,
+[id^="modal"] .bg-white {
+  background-color: var(--ui-surface);
+  border-color: var(--ui-border);
+  color: var(--ui-text);
+}
+
+[id^="modal"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+[id^="modal"] textarea,
+[id^="modal"] select {
+  background-color: var(--ui-input);
+  border-color: var(--ui-border);
+  color: var(--ui-text);
+}
+
+[id^="modal"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):focus,
+[id^="modal"] textarea:focus,
+[id^="modal"] select:focus {
+  border-color: var(--ui-accent-border);
+  box-shadow: 0 0 0 3px var(--ui-accent-ring);
+  outline: none;
+}
+
+[id^="modal"] button.bg-indigo-600,
+[id^="modal"] .bg-indigo-600 {
+  background-color: var(--ui-accent);
+  color: #ffffff;
+}
+
+[id^="modal"] button.bg-indigo-600:hover:not(:disabled) {
+  filter: brightness(1.07);
+}

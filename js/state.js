@@ -211,6 +211,8 @@ export const CLOUD_TOKEN_LOCAL_KEY = 'script_forge_local_gist_token_v1';
 
 export const DEFAULT_UI_PREFS = {
   surfacePreset: 'midnight', // 'midnight' | 'obsidian' | 'sepia-dark' | 'slate-light' | 'parchment'
+  lastLightPreset: 'slate-light',
+  lastDarkPreset: 'midnight',
   accentColor: '#6366f1',
   customColorsEnabled: false,
   customCanvasBg: '#0b0e14',

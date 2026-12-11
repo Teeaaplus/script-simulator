@@ -109,19 +109,22 @@ test('applyCharacterStatusUpdates matches parenthetical names, syncs active pres
   ]);
 
   assert.equal(updated.length, 2);
-  assert.equal(script.characters[1].active, false);
-  assert.equal(script.characters[1].status, '審視眾人');
-  assert.equal(script.characters[1].outfit, '黑紗禮服');
-  assert.equal(script.characters[2].active, true);
-  assert.equal(script.characters[2].status, '推門入內');
+  const byId = (id) => script.characters.find(c => c.id === id);
+  // Active character 希爾薇婭 (c3) auto-moves above offstage 法蘭西絲卡 (c2)
+  assert.deepEqual(script.characters.map(c => c.id), ['c1', 'c3', 'c2']);
+  assert.equal(byId('c2').active, false);
+  assert.equal(byId('c2').status, '審視眾人');
+  assert.equal(byId('c2').outfit, '黑紗禮服');
+  assert.equal(byId('c3').active, true);
+  assert.equal(byId('c3').status, '推門入內');
 
   // applyCharacterStateSync also matches parenthetical names and respects respectLock
   const synced = applyCharacterStateSync(script, [
     { name: '法蘭西絲卡', active: true, status: '鎖定狀態不可改' }
   ], { respectLock: true });
   assert.equal(synced.length, 1);
-  assert.equal(script.characters[1].active, true);
-  assert.equal(script.characters[1].status, '審視眾人');
+  assert.equal(byId('c2').active, true);
+  assert.equal(byId('c2').status, '審視眾人');
 
   // Prevents inserting duplicate character when base name already exists with parenthetical suffix
   const added = insertNewCharactersBelowProtagonist(script, [

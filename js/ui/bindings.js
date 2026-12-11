@@ -86,6 +86,7 @@ import {
 import {
   reorderCharacters,
   toggleCharacterActive,
+  toggleCharacterPinned,
   deleteCharacter,
   clearCharacterTransientHighlights,
 } from '../character-manager.js';
@@ -175,6 +176,11 @@ import {
 
 export function bindEvents() {
   const updateUiPref = (patch) => {
+    if (patch && patch.surfacePreset && SURFACE_PRESETS[patch.surfacePreset]) {
+      const targetPreset = SURFACE_PRESETS[patch.surfacePreset];
+      if (targetPreset.isDark) appState.uiPrefs.lastDarkPreset = patch.surfacePreset;
+      else appState.uiPrefs.lastLightPreset = patch.surfacePreset;
+    }
     Object.assign(appState.uiPrefs, patch);
     applyUiPrefs();
     scheduleSave();
@@ -242,7 +248,11 @@ export function bindEvents() {
   $('btnFontInc').addEventListener('click', () => { appState.fontSize = Math.min(24, appState.fontSize + 1); applyThemeAndFont(); saveState(); });
   $('btnThemeToggle').addEventListener('click', () => {
     const cur = SURFACE_PRESETS[appState.uiPrefs.surfacePreset] || SURFACE_PRESETS.midnight;
-    updateUiPref({ surfacePreset: cur.isDark ? 'slate-light' : 'midnight' });
+    const savedLight = appState.uiPrefs.lastLightPreset;
+    const savedDark = appState.uiPrefs.lastDarkPreset;
+    const nextLight = (SURFACE_PRESETS[savedLight] && !SURFACE_PRESETS[savedLight].isDark) ? savedLight : 'slate-light';
+    const nextDark = (SURFACE_PRESETS[savedDark] && SURFACE_PRESETS[savedDark].isDark) ? savedDark : 'midnight';
+    updateUiPref({ surfacePreset: cur.isDark ? nextLight : nextDark });
   });
   $('btnCollapseSceneBar').addEventListener('click', () => updateUiPref({ showSceneBar: false }));
   $('btnRestoreSceneBar').addEventListener('click', () => updateUiPref({ showSceneBar: true }));
@@ -697,6 +707,14 @@ export function bindEvents() {
     const syncOneBtn = e.target.closest('[data-sync-one-char]');
     if (syncOneBtn) {
       if (!syncOneBtn.disabled) handleSyncSingleCharacterStatus(syncOneBtn.dataset.syncOneChar, syncOneBtn);
+      return;
+    }
+    const pinBtn = e.target.closest('[data-pin-char]');
+    if (pinBtn) {
+      if (toggleCharacterPinned(getActiveScript(), pinBtn.dataset.pinChar)) {
+        saveState(true);
+        renderCharactersTab();
+      }
       return;
     }
     const toggleBtn = e.target.closest('[data-toggle-char]');
