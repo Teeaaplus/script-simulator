@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const css = fs.readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+
+test('homepage visual hygiene: no transition-all, no uppercase micro-labels, no em-dash in title', () => {
+  assert.doesNotMatch(html, /transition-all/, 'index.html should not use transition-all');
+  assert.doesNotMatch(css, /transition:\s*all\b/, 'css/app.css should not use transition: all');
+  assert.doesNotMatch(html, /<title>[^<]*—[^<]*<\/title>/, '<title> should not contain em-dash');
+  assert.doesNotMatch(html, /\buppercase\b/, 'index.html should avoid ALL CAPS uppercase micro-labels');
+});
+
+test('homepage layout polish: borderless sidebar sections, segmented mode switch, unified secondary tools & tabular-nums', () => {
+  assert.match(html, /class="plot-sections-stack"/);
+  assert.match(html, /class="plot-fold plot-section/);
+  assert.match(html, /class="input-mode-segmented\b/);
+  assert.match(html, /id="btnAutoContinue"[^>]*composer-tool-btn/);
+  assert.match(html, /id="clueCountBadge"[^>]*tabular-nums/);
+  assert.match(html, /brand-wordmark/);
+  assert.match(css, /\.tabular-nums\s*\{[^}]*font-variant-numeric:\s*tabular-nums/);
+});

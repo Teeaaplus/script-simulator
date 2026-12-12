@@ -215,10 +215,10 @@ export const DEFAULT_UI_PREFS = {
   lastDarkPreset: 'midnight',
   accentColor: '#6366f1',
   customColorsEnabled: false,
-  customCanvasBg: '#0b0e14',
-  customSurfaceBg: '#11151f',
-  customStoryText: '#e6ecf5',
-  customDialogueColor: '#a5b8ff',
+  customCanvasBg: '#0e1013',
+  customSurfaceBg: '#14171c',
+  customStoryText: '#eceae4',
+  customDialogueColor: '#b8c7f8',
   fontFamily: 'sans',        // 'sans' | 'serif'
   lineHeight: 1.85,
   readingWidth: 'standard',  // 'narrow' | 'standard' | 'wide' | 'full'
@@ -235,15 +235,15 @@ export const DEFAULT_UI_PREFS = {
 export const SURFACE_PRESETS = {
   midnight: {
     isDark: true,
-    canvas: '#0b0e14',
-    surface: '#11151f',
-    card: '#161b27',
-    cardHead: '#1a202e',
-    input: '#181e2c',
-    border: 'rgba(148, 163, 184, 0.14)',
-    text: '#e6ecf5',
-    muted: '#8b9ab0',
-    dialogue: '#a5b8ff'
+    canvas: '#0e1013',
+    surface: '#14171c',
+    card: '#1a1e25',
+    cardHead: '#20252e',
+    input: '#181c23',
+    border: 'rgba(203, 213, 225, 0.12)',
+    text: '#eceae4',
+    muted: '#9aa0aa',
+    dialogue: '#b8c7f8'
   },
   obsidian: {
     isDark: true,

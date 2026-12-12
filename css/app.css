@@ -5,15 +5,15 @@
   --story-font-family: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --sidebar-width: 340px;
 
-  --ui-canvas: #0b0e14;
-  --ui-surface: #11151f;
-  --ui-card: #161b27;
-  --ui-card-head: #1a202e;
-  --ui-input: #181e2c;
-  --ui-border: rgba(148, 163, 184, 0.14);
+  --ui-canvas: #0e1013;
+  --ui-surface: #14171c;
+  --ui-card: #1a1e25;
+  --ui-card-head: #20252e;
+  --ui-input: #181c23;
+  --ui-border: rgba(203, 213, 225, 0.12);
   --ui-border-subtle: rgba(255, 255, 255, 0.06);
-  --ui-text: #e6ecf5;
-  --ui-text-muted: #8b9ab0;
+  --ui-text: #eceae4;
+  --ui-text-muted: #9aa0aa;
   --ui-accent: #6366f1;
   --ui-accent-soft: rgba(99, 102, 241, 0.14);
   --ui-accent-border: rgba(99, 102, 241, 0.34);
@@ -21,13 +21,18 @@
   --ui-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28), 0 6px 18px rgba(0, 0, 0, 0.18);
   --ui-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.24);
   --ui-shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(255, 255, 255, 0.05);
-  --ui-dialogue: #a5b8ff;
+  --ui-dialogue: #b8c7f8;
 }
 
 /* CSP-safe replacements for removed inline styles (no style attributes remain
    in index.html or JS templates; dynamic widths/positions still use CSSOM). */
 #storageUsageBar {
   width: 0;
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 .border-ui {
@@ -38,7 +43,7 @@
   border-color: var(--ui-accent-border);
 }
 
-.surface-preset-btn[data-surface-preset="midnight"] .theme-dot { background: #0b0e14; }
+.surface-preset-btn[data-surface-preset="midnight"] .theme-dot { background: #0e1013; }
 .surface-preset-btn[data-surface-preset="obsidian"] .theme-dot { background: #060709; }
 .surface-preset-btn[data-surface-preset="sepia-dark"] .theme-dot { background: #161310; }
 .surface-preset-btn[data-surface-preset="slate-light"] .theme-dot { background: #f4f6fa; }
@@ -1090,8 +1095,8 @@ html.dark .input-mode-group.is-active-director {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.1875rem 0.25rem 0.1875rem 0.45rem;
-  font-size: 11px;
+  padding: 0.2rem 0.3rem 0.2rem 0.55rem;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.35;
   white-space: nowrap;
@@ -1577,11 +1582,11 @@ html.dark .ai-pill-tag > span {
   padding: 0.25rem 0.625rem;
   border-radius: 0.5rem;
   border: 1px solid #cbd5e1;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: #475569;
   background-color: #ffffff;
-  transition: all 150ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 .dark .cloud-choice-btn {
   border-color: #475569;
@@ -2097,22 +2102,33 @@ html.dark .suggestion-pill.is-director {
 
 /* === Onboarding Card & Blank Script Starter Templates === */
 .onboarding-card {
-  background-color: var(--ui-card);
-  border-color: var(--ui-accent-border);
+  background-color: var(--ui-surface);
+  border-color: var(--ui-border);
   color: var(--ui-text);
 }
 
 .onboarding-step {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.5rem 0.65rem;
-  border-radius: 0.65rem;
-  background-color: var(--ui-surface);
-  border: 1px solid var(--ui-border-subtle);
-  font-size: 11px;
-  line-height: 1.45;
+  gap: 0.125rem;
+  padding: 0.25rem 0;
+  font-size: 12.5px;
+  line-height: 1.5;
   color: var(--ui-text-muted);
+}
+
+@media (min-width: 640px) {
+  .onboarding-steps-grid > .onboarding-step {
+    padding: 0.15rem 0.85rem;
+    border-left: 1px solid var(--ui-border-subtle);
+  }
+  .onboarding-steps-grid > .onboarding-step:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .onboarding-steps-grid > .onboarding-step:last-child {
+    padding-right: 0;
+  }
 }
 
 .onboarding-step strong {
@@ -2131,7 +2147,7 @@ html.dark .suggestion-pill.is-director {
   border: 1px solid var(--ui-border);
   background-color: var(--ui-card);
   color: var(--ui-text);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
@@ -2157,4 +2173,68 @@ html.dark .suggestion-pill.is-director {
   line-height: 1.35;
   flex-shrink: 0;
   cursor: help;
+}
+
+
+/* === Gemini Frontend Design Polish: Borderless Sidebar, Segmented Mode & Unified Secondary Controls === */
+.brand-wordmark {
+  letter-spacing: -0.02em;
+  color: var(--ui-text);
+}
+
+#leftSidebar .plot-sections-stack > details.plot-section {
+  background-color: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ui-border-subtle);
+  border-radius: 0;
+  padding: 0.75rem 0.125rem;
+}
+
+#leftSidebar .plot-sections-stack > details.plot-section:first-of-type {
+  padding-top: 0.25rem;
+}
+
+#leftSidebar .plot-sections-stack > details.plot-section:last-of-type {
+  border-bottom: 0;
+}
+
+#leftSidebar .plot-sections-stack > details.plot-section > summary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-text);
+  padding: 0.125rem 0;
+}
+
+.input-mode-segmented {
+  background-color: var(--ui-input);
+  border: 1px solid var(--ui-border);
+  border-radius: 0.625rem;
+  padding: 2px;
+}
+
+.input-mode-segmented .input-mode-group {
+  border-radius: 0.45rem;
+}
+
+.composer-tool-btn {
+  color: var(--ui-text-muted);
+  background-color: transparent;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.composer-tool-btn:hover {
+  color: var(--ui-text);
+  background-color: rgba(148, 163, 184, 0.14);
+}
+
+.scroll-edge-btn {
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-edge-btn,
+  #storageUsageBar,
+  .composer-tool-btn {
+    transition-duration: 1ms;
+  }
 }
