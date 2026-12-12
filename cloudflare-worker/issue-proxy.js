@@ -1,13 +1,16 @@
 // Cloudflare Worker proxy for Teeaaplus/script-simulator in-page issue reporting.
 // Setup:
 // 1. Create a Worker in Cloudflare Dashboard and paste this entire file.
-// 2. In Worker Settings -> Variables and Secrets, add a Secret named GITHUB_TOKEN
-//    using a GitHub Fine-grained Personal Access Token scoped ONLY to
-//    Teeaaplus/script-simulator with "Issues: Read and write" permission.
-// 3. Copy the Worker URL (https://<name>.<subdomain>.workers.dev) into
-//    ISSUE_REPORT_ENDPOINT inside js/issue-report.js.
+// 2. In Worker Settings -> Variables and Secrets, add:
+//    - Secret GITHUB_TOKEN: GitHub Fine-grained PAT scoped ONLY to
+//      Teeaaplus/script-simulator with "Issues: Read and write" permission.
+//    - Secret TURNSTILE_SECRET_KEY (optional, recommended): Cloudflare Turnstile Secret Key.
+//      When configured, every submission must pass Turnstile siteverify before creating an issue.
+// 3. Copy the Worker URL into ISSUE_REPORT_ENDPOINT inside js/issue-report.js,
+//    and paste your Turnstile Site Key into TURNSTILE_SITE_KEY inside js/turnstile.js.
 
 const REPO_SLUG = 'Teeaaplus/script-simulator';
+const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const ALLOWED_ORIGINS = [
   'https://teeaaplus.github.io',
   'http://localhost',
@@ -62,6 +65,26 @@ function isRateLimited(ip) {
   return false;
 }
 
+async function verifyTurnstileToken(secret, token, ip) {
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) return { ok: false, error: '請先完成人機驗證再送出回報。' };
+  const form = new URLSearchParams();
+  form.set('secret', secret);
+  form.set('response', cleanToken);
+  if (ip && ip !== 'unknown') form.set('remoteip', ip);
+
+  const res = await fetch(TURNSTILE_VERIFY_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form.toString()
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.success) {
+    return { ok: false, error: '人機驗證未通過或已過期，請重新驗證後再試。' };
+  }
+  return { ok: true };
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
@@ -95,6 +118,14 @@ export default {
     // Honeypot trap for bots
     if (payload.website && String(payload.website).trim() !== '') {
       return new Response(JSON.stringify({ ok: true, issueNumber: null, issueUrl: `https://github.com/${REPO_SLUG}/issues` }), { status: 200, headers });
+    }
+
+    // Optional Turnstile verification (enforced automatically once TURNSTILE_SECRET_KEY is configured)
+    if (env.TURNSTILE_SECRET_KEY) {
+      const check = await verifyTurnstileToken(env.TURNSTILE_SECRET_KEY, payload.turnstileToken, ip);
+      if (!check.ok) {
+        return new Response(JSON.stringify({ ok: false, error: check.error }), { status: 403, headers });
+      }
     }
 
     const cat = CATEGORY_MAP[payload.category] || CATEGORY_MAP.bug;

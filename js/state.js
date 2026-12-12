@@ -208,6 +208,8 @@ export const STORAGE_KEY = 'script_forge_studio_v1';
 export const SESSION_KEY_STORAGE = 'script_forge_session_apikey_v1';
 export const CLOUD_TOKEN_SESSION_KEY = 'script_forge_session_gist_token_v1';
 export const CLOUD_TOKEN_LOCAL_KEY = 'script_forge_local_gist_token_v1';
+export const KV_SYNC_CODE_SESSION_KEY = 'script_forge_session_kv_sync_code_v1';
+export const KV_SYNC_CODE_LOCAL_KEY = 'script_forge_local_kv_sync_code_v1';
 
 export const DEFAULT_UI_PREFS = {
   surfacePreset: 'midnight', // 'midnight' | 'obsidian' | 'sepia-dark' | 'slate-light' | 'parchment'
@@ -332,6 +334,11 @@ export let appState = {
     gistId: '',
     lastSyncedAt: '',
     persistToken: false
+  },
+  kvSync: {
+    lastSyncedAt: '',
+    persistCode: false,
+    backupAcknowledged: false
   }
 };
 

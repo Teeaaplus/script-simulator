@@ -4,6 +4,8 @@ import {
   SESSION_KEY_STORAGE,
   CLOUD_TOKEN_SESSION_KEY,
   CLOUD_TOKEN_LOCAL_KEY,
+  KV_SYNC_CODE_SESSION_KEY,
+  KV_SYNC_CODE_LOCAL_KEY,
   DEFAULT_UI_PREFS,
   SURFACE_PRESETS,
   PROVIDER_DEFAULT_MODELS,
@@ -215,10 +217,21 @@ export function loadState() {
             persistToken: Boolean(parsed.cloudSync.persistToken)
           }
         : { gistId: '', lastSyncedAt: '', persistToken: false };
+
+      appState.kvSync = parsed.kvSync && typeof parsed.kvSync === 'object'
+        ? {
+            lastSyncedAt: String(parsed.kvSync.lastSyncedAt || '').slice(0, 40),
+            persistCode: Boolean(parsed.kvSync.persistCode),
+            backupAcknowledged: Boolean(parsed.kvSync.backupAcknowledged)
+          }
+        : { lastSyncedAt: '', persistCode: false, backupAcknowledged: false };
     }
 
     if (!appState.cloudSync?.persistToken) {
       safeRun(() => localStorage.removeItem(CLOUD_TOKEN_LOCAL_KEY));
+    }
+    if (!appState.kvSync?.persistCode) {
+      safeRun(() => localStorage.removeItem(KV_SYNC_CODE_LOCAL_KEY));
     }
     if (!appState.aiConfig.persistApiKey) {
       safeRun(() => {
@@ -320,6 +333,11 @@ export function saveState(showIndicator = false) {
         gistId: String(appState.cloudSync?.gistId || '').trim().slice(0, 80),
         lastSyncedAt: String(appState.cloudSync?.lastSyncedAt || '').slice(0, 40),
         persistToken: Boolean(appState.cloudSync?.persistToken)
+      },
+      kvSync: {
+        lastSyncedAt: String(appState.kvSync?.lastSyncedAt || '').slice(0, 40),
+        persistCode: Boolean(appState.kvSync?.persistCode),
+        backupAcknowledged: Boolean(appState.kvSync?.backupAcknowledged)
       }
     }));
     safeRun(() => {
@@ -590,6 +608,38 @@ export function setCloudSyncToken(token, persist = false) {
 export function clearCloudSyncToken() {
   safeRun(() => sessionStorage.removeItem(CLOUD_TOKEN_SESSION_KEY));
   safeRun(() => localStorage.removeItem(CLOUD_TOKEN_LOCAL_KEY));
+}
+
+export function getKvSyncCode() {
+  if (appState.kvSync?.persistCode) {
+    const localCode = safeRun(() => localStorage.getItem(KV_SYNC_CODE_LOCAL_KEY), '');
+    if (localCode) return localCode.trim();
+  }
+  return safeRun(() => (sessionStorage.getItem(KV_SYNC_CODE_SESSION_KEY) || '').trim(), '');
+}
+
+export function setKvSyncCode(code, persist = false) {
+  const cleanCode = String(code || '').trim();
+  const shouldPersist = Boolean(persist);
+  if (!appState.kvSync || typeof appState.kvSync !== 'object') {
+    appState.kvSync = { lastSyncedAt: '', persistCode: shouldPersist, backupAcknowledged: false };
+  } else {
+    appState.kvSync.persistCode = shouldPersist;
+  }
+  if (!cleanCode) {
+    clearKvSyncCode();
+    return;
+  }
+  const [getTarget, targetKey, getOther, otherKey] = shouldPersist
+    ? [() => localStorage, KV_SYNC_CODE_LOCAL_KEY, () => sessionStorage, KV_SYNC_CODE_SESSION_KEY]
+    : [() => sessionStorage, KV_SYNC_CODE_SESSION_KEY, () => localStorage, KV_SYNC_CODE_LOCAL_KEY];
+  safeRun(() => getTarget().setItem(targetKey, cleanCode));
+  safeRun(() => getOther().removeItem(otherKey));
+}
+
+export function clearKvSyncCode() {
+  safeRun(() => sessionStorage.removeItem(KV_SYNC_CODE_SESSION_KEY));
+  safeRun(() => localStorage.removeItem(KV_SYNC_CODE_LOCAL_KEY));
 }
 const LEGACY_AUTO_BACKUP_RE = /^(回溯前自動備份|回朔前自動備份|撤銷前自動備份|刪除前自動備份|切換分支前備份|編輯重推前備份|重生成前自動備份)/;
 

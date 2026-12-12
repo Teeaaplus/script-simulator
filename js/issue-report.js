@@ -94,6 +94,8 @@ export async function submitIssueReport({
   contact = '',
   includeDiagnostics = true,
   honeypot = '',
+  turnstileToken = '',
+  requireTurnstile = false,
   state = null,
   fetchImpl = (typeof fetch === 'function' ? fetch : null),
   endpoint = ISSUE_REPORT_ENDPOINT,
@@ -106,6 +108,10 @@ export async function submitIssueReport({
   }
   if (cleanDesc.length < 5) {
     return { ok: false, validationError: '請補充問題說明或重現步驟（至少 5 個字）。' };
+  }
+  const cleanTurnstile = String(turnstileToken || '').trim();
+  if (requireTurnstile && !cleanTurnstile) {
+    return { ok: false, validationError: '請先完成人機驗證再送出回報。' };
   }
 
   const diagnostics = includeDiagnostics ? collectSafeDiagnostics(state) : null;
@@ -135,7 +141,8 @@ export async function submitIssueReport({
         description: redactPotentialSecrets(cleanDesc).slice(0, 2000),
         contact: redactPotentialSecrets(String(contact || '').trim()).slice(0, 80),
         diagnostics,
-        website: String(honeypot || '')
+        website: String(honeypot || ''),
+        turnstileToken: cleanTurnstile
       }),
       signal: controller?.signal
     });

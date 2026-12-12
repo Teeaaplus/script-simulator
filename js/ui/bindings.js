@@ -45,6 +45,8 @@ import {
   updateStorageUsageMeter,
   setCloudSyncToken,
   clearCloudSyncToken,
+  setKvSyncCode,
+  clearKvSyncCode,
 } from '../storage.js';
 import {
   collectSafeDiagnostics,
@@ -52,11 +54,23 @@ import {
   submitIssueReport,
 } from '../issue-report.js';
 import {
+  isTurnstileEnabled,
+  mountTurnstileWidget,
+  resetTurnstileWidget,
+} from '../turnstile.js';
+import {
+  generateSyncCode,
+  pushToKvSync,
+  pullFromKvSync,
+  deleteKvSync,
+} from '../kv-sync.js';
+import {
   pushToGist,
   pullFromGist,
   planCloudMerge,
   applyCloudMerge,
   stripSensitiveKeys,
+  formatSyncTimestamp,
 } from '../cloud-sync.js';
 import {
   buildSystemPrompt,
@@ -1877,8 +1891,15 @@ export function bindEvents() {
       if (result.summary.cloudWonCount > 0) parts.push(`更新 ${result.summary.cloudWonCount} 部`);
       toastMsg = parts.length > 0 ? `雲端合併完成（${parts.join('、')}）` : '雲端與本機內容已同步一致';
     }
-    appState.cloudSync.gistId = pulled.gistId;
-    appState.cloudSync.lastSyncedAt = pulled.updatedAt || new Date().toISOString();
+    if (pulled.source === 'kv') {
+      if (!appState.kvSync || typeof appState.kvSync !== 'object') {
+        appState.kvSync = { lastSyncedAt: '', persistCode: false, backupAcknowledged: true };
+      }
+      appState.kvSync.lastSyncedAt = pulled.updatedAt || new Date().toISOString();
+    } else {
+      appState.cloudSync.gistId = pulled.gistId;
+      appState.cloudSync.lastSyncedAt = pulled.updatedAt || new Date().toISOString();
+    }
     setPendingCloudPull(null);
     clearStorageLoadError();
     renderStorageErrorBanner();
@@ -1887,6 +1908,204 @@ export function bindEvents() {
     renderScriptManagerList();
     closeModal('modalCloudPull');
     showToast(toastMsg, 'success');
+  });
+
+  // Cloudflare Worker + KV Encrypted Sync Code bindings
+  let kvTurnstileToken = '';
+  let kvTurnstileWidgetId = null;
+  const ensureKvTurnstileMounted = async () => {
+    const wrap = $('kvSyncTurnstileWrap');
+    const slot = $('kvSyncTurnstileWidget');
+    if (!wrap || !slot) return;
+    if (!isTurnstileEnabled()) {
+      wrap.classList.add('hidden');
+      return;
+    }
+    wrap.classList.remove('hidden');
+    if (kvTurnstileWidgetId !== null) return;
+    try {
+      const mounted = await mountTurnstileWidget(slot, {
+        theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+        onToken: (tok) => { kvTurnstileToken = tok; },
+        onExpired: () => { kvTurnstileToken = ''; },
+        onError: () => { kvTurnstileToken = ''; }
+      });
+      kvTurnstileWidgetId = mounted.widgetId;
+    } catch (err) {
+      showToast(err?.message || '人機驗證載入失敗', 'warn');
+    }
+  };
+  $('btnScriptManager')?.addEventListener('click', () => { ensureKvTurnstileMounted(); });
+
+  const syncKvInputsToState = () => {
+    const code = ($('inputKvSyncCode')?.value || '').trim();
+    const persist = Boolean($('togglePersistKvSyncCode')?.checked);
+    const ack = Boolean($('toggleKvSyncAck')?.checked);
+    if (!appState.kvSync || typeof appState.kvSync !== 'object') {
+      appState.kvSync = { lastSyncedAt: '', persistCode: persist, backupAcknowledged: ack };
+    }
+    appState.kvSync.persistCode = persist;
+    appState.kvSync.backupAcknowledged = ack;
+    setKvSyncCode(code, persist);
+    return { code, persist, ack };
+  };
+
+  $('inputKvSyncCode')?.addEventListener('change', () => { syncKvInputsToState(); saveState(); });
+  $('togglePersistKvSyncCode')?.addEventListener('change', () => { syncKvInputsToState(); saveState(); });
+  $('toggleKvSyncAck')?.addEventListener('change', () => { syncKvInputsToState(); saveState(); });
+
+  $('btnGenerateKvSyncCode')?.addEventListener('click', () => {
+    const codeEl = $('inputKvSyncCode');
+    const ackEl = $('toggleKvSyncAck');
+    try {
+      const nextCode = generateSyncCode();
+      if (codeEl) {
+        codeEl.value = nextCode;
+        codeEl.type = 'text';
+      }
+      const toggleBtn = $('btnToggleKvSyncCodeVisible');
+      if (toggleBtn) toggleBtn.textContent = '隱藏';
+      if (ackEl) ackEl.checked = false;
+      syncKvInputsToState();
+      appState.kvSync.lastSyncedAt = '';
+      saveState();
+      renderCloudSyncSection();
+      showToast('已產生新同步碼，請立刻複製備份並勾選確認警語', 'warn');
+    } catch (err) {
+      showToast(err?.message || '產生同步碼失敗', 'error');
+    }
+  });
+
+  $('btnToggleKvSyncCodeVisible')?.addEventListener('click', () => {
+    const codeEl = $('inputKvSyncCode');
+    const btn = $('btnToggleKvSyncCodeVisible');
+    if (!codeEl || !btn) return;
+    const nextShow = codeEl.type === 'password';
+    codeEl.type = nextShow ? 'text' : 'password';
+    btn.textContent = nextShow ? '隱藏' : '顯示';
+  });
+
+  $('btnCopyKvSyncCode')?.addEventListener('click', async () => {
+    const code = ($('inputKvSyncCode')?.value || '').trim();
+    if (!code) { showToast('尚未輸入或產生同步碼', 'warn'); return; }
+    try {
+      await copyTextToClipboard(code);
+      showToast('已複製同步碼，請妥善存進備忘錄或密碼管理器', 'success');
+    } catch {
+      showToast('複製失敗，請點「顯示」後手動選取複製', 'warn');
+    }
+  });
+
+  $('btnClearKvSyncCode')?.addEventListener('click', () => {
+    const codeEl = $('inputKvSyncCode');
+    if (codeEl) codeEl.value = '';
+    clearKvSyncCode();
+    if (appState.kvSync) {
+      appState.kvSync.lastSyncedAt = '';
+      appState.kvSync.backupAcknowledged = false;
+    }
+    saveState();
+    renderCloudSyncSection();
+    showToast('已清除本機記錄的同步碼（不影響雲端存檔）', 'info');
+  });
+
+  const setKvButtonsBusy = (busy) => {
+    ['btnKvSyncPush', 'btnKvSyncPull', 'btnKvSyncDelete'].forEach(id => {
+      const b = $(id);
+      if (b) b.disabled = busy;
+    });
+  };
+
+  $('btnKvSyncPush')?.addEventListener('click', async () => {
+    const { code, ack } = syncKvInputsToState();
+    if (!code) { showToast('請先貼上同步碼，或點「產生新同步碼」', 'warn'); return; }
+    if (!ack) {
+      showToast('請先勾選「我已自行備份這組同步碼」確認警語後再上傳', 'warn');
+      return;
+    }
+    setKvButtonsBusy(true);
+    try {
+      const expectedUpdatedAt = appState.kvSync?.lastSyncedAt || '';
+      let res = await pushToKvSync({
+        syncCode: code,
+        state: appState,
+        expectedUpdatedAt,
+        force: false,
+        turnstileToken: kvTurnstileToken,
+        requireTurnstile: isTurnstileEnabled()
+      });
+      if (res.conflict) {
+        const cloudTime = formatSyncTimestamp(res.cloudUpdatedAt);
+        const okOverwrite = await openConfirm(
+          '偵測到雲端已有較新存檔',
+          `雲端版本更新時間：${cloudTime}（共 ${res.cloudScriptCount} 部劇本）。\n直接覆蓋將會取代雲端較新進度；建議先點「取消」並按「從雲端拉回」進行智慧合併。\n\n確定仍要以本機進度強制覆蓋雲端嗎？`,
+          '強制覆蓋雲端'
+        );
+        if (!okOverwrite) return;
+        res = await pushToKvSync({
+          syncCode: code,
+          state: appState,
+          expectedUpdatedAt,
+          force: true,
+          turnstileToken: kvTurnstileToken,
+          requireTurnstile: isTurnstileEnabled()
+        });
+      }
+      if (res.ok) {
+        appState.kvSync.lastSyncedAt = res.updatedAt;
+        saveState();
+        renderCloudSyncSection();
+        showToast(`已加密上傳 ${res.scriptCount} 部劇本（90 天內有效，不含 API Key）`, 'success');
+      }
+    } catch (err) {
+      showToast(err?.message || '加密上傳雲端失敗', 'error');
+    } finally {
+      kvTurnstileToken = '';
+      resetTurnstileWidget(kvTurnstileWidgetId);
+      setKvButtonsBusy(false);
+    }
+  });
+
+  $('btnKvSyncPull')?.addEventListener('click', async () => {
+    const { code } = syncKvInputsToState();
+    if (!code) { showToast('請先貼上同步碼再從雲端拉回', 'warn'); return; }
+    setKvButtonsBusy(true);
+    try {
+      const pulled = await pullFromKvSync({ syncCode: code });
+      const plan = planCloudMerge(appState.scripts, pulled.scripts);
+      const resolutions = {};
+      plan.conflicts.forEach(cf => { resolutions[cf.id] = cf.defaultChoice; });
+      setPendingCloudPull({ pulled, plan, mode: 'merge', resolutions });
+      renderCloudPullModal();
+      openModal('modalCloudPull');
+    } catch (err) {
+      showToast(err?.message || '從雲端拉回失敗', 'error');
+    } finally {
+      setKvButtonsBusy(false);
+    }
+  });
+
+  $('btnKvSyncDelete')?.addEventListener('click', async () => {
+    const { code } = syncKvInputsToState();
+    if (!code) { showToast('請先輸入要清除的同步碼', 'warn'); return; }
+    const ok = await openConfirm(
+      '清除雲端存檔確認',
+      '這將永久刪除 Cloudflare 雲端上對應此同步碼的加密備份（不會刪除你目前裝置本機的劇本）。確定要清除嗎？',
+      '永久清除雲端'
+    );
+    if (!ok) return;
+    setKvButtonsBusy(true);
+    try {
+      await deleteKvSync({ syncCode: code });
+      appState.kvSync.lastSyncedAt = '';
+      saveState();
+      renderCloudSyncSection();
+      showToast('已永久清除雲端加密存檔', 'success');
+    } catch (err) {
+      showToast(err?.message || '清除雲端存檔失敗', 'error');
+    } finally {
+      setKvButtonsBusy(false);
+    }
   });
 
   const commitQuickClue = () => {
@@ -1948,9 +2167,39 @@ export function bindEvents() {
     box.innerHTML = htmlMsg;
   };
 
+  let issueTurnstileToken = '';
+  let issueTurnstileWidgetId = null;
+  const ensureIssueTurnstileMounted = async () => {
+    const wrap = $('issueTurnstileWrap');
+    const slot = $('issueTurnstileWidget');
+    if (!wrap || !slot) return;
+    if (!isTurnstileEnabled()) {
+      wrap.classList.add('hidden');
+      return;
+    }
+    wrap.classList.remove('hidden');
+    if (issueTurnstileWidgetId !== null) {
+      issueTurnstileToken = '';
+      resetTurnstileWidget(issueTurnstileWidgetId);
+      return;
+    }
+    try {
+      const mounted = await mountTurnstileWidget(slot, {
+        theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+        onToken: (tok) => { issueTurnstileToken = tok; },
+        onExpired: () => { issueTurnstileToken = ''; },
+        onError: () => { issueTurnstileToken = ''; }
+      });
+      issueTurnstileWidgetId = mounted.widgetId;
+    } catch (err) {
+      setIssueFeedback('warn', escapeHtml(err?.message || '人機驗證元件載入失敗，請改用 GitHub 連結送出。'));
+    }
+  };
+
   $('btnIssueReport')?.addEventListener('click', () => {
     setIssueFeedback('', '');
     openModal('modalIssueReport');
+    ensureIssueTurnstileMounted();
     setTimeout(() => $('inputIssueTitle')?.focus(), 30);
   });
 
@@ -1986,6 +2235,8 @@ export function bindEvents() {
         contact: $('inputIssueContact')?.value || '',
         includeDiagnostics: Boolean($('toggleIssueDiagnostics')?.checked),
         honeypot: $('inputIssueWebsite')?.value || '',
+        turnstileToken: issueTurnstileToken,
+        requireTurnstile: isTurnstileEnabled(),
         state: appState
       });
       if (result.validationError) {
@@ -2011,6 +2262,8 @@ export function bindEvents() {
         );
       }
     } finally {
+      issueTurnstileToken = '';
+      resetTurnstileWidget(issueTurnstileWidgetId);
       submitBtn.disabled = false;
       submitBtn.textContent = originalText;
     }

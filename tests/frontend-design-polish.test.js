@@ -26,3 +26,10 @@ test('updateUiPref clears customColorsEnabled when switching surfacePreset via b
   const bindingsSrc = fs.readFileSync(new URL('../js/ui/bindings.js', import.meta.url), 'utf8');
   assert.match(bindingsSrc, /if\s*\(patch\.customColorsEnabled === undefined && appState\.uiPrefs\.customColorsEnabled\)\s*\{\s*appState\.uiPrefs\.customColorsEnabled = false;/);
 });
+
+test('header brand badge is visible without uncompiled sm:flex and scriptSelector text is centered', () => {
+  assert.match(html, /class="header-brand hidden md:flex/);
+  assert.doesNotMatch(html, /class="[^"]*\bsm:flex(?:\s|")/);
+  assert.match(css, /\.header-brand\s*\{\s*display:\s*flex;/);
+  assert.match(css, /#scriptSelector\s*\{[^}]*text-align:\s*center;[^}]*text-align-last:\s*center;/);
+});

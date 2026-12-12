@@ -2089,14 +2089,32 @@ html.dark .suggestion-pill.is-director {
   min-width: 0;
 }
 
+@media (min-width: 640px) {
+  .header-brand {
+    display: flex;
+  }
+}
+
+#scriptSelector {
+  text-align: center;
+  text-align-last: center;
+  padding-left: 1.25rem;
+  padding-right: 1.5rem;
+}
+
+#scriptSelector option {
+  text-align: left;
+}
+
 @media (min-width: 1024px) {
   .header-left-cluster {
-    flex: 0 1 var(--sidebar-width, 340px);
-    max-width: calc(var(--sidebar-width, 340px) - 8px);
+    flex: 0 1 auto;
+    max-width: max(calc(var(--sidebar-width, 340px) - 8px), 440px);
   }
   .header-script-switcher {
     flex: 1 1 auto;
-    max-width: 200px;
+    min-width: 120px;
+    max-width: 220px;
   }
 }
 
@@ -2178,6 +2196,7 @@ html.dark .suggestion-pill.is-director {
 
 /* === Gemini Frontend Design Polish: Borderless Sidebar, Segmented Mode & Unified Secondary Controls === */
 .brand-wordmark {
+  font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ui-text);
 }
@@ -2237,4 +2256,21 @@ html.dark .suggestion-pill.is-director {
   .composer-tool-btn {
     transition-duration: 1ms;
   }
+}
+
+/* === Cloudflare Turnstile & Encrypted KV Sync Warning Box === */
+.turnstile-widget-slot {
+  min-height: 65px;
+}
+
+.kv-sync-warning-box {
+  background-color: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #92400e;
+}
+
+html.dark .kv-sync-warning-box {
+  background-color: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fde68a;
 }

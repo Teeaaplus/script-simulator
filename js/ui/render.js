@@ -1,3 +1,4 @@
+import { KV_SYNC_ENDPOINT } from '../kv-sync.js';
 // Rendering: theme/UI prefs, all render* functions, cloud-sync UI,
 // the cloud pull modal, and switching the active script.
 import {
@@ -23,6 +24,7 @@ import {
   saveState,
   updateStorageUsageMeter,
   getCloudSyncToken,
+  getKvSyncCode,
 } from '../storage.js';
 import { $ } from './dom.js';
 import { PROVIDER_META } from './ai-settings.js';
@@ -866,6 +868,17 @@ export function renderCloudSyncSection() {
   if (persistEl) persistEl.checked = Boolean(appState.cloudSync?.persistToken);
   if (gistIdEl) gistIdEl.value = appState.cloudSync?.gistId || '';
   if (syncTextEl) syncTextEl.textContent = `上次同步時間：${formatSyncTimestamp(appState.cloudSync?.lastSyncedAt)}`;
+
+  const kvCodeEl = $('inputKvSyncCode');
+  const kvPersistEl = $('togglePersistKvSyncCode');
+  const kvAckEl = $('toggleKvSyncAck');
+  const kvSyncTextEl = $('kvSyncLastSyncText');
+  const kvHintEl = $('kvSyncEndpointHint');
+  if (kvCodeEl) kvCodeEl.value = getKvSyncCode();
+  if (kvPersistEl) kvPersistEl.checked = Boolean(appState.kvSync?.persistCode);
+  if (kvAckEl) kvAckEl.checked = Boolean(appState.kvSync?.backupAcknowledged);
+  if (kvSyncTextEl) kvSyncTextEl.textContent = `上次同步時間：${formatSyncTimestamp(appState.kvSync?.lastSyncedAt)}`;
+  if (kvHintEl) kvHintEl.classList.toggle('hidden', Boolean(String(KV_SYNC_ENDPOINT || '').trim()));
 }
 
 export function renderScriptManagerList() {
