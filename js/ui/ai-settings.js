@@ -321,11 +321,16 @@ export function selectProviderInModal(provider, opts = {}) {
   toggleFlexWrap('claudeQuickModels', provider === 'claude');
   toggleFlexWrap('xaiQuickModels', provider === 'xai');
 
-  $('thinkingLevelFieldWrap')?.classList.toggle('hidden', provider !== 'gemini');
+  const showThinkingLevel = provider === 'gemini' || provider === 'openai';
+  $('thinkingLevelFieldWrap')?.classList.toggle('hidden', !showThinkingLevel);
+  const thinkingLabel = $('labelThinkingLevel');
+  if (thinkingLabel) {
+    thinkingLabel.textContent = provider === 'gemini' ? '思考強度 (Gemini)' : '思考強度 (Groq / 推理模型)';
+  }
   const tuningGrid = $('aiTuningGrid');
   if (tuningGrid) {
-    tuningGrid.classList.toggle('sm:grid-cols-3', provider === 'gemini');
-    tuningGrid.classList.toggle('sm:grid-cols-2', provider !== 'gemini');
+    tuningGrid.classList.toggle('sm:grid-cols-3', showThinkingLevel);
+    tuningGrid.classList.toggle('sm:grid-cols-2', !showThinkingLevel);
   }
 
   const meta = PROVIDER_META[provider];

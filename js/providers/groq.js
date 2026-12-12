@@ -1,4 +1,5 @@
 // Groq OpenAI-compatible SSE streaming provider with dynamic model discovery & 429/503 failover
+import { resolveOpenaiReasoningEffort } from './openai.js';
 import { appState, runtime, normalizeBaseUrlKey, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
 import { createApiError, createStreamError, parseApiErrorBody, classifyApiErrorReason } from './error-utils.js';
@@ -216,14 +217,32 @@ export async function callRealGroq(
       });
 
       const guard = createStreamGuard();
+      const groqReasoningEffort = resolveOpenaiReasoningEffort(model, cfg.thinkingLevel, { isGroq: true });
+      const makeGroqBody = (includeReasoning) => {
+        const payload = { model, messages: msgs, temperature: Number(cfg.temperature) || 0.8, stream: true };
+        if (includeReasoning && groqReasoningEffort) payload.reasoning_effort = groqReasoningEffort;
+        return JSON.stringify(payload);
+      };
       let res;
       try {
         res = await fetch(`${baseUrl}/chat/completions`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-          body: JSON.stringify({ model, messages: msgs, temperature: Number(cfg.temperature) || 0.8, stream: true }),
+          body: makeGroqBody(true),
           signal: guard.signal
         });
+        if (!res.ok && res.status === 400 && groqReasoningEffort) {
+          const probeErr = await res.clone().text().catch(() => '');
+          if (/reasoning_effort|unsupported/i.test(probeErr)) {
+            guard.resetTimeout();
+            res = await fetch(`${baseUrl}/chat/completions`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+              body: makeGroqBody(false),
+              signal: guard.signal
+            });
+          }
+        }
       } catch (netErr) {
         guard.cleanup();
         if (guard.isUserAborted()) throw new Error('已手動停止推演');

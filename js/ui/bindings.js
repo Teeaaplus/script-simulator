@@ -1,5 +1,6 @@
 // Event bindings: the whole UI wiring (bindEvents), viewport-height
 // sync, and the corrupted-storage error banner + recovery.
+import { buildExternalImportPrompt, buildInternalImportPrompt, extractJsonFromAiReply, convertParsedImportToScript } from '../script-importer.js';
 import {
   DEFAULT_UI_PREFS,
   SURFACE_PRESETS,
@@ -104,6 +105,7 @@ import {
   handleSyncSingleCharacterStatus,
   syncCharactersForNewAct,
 } from '../story-engine.js';
+import { requestSingleTurnPrompt } from '../story-engine.js';
 import {
   reorderCharacters,
   toggleCharacterActive,
@@ -203,6 +205,14 @@ export function bindEvents() {
       else appState.uiPrefs.lastLightPreset = patch.surfacePreset;
       if (patch.customColorsEnabled === undefined && appState.uiPrefs.customColorsEnabled) {
         appState.uiPrefs.customColorsEnabled = false;
+      }
+      if (patch.accentColor === undefined) {
+        const darkAccents = new Set(['#38bdf8', '#34d399', '#e09145', '#6366f1']);
+        if (targetPreset.accent) {
+          appState.uiPrefs.accentColor = targetPreset.accent;
+        } else if (darkAccents.has((appState.uiPrefs.accentColor || '').toLowerCase())) {
+          appState.uiPrefs.accentColor = '#6366f1';
+        }
       }
     }
     Object.assign(appState.uiPrefs, patch);
@@ -1353,7 +1363,7 @@ export function bindEvents() {
         model,
         subLabel: shortHost ? `${model} · ${shortHost}` : model,
         label: getBaseUrlLabel(u),
-        dot: 'bg-emerald-500',
+        dot: isLocalBaseUrl(u) ? 'bg-violet-500' : 'bg-emerald-500',
         active: cfg.provider === 'openai' && curBaseKey === u,
         deletable: true
       });
@@ -1899,6 +1909,100 @@ export function bindEvents() {
       e.target.value = '';
     };
     reader.readAsText(file);
+  });
+
+
+  // Smart Import (Arbitrary Text AI Conversion + External Prompt Copy + JSON Paste)
+  let pendingSmartImportScript = null;
+  const renderSmartImportPreview = (scriptObj) => {
+    const box = $('smartImportPreview');
+    const meta = $('smartImportPreviewMeta');
+    const body = $('smartImportPreviewBody');
+    if (!box || !meta || !body) return;
+    pendingSmartImportScript = scriptObj;
+    const chars = Array.isArray(scriptObj.characters) ? scriptObj.characters : [];
+    const clues = Array.isArray(scriptObj.clues) ? scriptObj.clues : [];
+    const opening = scriptObj.acts?.[0]?.messages?.[0]?.content || '';
+    meta.textContent = `${chars.length} 位角色 · ${clues.length} 條線索`;
+    const charNames = chars.slice(0, 6).map(c => `${c.avatar || ''} ${c.name}`).join('、') + (chars.length > 6 ? '…' : '');
+    body.innerHTML = [
+      `<div><span class="font-semibold">標題：</span>${escapeHtml(scriptObj.title || '')}</div>`,
+      `<div><span class="font-semibold">角色：</span>${escapeHtml(charNames || '（無）')}</div>`,
+      scriptObj.setting ? `<div><span class="font-semibold">世界觀：</span>${escapeHtml(scriptObj.setting.slice(0, 120))}${scriptObj.setting.length > 120 ? '…' : ''}</div>` : '',
+      opening ? `<div><span class="font-semibold">開場白：</span>${escapeHtml(opening.slice(0, 100))}${opening.length > 100 ? '…' : ''}</div>` : ''
+    ].filter(Boolean).join('');
+    box.classList.remove('hidden');
+  };
+  const clearSmartImportPreview = () => {
+    pendingSmartImportScript = null;
+    $('smartImportPreview')?.classList.add('hidden');
+  };
+
+  $('btnCopyImportPrompt')?.addEventListener('click', async () => {
+    const rawText = ($('inputSmartImportText')?.value || '').trim();
+    const promptText = buildExternalImportPrompt(rawText);
+    try {
+      await copyTextToClipboard(promptText);
+      showToast(rawText ? '已複製含原始設定的轉檔提示詞，可直接貼給外部 AI' : '已複製轉檔提示詞，請貼給外部 AI 並附上你的設定', 'success');
+    } catch {
+      showToast('複製失敗，請確認瀏覽器剪貼簿權限', 'warn');
+    }
+  });
+
+  $('btnSmartImportJson')?.addEventListener('click', () => {
+    const rawText = ($('inputSmartImportText')?.value || '').trim();
+    if (!rawText) { showToast('請先貼上外部 AI 產生的 JSON 內容', 'warn'); return; }
+    try {
+      const parsed = extractJsonFromAiReply(rawText);
+      const scriptObj = convertParsedImportToScript(parsed);
+      renderSmartImportPreview(scriptObj);
+      showToast('已讀取 JSON，請確認預覽後點「確認匯入為新劇本」', 'success');
+    } catch (err) {
+      showToast(`JSON 解析失敗：${err.message}`, 'error');
+    }
+  });
+
+  $('btnSmartImportAi')?.addEventListener('click', async () => {
+    const rawText = ($('inputSmartImportText')?.value || '').trim();
+    if (!rawText) { showToast('請先貼上要轉換的劇本或人物設定文字', 'warn'); return; }
+    if (appState.aiConfig.provider === 'mock') {
+      showToast('目前為模擬模式，請先設定真實 AI 金鑰，或改用「複製外部轉檔提示詞」', 'warn');
+      return;
+    }
+    const btn = $('btnSmartImportAi');
+    if (btn) btn.disabled = true;
+    showToast('正在請 AI 解析設定並轉成標準劇本格式...', 'info');
+    try {
+      const prompt = buildInternalImportPrompt(rawText);
+      const rawReply = await requestSingleTurnPrompt(prompt, 'AI 轉檔匯入劇本', 0.3);
+      const parsed = extractJsonFromAiReply(rawReply);
+      const scriptObj = convertParsedImportToScript(parsed);
+      renderSmartImportPreview(scriptObj);
+      showToast('AI 轉檔完成，請確認預覽後匯入', 'success');
+    } catch (err) {
+      showToast(`AI 解析失敗：${err?.message || '請稍後再試'}`, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  $('btnCancelSmartImport')?.addEventListener('click', () => {
+    clearSmartImportPreview();
+  });
+
+  $('btnConfirmSmartImport')?.addEventListener('click', () => {
+    if (!pendingSmartImportScript) return;
+    const imported = pendingSmartImportScript;
+    abortActiveGeneration();
+    appState.scripts.unshift(imported);
+    appState.activeScriptId = imported.id;
+    saveState();
+    clearSmartImportPreview();
+    if ($('inputSmartImportText')) $('inputSmartImportText').value = '';
+    renderAll();
+    renderScriptManagerList();
+    closeModal('modalScriptManager');
+    showToast(`已匯入新劇本：${imported.title}`, 'success');
   });
 
   // Cloud Sync (GitHub Secret Gist)

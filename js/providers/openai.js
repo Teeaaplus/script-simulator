@@ -5,6 +5,26 @@ import { createApiError, createStreamError } from './error-utils.js';
 import { createStreamGuard, readSseStream, recoverAbortedOrThrow, fetchWithRateLimitRetry } from './stream-utils.js';
 import { isGroqBaseUrl, callRealGroq } from './groq.js';
 
+export function resolveOpenaiReasoningEffort(model, thinkingLevel, { isGroq = false } = {}) {
+  const level = String(thinkingLevel || '').trim().toLowerCase();
+  if (!level || level === 'auto') return null;
+  const m = String(model || '').trim().toLowerCase();
+  if (!m) return null;
+  if (isGroq) {
+    if (/(?:^|\/)gpt-oss-/i.test(m)) {
+      return ['low', 'medium', 'high'].includes(level) ? level : null;
+    }
+    if (/(?:^|\/)qwen3/i.test(m)) {
+      return level === 'low' ? null : 'default';
+    }
+    return null;
+  }
+  if (/(?:^|\/)(?:o[134](?:-|$)|gpt-5|gpt-6|gpt-oss-)/i.test(m)) {
+    return ['low', 'medium', 'high'].includes(level) ? level : null;
+  }
+  return null;
+}
+
 export async function callRealOpenAI(script, overrides = {}, { updateStreamingDraft = () => {} } = {}) {
   const cfg = appState.aiConfig;
   const baseUrl = (overrides.baseUrl || cfg.baseUrl || 'https://api.openai.com/v1').trim().replace(/\/+$/, '');
@@ -38,29 +58,48 @@ export async function callRealOpenAI(script, overrides = {}, { updateStreamingDr
   let reasoning = '';
   let resolvedModel = '';
 
-  try {
-    const res = await fetchWithRateLimitRetry(
-      () => fetch(`${baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: apiKey ? { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` } : { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, messages: msgs, temperature: Number(cfg.temperature) || 0.8, stream: true }),
-        signal: guard.signal
-      }),
-      {
-        maxRetries: 2,
-        signal: guard.signal,
-        onRetry: ({ attempt, maxRetries, status, delayMs }) => {
-          guard.resetTimeout();
-          updateStreamingDraft({
-            model,
-            statusText: `${providerLabel} 暫時限流 (${status})，${(delayMs / 1000).toFixed(1)} 秒後自動重試 (${attempt}/${maxRetries})...`
-          });
-        }
+  const reasoningEffort = !overrides.providerKey
+    ? resolveOpenaiReasoningEffort(model, cfg.thinkingLevel, { isGroq: false })
+    : null;
+  const buildReqBody = (includeReasoning) => {
+    const payload = { model, messages: msgs, temperature: Number(cfg.temperature) || 0.8, stream: true };
+    if (includeReasoning && reasoningEffort) payload.reasoning_effort = reasoningEffort;
+    return JSON.stringify(payload);
+  };
+  const sendRequest = (includeReasoning) => fetchWithRateLimitRetry(
+    () => fetch(`${baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: apiKey ? { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` } : { 'Content-Type': 'application/json' },
+      body: buildReqBody(includeReasoning),
+      signal: guard.signal
+    }),
+    {
+      maxRetries: 2,
+      signal: guard.signal,
+      onRetry: ({ attempt, maxRetries, status, delayMs }) => {
+        guard.resetTimeout();
+        updateStreamingDraft({
+          model,
+          statusText: `${providerLabel} 暫時限流 (${status})，${(delayMs / 1000).toFixed(1)} 秒後自動重試 (${attempt}/${maxRetries})...`
+        });
       }
-    );
+    }
+  );
+
+  try {
+    let res = await sendRequest(true);
 
     if (!res.ok) {
-      throw createApiError(`${providerLabel} API 錯誤`, res.status, await res.text().catch(() => ''), { model });
+      const errText = await res.text().catch(() => '');
+      if (res.status === 400 && reasoningEffort && /reasoning_effort|unsupported/i.test(errText)) {
+        guard.resetTimeout();
+        res = await sendRequest(false);
+        if (!res.ok) {
+          throw createApiError(`${providerLabel} API 錯誤`, res.status, await res.text().catch(() => ''), { model });
+        }
+      } else {
+        throw createApiError(`${providerLabel} API 錯誤`, res.status, errText, { model });
+      }
     }
 
     if ((res.headers.get('content-type') || '').includes('text/event-stream') && res.body) {
