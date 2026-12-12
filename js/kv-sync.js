@@ -8,7 +8,7 @@ import { buildCloudPayload, parseCloudPayload } from './cloud-sync.js';
 
 // Paste your deployed save-sync Cloudflare Worker URL here
 // (e.g. 'https://save-sync.ragnarune-online.workers.dev').
-export const KV_SYNC_ENDPOINT = '';
+export const KV_SYNC_ENDPOINT = 'https://save-sync.ragnarune-online.workers.dev';
 
 export const KV_SYNC_TTL_DAYS = 90;
 export const KV_SYNC_MAX_BYTES = 1500 * 1024; // 1.5 MB ciphertext envelope limit
