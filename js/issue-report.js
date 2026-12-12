@@ -5,7 +5,7 @@ export const GITHUB_REPO_SLUG = 'Teeaaplus/script-simulator';
 
 // Paste your deployed Cloudflare Worker URL here (e.g. 'https://script-sim-issues.your-name.workers.dev').
 // Leave empty ('') to automatically fall back to opening a pre-filled GitHub Issue page (Mode B).
-export const ISSUE_REPORT_ENDPOINT = 'https://issue-proxy.ragnarune-online.workers.dev'';
+export const ISSUE_REPORT_ENDPOINT = 'https://issue-proxy.ragnarune-online.workers.dev';
 
 export const ISSUE_CATEGORIES = {
   bug: { label: 'Bug 錯誤', prefix: '[Bug]', githubLabel: 'bug' },
