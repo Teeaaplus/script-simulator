@@ -48,11 +48,41 @@ export function closeModal(id) {
   if (id === 'modalAiSettings') closeModelGuidePopover();
 }
 
-export function openConfirm(title, message, onConfirm) {
+export function openConfirm(title, message, onConfirmOrLabel) {
+  if (typeof runtime.confirmCancelResolver === 'function') {
+    const prevCancel = runtime.confirmCancelResolver;
+    runtime.confirmCancelResolver = null;
+    prevCancel();
+  }
   $('confirmTitle').textContent = title;
   $('confirmMessage').textContent = message;
-  runtime.confirmCallback = onConfirm;
-  openModal('modalConfirm');
+  const okBtn = $('btnConfirmOk');
+
+  if (typeof onConfirmOrLabel === 'function') {
+    if (okBtn) okBtn.textContent = '確認';
+    runtime.confirmCallback = onConfirmOrLabel;
+    runtime.confirmCancelResolver = null;
+    openModal('modalConfirm');
+    return;
+  }
+
+  if (okBtn) {
+    okBtn.textContent = (typeof onConfirmOrLabel === 'string' && onConfirmOrLabel.trim())
+      ? onConfirmOrLabel.trim()
+      : '確認';
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      runtime.confirmCancelResolver = null;
+      resolve(val);
+    };
+    runtime.confirmCallback = () => finish(true);
+    runtime.confirmCancelResolver = () => finish(false);
+    openModal('modalConfirm');
+  });
 }
 
 // Lucide 改由 js/vendor/lucide.min.js 本地載入，不再依賴 CDN；但檔案若被刪或
@@ -62,9 +92,16 @@ export function refreshIcons() {
   if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
 }
 
-export function closeConfirm() {
+export function closeConfirm(accepted = false) {
   closeModal('modalConfirm');
   runtime.confirmCallback = null;
+  const okBtn = $('btnConfirmOk');
+  if (okBtn) okBtn.textContent = '確認';
+  const cancelResolver = runtime.confirmCancelResolver;
+  runtime.confirmCancelResolver = null;
+  if (!accepted && typeof cancelResolver === 'function') {
+    cancelResolver();
+  }
 }
 
 export function openQuickClueModal(initialText = '') {

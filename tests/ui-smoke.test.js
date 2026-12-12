@@ -1,3 +1,5 @@
+import { webcrypto } from 'node:crypto';
+if (!globalThis.crypto?.subtle) { Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true }); }
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -238,5 +240,89 @@ test('btnThemeToggle remembers last light/dark presets and character cards rende
     globalThis.window = prevWin;
     globalThis.lucide = prevLucide;
     globalThis.requestAnimationFrame = prevRaf;
+  }
+});
+
+test('openConfirm supports Promise mode and btnGenerateKvSyncCode runs full 3-step confirmation before overwriting', async () => {
+  const { doc, makeEl } = createDomMock();
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const prevLucide = globalThis.lucide;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevSession = globalThis.sessionStorage;
+  const prevLocal = globalThis.localStorage;
+
+  const makeStore = () => {
+    const m = new Map();
+    return {
+      getItem: (k) => (m.has(k) ? m.get(k) : null),
+      setItem: (k, v) => m.set(k, String(v)),
+      removeItem: (k) => m.delete(k),
+      clear: () => m.clear()
+    };
+  };
+
+  globalThis.document = doc;
+  globalThis.window = {
+    addEventListener: () => {},
+    innerWidth: 1280,
+    innerHeight: 800,
+    matchMedia: () => ({ matches: false })
+  };
+  globalThis.lucide = { createIcons: () => {} };
+  globalThis.requestAnimationFrame = (cb) => { cb(); return 0; };
+  globalThis.sessionStorage = makeStore();
+  globalThis.localStorage = makeStore();
+
+  try {
+    const { bindEvents } = await import('../js/ui/bindings.js');
+    bindEvents();
+
+    const codeInput = makeEl('inputKvSyncCode');
+    const genBtn = makeEl('btnGenerateKvSyncCode');
+    const okBtn = makeEl('btnConfirmOk');
+    const cancelBtn = makeEl('btnConfirmCancel');
+    const titleEl = makeEl('confirmTitle');
+
+    const originalCode = 'ss1.existingcode123456.secretkey123456';
+    codeInput.value = originalCode;
+
+    // Case 1: Cancel on step 2 keeps originalCode
+    genBtn.click();
+    await Promise.resolve();
+    assert.match(titleEl.textContent, /1 \/ 3/);
+    assert.match(okBtn.textContent, /1\/3/);
+    okBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.match(titleEl.textContent, /2 \/ 3/);
+    assert.match(okBtn.textContent, /2\/3/);
+    cancelBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(codeInput.value, originalCode);
+    assert.equal(okBtn.textContent, '確認');
+
+    // Case 2: Confirm all 3 steps generates a brand-new sync code
+    genBtn.click();
+    await Promise.resolve();
+    assert.match(titleEl.textContent, /1 \/ 3/);
+    okBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.match(titleEl.textContent, /2 \/ 3/);
+    okBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.match(titleEl.textContent, /3 \/ 3/);
+    assert.match(okBtn.textContent, /3\/3/);
+    okBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.notEqual(codeInput.value, originalCode);
+    assert.match(codeInput.value, /^ss1\./);
+    assert.equal(okBtn.textContent, '確認');
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+    globalThis.lucide = prevLucide;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.sessionStorage = prevSession;
+    globalThis.localStorage = prevLocal;
   }
 });

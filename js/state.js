@@ -349,6 +349,7 @@ export const runtime = {
   streamingDraft: null, // { thinking, content, model, statusText }
   editingMessageId: null,
   confirmCallback: null,
+  confirmCancelResolver: null,
   lastQuotaWarnAt: 0
 };
 

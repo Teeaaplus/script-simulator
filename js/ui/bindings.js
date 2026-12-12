@@ -2423,10 +2423,10 @@ export function bindEvents() {
   });
 
   // Confirm dialog buttons
-  $('btnConfirmCancel').addEventListener('click', closeConfirm);
+  $('btnConfirmCancel').addEventListener('click', () => closeConfirm(false));
   $('btnConfirmOk').addEventListener('click', () => {
     const cb = runtime.confirmCallback;
-    closeConfirm();
+    closeConfirm(true);
     cb?.();
   });
 }
