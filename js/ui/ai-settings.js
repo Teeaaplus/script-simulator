@@ -56,16 +56,26 @@ export const PROVIDER_META = {
   }
 };
 
+export function syncQuickModelSelection() {
+  const curModel = ($('inputApiModel')?.value || '').trim();
+  ['geminiQuickModels', 'openaiQuickModels', 'groqQuickModels', 'claudeQuickModels', 'xaiQuickModels'].forEach(id => {
+    const wrap = $(id);
+    if (!wrap) return;
+    wrap.querySelectorAll('[data-pick-model]').forEach(btn => {
+      const active = curModel !== '' && btn.dataset.pickModel === curModel;
+      btn.classList.toggle('is-selected', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  });
+}
+
 export function renderGroqQuickModelPills(models = GROQ_CURATED_FALLBACKS) {
   const wrap = $('groqQuickModelPills');
   if (!wrap) return;
   const list = Array.isArray(models) && models.length > 0 ? models : GROQ_CURATED_FALLBACKS;
-  wrap.innerHTML = list.slice(0, 6).map((m, i) => `
-    <button type="button" data-pick-model="${escapeHtml(m)}" class="px-2 py-0.5 rounded-md text-[11px] font-mono ${
-      i === 0
-        ? 'bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/35'
-        : 'bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
-    } transition">${escapeHtml(m)}</button>
+  const curModel = ($('inputApiModel')?.value || '').trim();
+  wrap.innerHTML = list.slice(0, 6).map(m => `
+    <button type="button" data-pick-model="${escapeHtml(m)}" class="ai-quick-pill ${curModel === m ? 'is-selected' : ''}" aria-pressed="${curModel === m ? 'true' : 'false'}"><span class="truncate">${escapeHtml(m)}</span></button>
   `).join('');
 }
 
@@ -132,8 +142,8 @@ export function renderOpenaiQuickModelPills(endpointKey) {
   if (labelEl) labelEl.textContent = spec.label;
   const curModel = ($('inputApiModel')?.value || '').trim();
   wrap.innerHTML = spec.models.map(item => `
-    <button type="button" data-pick-model="${escapeHtml(item.id)}"${item.url ? ` data-pick-url="${escapeHtml(item.url)}"` : ''} class="ai-quick-pill ${item.tone || ''} ${curModel === item.id ? 'is-selected' : ''}">
-      <span>${escapeHtml(item.id)}</span>${item.tag ? `<span class="ai-pill-tag"><span>${escapeHtml(item.tag)}</span></span>` : ''}
+    <button type="button" data-pick-model="${escapeHtml(item.id)}"${item.url ? ` data-pick-url="${escapeHtml(item.url)}"` : ''} class="ai-quick-pill ${curModel === item.id ? 'is-selected' : ''}" aria-pressed="${curModel === item.id ? 'true' : 'false'}">
+      <span class="truncate">${escapeHtml(item.id)}</span>
     </button>
   `).join('');
 }
@@ -169,6 +179,7 @@ export function syncOpenaiEndpointUi() {
   } else if (aiDraft.provider === 'openai' && !isGroq) {
     renderOpenaiQuickModelPills(endpointKey);
   }
+  syncQuickModelSelection();
 
   document.querySelectorAll('#openaiPresetsWrap [data-preset-key]').forEach(btn => {
     btn.classList.toggle('is-active', btn.dataset.presetKey === endpointKey);

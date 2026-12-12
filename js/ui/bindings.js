@@ -154,7 +154,7 @@ import {
   aiDraft,
   renderGroqQuickModelPills,
   renderApiKeyStatusBadge,
-  syncOpenaiEndpointUi,
+  syncOpenaiEndpointUi, syncQuickModelSelection,
   switchOpenaiBaseUrlInModal,
   applySmartApiKeyInModal,
   openAiSettingsModal,
@@ -397,6 +397,22 @@ export function bindEvents() {
     showToast('已套用空白劇本範例設定，可直接開始推演', 'success');
   });
   bindPlotField('inputStyleRules', 'styleRules');
+  $('btnInsertNoGodmodeRule')?.addEventListener('click', () => {
+    const el = $('inputStyleRules');
+    if (!el) return;
+    const rule = '【嚴格玩家主控規則】絕對禁止代替主角說話、做出任何未經玩家輸入的動作或決定；當劇情推進到需要主角回應或選擇時，請停在對手戲角色或場景反應，將發言與行動權交給玩家。';
+    const current = el.value.trim();
+    if (current.includes('嚴格玩家主控規則') || current.includes('絕對禁止代替主角說話')) {
+      showToast('敘事風格與規則中已包含嚴禁代操主角規則', 'info');
+      return;
+    }
+    el.value = current ? `${current}\n${rule}` : rule;
+    const s = getActiveScript();
+    s.styleRules = el.value;
+    syncActiveActFromScript(s);
+    scheduleSave(true);
+    showToast('已加入「嚴格玩家主控規則」，建議同步清除前文 AI 代操片段', 'success');
+  });
   $('inputStorySummary').addEventListener('input', (e) => {
     const s = getActiveScript();
     const activePage = getActiveSummaryPage(s);
@@ -1548,10 +1564,13 @@ export function bindEvents() {
         if (aiDraft.provider === 'openai') {
           aiDraft.modelsByBaseUrl[aiDraft.openaiBaseUrl] = btn.dataset.pickModel;
           syncOpenaiEndpointUi();
+        } else {
+          syncQuickModelSelection();
         }
       }
     });
   });
+  $('inputApiModel')?.addEventListener('input', () => syncQuickModelSelection());
   $('btnDiscoverGroqModels')?.addEventListener('click', async () => {
     const key = $('inputApiKey').value.trim();
     const baseUrl = ($('inputApiBaseUrl').value.trim() || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
@@ -2050,9 +2069,32 @@ export function bindEvents() {
   $('togglePersistKvSyncCode')?.addEventListener('change', () => { syncKvInputsToState(); saveState(); });
   $('toggleKvSyncAck')?.addEventListener('change', () => { syncKvInputsToState(); saveState(); });
 
-  $('btnGenerateKvSyncCode')?.addEventListener('click', () => {
+  $('btnGenerateKvSyncCode')?.addEventListener('click', async () => {
     const codeEl = $('inputKvSyncCode');
     const ackEl = $('toggleKvSyncAck');
+    const existingCode = (codeEl?.value || '').trim();
+    if (existingCode) {
+      const step1 = await openConfirm(
+        '確認產生新同步碼（1 / 3）',
+        '目前輸入框已有同步碼。產生新同步碼會直接覆蓋目前欄位，且新同步碼無法找回舊同步碼的雲端存檔。確定要繼續嗎？',
+        '了解風險，繼續（1/3）'
+      );
+      if (!step1) return;
+
+      const step2 = await openConfirm(
+        '確認已備份舊同步碼（2 / 3）',
+        '你確定已經將原本的同步碼複製並妥善保存到備忘錄或密碼管理器了嗎？一旦覆蓋且未備份，舊雲端存檔將永久無法取回。',
+        '我已備份舊碼（2/3）'
+      );
+      if (!step2) return;
+
+      const step3 = await openConfirm(
+        '最後確認替換同步碼（3 / 3）',
+        '這是最後一次確認：按下後將立刻產生全新的同步碼並覆蓋目前欄位。確定執行嗎？',
+        '確定產生新同步碼（3/3）'
+      );
+      if (!step3) return;
+    }
     try {
       const nextCode = generateSyncCode();
       if (codeEl) {

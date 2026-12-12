@@ -33,3 +33,31 @@ test('header brand badge is visible without uncompiled sm:flex and scriptSelecto
   assert.match(css, /\.header-brand\s*\{\s*display:\s*flex;/);
   assert.match(css, /#scriptSelector\s*\{[^}]*text-align:\s*center;[^}]*text-align-last:\s*center;/);
 });
+
+test('script manager action grid, unified AI quick model grid, anti-godmoding tip, and 3-step sync code confirmation', () => {
+  const aiSettingsSrc = fs.readFileSync(new URL('../js/ui/ai-settings.js', import.meta.url), 'utf8');
+  const bindingsSrc = fs.readFileSync(new URL('../js/ui/bindings.js', import.meta.url), 'utf8');
+
+  // Script Manager action grid & mobile summary no-wrap
+  assert.match(html, /class="script-manager-actions-grid"/);
+  assert.match(html, /class="script-action-btn/);
+  assert.match(html, /class="script-manager-export-opt\b/);
+  assert.match(css, /\.script-manager-actions-grid\s*\{/);
+  assert.match(css, /\.script-action-btn\s*\{/);
+
+  // Unified AI Settings quick models grid & active state sync
+  assert.match(html, /class="[^"]*\bai-quick-models-block\b/);
+  assert.match(html, /class="ai-quick-models-grid"/);
+  assert.match(css, /\.ai-quick-pill\.is-selected\s*\{/);
+  assert.match(aiSettingsSrc, /export function syncQuickModelSelection/);
+
+  // Anti-godmoding tip & one-click button
+  assert.match(html, /id="btnInsertNoGodmodeRule"/);
+  assert.match(bindingsSrc, /btnInsertNoGodmodeRule/);
+  assert.match(bindingsSrc, /嚴格玩家主控規則/);
+
+  // Triple confirmation when overwriting existing sync code
+  assert.match(bindingsSrc, /確認產生新同步碼（1 \/ 3）/);
+  assert.match(bindingsSrc, /確認已備份舊同步碼（2 \/ 3）/);
+  assert.match(bindingsSrc, /最後確認替換同步碼（3 \/ 3）/);
+});

@@ -178,8 +178,12 @@
                 <textarea id="inputWorldview" rows="5" placeholder="描述時代背景、核心衝突、隱藏真相..." class="ui-input w-full border rounded-lg px-3 py-2 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-y"></textarea>
               </div>
               <div>
-                <label for="inputStyleRules" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">敘事風格與 AI 規則</label>
+                <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
+                  <label for="inputStyleRules" class="block text-xs font-medium text-slate-500 dark:text-slate-400">敘事風格與 AI 規則</label>
+                  <button type="button" id="btnInsertNoGodmodeRule" class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline transition" title="在敘事規則加入嚴格玩家主控指令，避免 AI 代替主角說話或動作">+ 嚴禁代操主角</button>
+                </div>
                 <textarea id="inputStyleRules" rows="3" placeholder="例如：第三人稱沉浸敘事、注重環境光影與心理細節、每輪結尾保留懸念..." class="ui-input w-full border rounded-lg px-3 py-2 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-y"></textarea>
+                <p class="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">不想讓 AI 代替主角說話或動作？請將限制寫在此欄（寫在角色性格欄易被系統提示覆蓋），並順手刪掉前文已代操的句子。</p>
               </div>
             </div>
           </details>
@@ -657,41 +661,57 @@
             </div>
           </div>
 
-          <div id="geminiQuickModels" class="hidden flex-wrap items-center gap-1.5">
-            <span class="text-[11px] text-slate-400">快速選取：</span>
-            <button type="button" data-pick-model="gemini-3.5-flash-lite" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-emerald-50 dark:bg-emerald-500/20 hover:bg-emerald-100 dark:hover:bg-emerald-500/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/40 transition">gemini-3.5-flash-lite</button>
-            <button type="button" data-pick-model="gemini-3.6-flash" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-3.6-flash</button>
-            <button type="button" data-pick-model="gemini-flash-latest" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/40 transition">gemini-flash-latest</button>
-            <button type="button" data-pick-model="gemini-3.8-flash" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-3.8-flash</button>
-            <button type="button" data-pick-model="gemini-4-hydrogen" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-4-hydrogen</button>
-            <button type="button" data-pick-model="gemini-4-neon" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">gemini-4-neon</button>
+          <div id="geminiQuickModels" class="hidden ai-quick-models-block">
+            <div class="ai-quick-models-header">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">快速選取</span>
+            </div>
+            <div class="ai-quick-models-grid">
+              <button type="button" data-pick-model="gemini-3.5-flash-lite" class="ai-quick-pill"><span class="truncate">gemini-3.5-flash-lite</span></button>
+              <button type="button" data-pick-model="gemini-3.6-flash" class="ai-quick-pill"><span class="truncate">gemini-3.6-flash</span></button>
+              <button type="button" data-pick-model="gemini-flash-latest" class="ai-quick-pill"><span class="truncate">gemini-flash-latest</span></button>
+              <button type="button" data-pick-model="gemini-3.8-flash" class="ai-quick-pill"><span class="truncate">gemini-3.8-flash</span></button>
+              <button type="button" data-pick-model="gemini-4-hydrogen" class="ai-quick-pill"><span class="truncate">gemini-4-hydrogen</span></button>
+              <button type="button" data-pick-model="gemini-4-neon" class="ai-quick-pill"><span class="truncate">gemini-4-neon</span></button>
+            </div>
           </div>
 
-          <div id="openaiQuickModels" class="hidden flex-wrap items-center gap-1.5">
-            <span id="openaiQuickModelsLabel" class="text-[11px] text-slate-400 shrink-0">快速選取：</span>
-            <div id="openaiQuickModelPills" class="flex flex-wrap items-center gap-1.5"></div>
+          <div id="openaiQuickModels" class="hidden ai-quick-models-block">
+            <div class="ai-quick-models-header">
+              <span id="openaiQuickModelsLabel" class="text-xs font-medium text-slate-500 dark:text-slate-400">快速選取</span>
+            </div>
+            <div id="openaiQuickModelPills" class="ai-quick-models-grid"></div>
           </div>
 
-          <div id="groqQuickModels" class="hidden flex-wrap items-center gap-1.5">
-            <span class="text-[11px] text-slate-400">Groq 高能力模型：</span>
-            <div id="groqQuickModelPills" class="flex flex-wrap items-center gap-1.5"></div>
-            <button type="button" id="btnDiscoverGroqModels" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/35 transition inline-flex items-center gap-1" title="使用上方同一把 Groq Key 查詢帳號目前可用模型（自動過濾低階與非對話模型）">
-              <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-              <span>查詢可用模型</span>
-            </button>
+          <div id="groqQuickModels" class="hidden ai-quick-models-block">
+            <div class="ai-quick-models-header">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Groq 高能力模型</span>
+              <button type="button" id="btnDiscoverGroqModels" class="text-[11px] font-medium text-amber-700 dark:text-amber-300 hover:underline transition inline-flex items-center gap-1" title="使用上方同一把 Groq Key 查詢帳號目前可用模型（自動過濾低階與非對話模型）">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                <span>查詢可用模型</span>
+              </button>
+            </div>
+            <div id="groqQuickModelPills" class="ai-quick-models-grid"></div>
           </div>
 
-          <div id="claudeQuickModels" class="hidden flex-wrap items-center gap-1.5">
-            <span class="text-[11px] text-slate-400">快速選取：</span>
-            <button type="button" data-pick-model="claude-sonnet-5-5" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-orange-50 dark:bg-orange-500/20 hover:bg-orange-100 dark:hover:bg-orange-500/30 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-500/40 transition">claude-sonnet-5-5</button>
-            <button type="button" data-pick-model="claude-haiku-5-5" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-orange-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">claude-haiku-5-5</button>
-            <button type="button" data-pick-model="claude-opus-5-5" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-orange-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">claude-opus-5-5</button>
+          <div id="claudeQuickModels" class="hidden ai-quick-models-block">
+            <div class="ai-quick-models-header">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">快速選取</span>
+            </div>
+            <div class="ai-quick-models-grid">
+              <button type="button" data-pick-model="claude-sonnet-5-5" class="ai-quick-pill"><span class="truncate">claude-sonnet-5-5</span></button>
+              <button type="button" data-pick-model="claude-haiku-5-5" class="ai-quick-pill"><span class="truncate">claude-haiku-5-5</span></button>
+              <button type="button" data-pick-model="claude-opus-5-5" class="ai-quick-pill"><span class="truncate">claude-opus-5-5</span></button>
+            </div>
           </div>
 
-          <div id="xaiQuickModels" class="hidden flex-wrap items-center gap-1.5">
-            <span class="text-[11px] text-slate-400">快速選取：</span>
-            <button type="button" data-pick-model="grok-4.3" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-sky-50 dark:bg-sky-500/20 hover:bg-sky-100 dark:hover:bg-sky-500/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/40 transition">grok-4.3</button>
-            <button type="button" data-pick-model="grok-4.7" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">grok-4.7</button>
+          <div id="xaiQuickModels" class="hidden ai-quick-models-block">
+            <div class="ai-quick-models-header">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">快速選取</span>
+            </div>
+            <div class="ai-quick-models-grid">
+              <button type="button" data-pick-model="grok-4.3" class="ai-quick-pill"><span class="truncate">grok-4.3</span></button>
+              <button type="button" data-pick-model="grok-4.7" class="ai-quick-pill"><span class="truncate">grok-4.7</span></button>
+            </div>
           </div>
         </div>
 
@@ -812,42 +832,48 @@
           </div>
         </div>
 
-        <div class="space-y-2">
-          <div class="flex flex-wrap gap-2">
-            <button id="btnNewBlankScript" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i> 建立空白劇本
+        <div class="space-y-2.5">
+          <div class="script-manager-actions-grid">
+            <button id="btnNewBlankScript" class="btn-accent script-action-btn script-action-primary">
+              <i data-lucide="plus" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">建立空白劇本</span>
             </button>
-            <button id="btnDuplicateScript" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition">
-              <i data-lucide="copy" class="w-3.5 h-3.5"></i> 複製目前劇本
+            <button id="btnDuplicateScript" class="script-action-btn">
+              <i data-lucide="copy" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">複製目前劇本</span>
             </button>
-            <button id="btnExportScript" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition">
-              <i data-lucide="download" class="w-3.5 h-3.5"></i> 匯出 JSON
+            <button id="btnExportMarkdown" class="script-action-btn">
+              <i data-lucide="file-text" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">匯出小說 .md</span>
             </button>
-            <button id="btnExportMarkdown" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-medium transition">
-              <i data-lucide="file-text" class="w-3.5 h-3.5"></i> 匯出小說 .md
+            <button id="btnExportScript" class="script-action-btn">
+              <i data-lucide="download" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">匯出 JSON</span>
             </button>
-            <button id="btnBackupAllScripts" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition">
-              <i data-lucide="archive" class="w-3.5 h-3.5"></i> 全劇本打包備份
+            <button id="btnBackupAllScripts" class="script-action-btn">
+              <i data-lucide="archive" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">全劇本打包備份</span>
             </button>
-            <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium transition cursor-pointer">
-              <i data-lucide="upload" class="w-3.5 h-3.5"></i> 匯入 / 還原 JSON
+            <label class="script-action-btn cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">匯入 / 還原 JSON</span>
               <input id="inputImportScript" type="file" accept=".json,application/json" class="hidden" />
             </label>
           </div>
-          <label class="inline-flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">
-            <input id="toggleExportIncludeThinking" type="checkbox" class="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" />
-            <span>匯出小說含思考/導演指令</span>
+          <label class="script-manager-export-opt inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 cursor-pointer select-none">
+            <input id="toggleExportIncludeThinking" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600 cursor-pointer" />
+            <span>匯出小說時包含思考與導演指令</span>
           </label>
         </div>
 
         <!-- Cloud Sync (Cloudflare Worker + KV Encrypted Sync Code) -->
         <details open id="kvCloudSyncFold" class="plot-fold p-3 rounded-xl bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700/70 space-y-2.5">
-          <summary class="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300 select-none">
-            <span class="flex items-center gap-1.5">
-              <i data-lucide="chevron-right" class="fold-chevron w-3.5 h-3.5"></i>
-              <span>雲端存檔（簡易同步碼・免帳號）</span>
+          <summary class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300 select-none">
+            <span class="flex items-center gap-1.5 min-w-0">
+              <i data-lucide="chevron-right" class="fold-chevron w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">雲端存檔（免帳號同步碼）</span>
             </span>
-            <span class="text-[10px] font-normal text-slate-400">端對端加密・90 天自動清除</span>
+            <span class="text-[11px] font-normal text-slate-400 whitespace-nowrap shrink-0">端對端加密・90 天清除</span>
           </summary>
           <div class="pt-1 space-y-2.5">
             <div class="kv-sync-warning-box rounded-xl border p-2.5 space-y-1 text-[11px] leading-relaxed" role="note">
