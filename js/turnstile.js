@@ -3,7 +3,7 @@
 // 1. In Cloudflare Dashboard -> Turnstile -> Add widget (Managed mode recommended).
 //    Add hostnames: teeaaplus.github.io (and localhost if testing locally).
 // 2. Paste the public Site Key below. Leave empty ('') to keep Turnstile disabled.
-export const TURNSTILE_SITE_KEY = '';
+export const TURNSTILE_SITE_KEY = '0x4AAAAAAGr7VdyIPRgrogQw';
 
 const TURNSTILE_SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 let scriptLoadPromise = null;
