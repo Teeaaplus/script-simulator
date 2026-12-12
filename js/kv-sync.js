@@ -11,6 +11,25 @@ import { buildCloudPayload, parseCloudPayload } from './cloud-sync.js';
 export const KV_SYNC_ENDPOINT = 'https://save-sync.ragnarune-online.workers.dev';
 
 export const KV_SYNC_TTL_DAYS = 90;
+export function getKvSyncExpiryInfo(updatedAt, ttlDays = KV_SYNC_TTL_DAYS, nowMs = Date.now()) {
+  const ts = Date.parse(String(updatedAt || '').trim());
+  if (!Number.isFinite(ts)) return null;
+  const safeTtlDays = Math.max(1, Number(ttlDays) || KV_SYNC_TTL_DAYS);
+  const expiresMs = ts + safeTtlDays * 24 * 60 * 60 * 1000;
+  const diffMs = expiresMs - nowMs;
+  const remainingDays = diffMs <= 0 ? 0 : Math.ceil(diffMs / (24 * 60 * 60 * 1000));
+  const expDate = new Date(expiresMs);
+  const pad = (n) => String(n).padStart(2, '0');
+  const expiresDateLabel = `${expDate.getFullYear()}/${pad(expDate.getMonth() + 1)}/${pad(expDate.getDate())}`;
+  return {
+    expiresAtIso: expDate.toISOString(),
+    expiresDateLabel,
+    remainingDays,
+    isExpiringSoon: remainingDays > 0 && remainingDays <= 14,
+    isExpired: remainingDays <= 0
+  };
+}
+
 export const KV_SYNC_MAX_BYTES = 5 * 1024 * 1024; // 5 MB ciphertext envelope limit
 
 const SYNC_CODE_PREFIX = 'ss1';

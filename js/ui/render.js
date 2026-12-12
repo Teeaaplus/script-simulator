@@ -1,4 +1,4 @@
-import { KV_SYNC_ENDPOINT } from '../kv-sync.js';
+import { KV_SYNC_ENDPOINT, getKvSyncExpiryInfo } from '../kv-sync.js';
 // Rendering: theme/UI prefs, all render* functions, cloud-sync UI,
 // the cloud pull modal, and switching the active script.
 import {
@@ -312,7 +312,70 @@ export function renderActsBar() {
     `;
   }).join('');
   bar.innerHTML = `${pillsHtml}<button id="btnOpenNewAct" type="button" class="act-add-btn" title="開啟新一幕（切斷舊上下文，大幅減少 Token）"><i data-lucide="plus" class="w-3 h-3"></i><span>新一幕</span></button>`;
+  const activeIdx = Math.max(0, acts.findIndex(a => a.id === s.activeActId));
+  const menuBtn = $('btnActsMenuToggle');
+  const countBadge = $('actsCountBadge');
+  if (menuBtn) {
+    menuBtn.classList.toggle('hidden', acts.length < 2);
+  }
+  if (countBadge) {
+    countBadge.textContent = `${activeIdx + 1}/${acts.length}`;
+  }
+  const activePill = bar.querySelector('.act-pill-wrap.is-active');
+  if (activePill && typeof activePill.scrollIntoView === 'function') {
+    activePill.scrollIntoView({ behavior: 'auto', inline: 'nearest', block: 'nearest' });
+  }
+  updateActsBarScrollState();
+  renderActsQuickMenu();
   renderNewActHint();
+}
+
+export function updateActsBarScrollState() {
+  const bar = $('actsTabBar');
+  const btnLeft = $('btnActsScrollLeft');
+  const btnRight = $('btnActsScrollRight');
+  if (!bar) return;
+  const maxScroll = Math.max(0, (bar.scrollWidth || 0) - (bar.clientWidth || 0));
+  const hasOverflow = maxScroll > 2;
+  const canLeft = hasOverflow && (bar.scrollLeft || 0) > 2;
+  const canRight = hasOverflow && (bar.scrollLeft || 0) < maxScroll - 2;
+  bar.classList.toggle('has-overflow-left', canLeft);
+  bar.classList.toggle('has-overflow-right', canRight);
+  if (btnLeft) {
+    btnLeft.classList.toggle('hidden', !hasOverflow);
+    btnLeft.disabled = !canLeft;
+  }
+  if (btnRight) {
+    btnRight.classList.toggle('hidden', !hasOverflow);
+    btnRight.disabled = !canRight;
+  }
+}
+
+export function renderActsQuickMenu() {
+  const popover = $('actsQuickMenuPopover');
+  const s = getActiveScript();
+  if (!popover || !s) return;
+  ensureScriptActs(s);
+  const acts = s.acts || [];
+  const rowsHtml = acts.map((act, idx) => {
+    const isActive = act.id === s.activeActId;
+    const msgCount = (act.messages || []).filter(m => m && !m.isError).length;
+    return `
+      <button type="button" role="option" aria-selected="${isActive ? 'true' : 'false'}" data-quick-switch-act="${escapeHtml(act.id)}" class="w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-2 transition ${isActive ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-semibold' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80'}">
+        <span class="min-w-0 truncate">${idx + 1}. ${escapeHtml(act.title)}</span>
+        <span class="text-[10px] tabular-nums text-slate-400 shrink-0">${msgCount} 則</span>
+      </button>
+    `;
+  }).join('');
+  popover.innerHTML = `
+    <div class="space-y-0.5">${rowsHtml}</div>
+    <div class="mt-1.5 pt-1.5 border-t border-slate-200 dark:border-slate-800">
+      <button type="button" data-quick-new-act="true" class="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 font-medium transition">
+        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+        <span>開啟新一幕</span>
+      </button>
+    </div>
+  `;
 }
 
 export const dismissedNewActHintAt = {};
@@ -878,6 +941,26 @@ export function renderCloudSyncSection() {
   if (kvPersistEl) kvPersistEl.checked = Boolean(appState.kvSync?.persistCode);
   if (kvAckEl) kvAckEl.checked = Boolean(appState.kvSync?.backupAcknowledged);
   if (kvSyncTextEl) kvSyncTextEl.textContent = `上次同步時間：${formatSyncTimestamp(appState.kvSync?.lastSyncedAt)}`;
+  const kvExpiryEl = $('kvSyncExpiryText');
+  if (kvExpiryEl) {
+    const expiry = getKvSyncExpiryInfo(appState.kvSync?.lastSyncedAt);
+    if (!expiry) {
+      kvExpiryEl.classList.add('hidden');
+      kvExpiryEl.textContent = '';
+    } else {
+      kvExpiryEl.classList.remove('hidden', 'text-slate-500', 'dark:text-slate-400', 'text-amber-600', 'dark:text-amber-400', 'text-rose-600', 'dark:text-rose-400');
+      if (expiry.isExpired) {
+        kvExpiryEl.classList.add('text-rose-600', 'dark:text-rose-400');
+        kvExpiryEl.textContent = `雲端存檔可能已超過 90 天自動清除（預計到期日：${expiry.expiresDateLabel}），請重新加密上傳。`;
+      } else if (expiry.isExpiringSoon) {
+        kvExpiryEl.classList.add('text-amber-600', 'dark:text-amber-400');
+        kvExpiryEl.textContent = `距離雲端自動清除僅剩 ${expiry.remainingDays} 天（預計 ${expiry.expiresDateLabel}），建議近期重新上傳續期。`;
+      } else {
+        kvExpiryEl.classList.add('text-slate-500', 'dark:text-slate-400');
+        kvExpiryEl.textContent = `距離 90 天自動清除還有 ${expiry.remainingDays} 天（預計 ${expiry.expiresDateLabel}）`;
+      }
+    }
+  }
   if (kvHintEl) kvHintEl.classList.toggle('hidden', Boolean(String(KV_SYNC_ENDPOINT || '').trim()));
 }
 

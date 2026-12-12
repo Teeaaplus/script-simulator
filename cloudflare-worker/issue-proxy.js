@@ -28,6 +28,7 @@ const CATEGORY_MAP = {
 const ipHits = new Map();
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_HITS = 5;
+const MAX_BODY_BYTES = 64 * 1024; // 64 KB
 
 function resolveCorsOrigin(origin) {
   if (!origin) return '';
@@ -108,9 +109,13 @@ export default {
       return new Response(JSON.stringify({ ok: false, error: '送出過於頻繁，請稍後再試。' }), { status: 429, headers });
     }
 
+    const rawText = await request.text();
+    if (new TextEncoder().encode(rawText).length > MAX_BODY_BYTES) {
+      return new Response(JSON.stringify({ ok: false, error: '請求內容過大（上限 64 KB）' }), { status: 413, headers });
+    }
     let payload;
     try {
-      payload = await request.json();
+      payload = JSON.parse(rawText);
     } catch {
       return new Response(JSON.stringify({ ok: false, error: 'Invalid JSON' }), { status: 400, headers });
     }

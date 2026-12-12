@@ -177,7 +177,7 @@ import {
   renderUiSettingsControls,
   renderAiStatusPill,
   renderScriptSelector,
-  renderActsBar,
+  renderActsBar, updateActsBarScrollState, renderActsQuickMenu,
   updateSummaryMemoryStatus,
   renderSummaryPagesSection,
   renderPlotTab,
@@ -649,6 +649,29 @@ export function bindEvents() {
     $('newActHintBar')?.classList.add('hidden');
   });
 
+  const performSwitchAct = (targetId) => {
+    const s = getActiveScript();
+    ensureScriptActs(s);
+    if (!targetId || targetId === s.activeActId) return;
+    abortActiveGeneration();
+    const switched = switchAct(s, targetId);
+    if (switched) {
+      clearCharacterTransientHighlights(s);
+      resetTransientSelection();
+      saveState();
+      renderAll();
+      scrollToBottom();
+      showToast(`已切換至「${switched.title}」`, 'info');
+    }
+  };
+
+  const closeActsQuickMenu = () => {
+    const popover = $('actsQuickMenuPopover');
+    const btn = $('btnActsMenuToggle');
+    if (popover) popover.classList.add('hidden');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  };
+
   $('actsTabBar')?.addEventListener('click', (e) => {
     if (e.target.closest('#btnOpenNewAct')) {
       openNewActModal();
@@ -660,22 +683,95 @@ export function bindEvents() {
     if (delBtn) { promptDeleteAct(delBtn.dataset.deleteAct); return; }
     const swBtn = e.target.closest('[data-switch-act]');
     if (swBtn) {
-      const s = getActiveScript();
-      ensureScriptActs(s);
-      const targetId = swBtn.dataset.switchAct;
-      if (targetId === s.activeActId) return;
-      abortActiveGeneration();
-      const switched = switchAct(s, targetId);
-      if (switched) {
-        clearCharacterTransientHighlights(s);
-        resetTransientSelection();
-        saveState();
-        renderAll();
-        scrollToBottom();
-        showToast(`已切換至「${switched.title}」`, 'info');
-      }
+      performSwitchAct(swBtn.dataset.switchAct);
     }
   });
+
+  $('actsTabBar')?.addEventListener('scroll', () => {
+    updateActsBarScrollState();
+  }, { passive: true });
+
+  $('actsTabBar')?.addEventListener('wheel', (e) => {
+    const bar = $('actsTabBar');
+    if (!bar || (bar.scrollWidth || 0) <= (bar.clientWidth || 0) + 2) return;
+    if (Math.abs(e.deltaY || 0) > Math.abs(e.deltaX || 0)) {
+      e.preventDefault();
+      bar.scrollLeft += e.deltaY;
+      updateActsBarScrollState();
+    }
+  }, { passive: false });
+
+  $('btnActsScrollLeft')?.addEventListener('click', () => {
+    const bar = $('actsTabBar');
+    if (!bar) return;
+    const step = Math.max(140, Math.round((bar.clientWidth || 240) * 0.65));
+    if (typeof bar.scrollBy === 'function') {
+      bar.scrollBy({ left: -step, behavior: 'smooth' });
+    } else {
+      bar.scrollLeft = Math.max(0, (bar.scrollLeft || 0) - step);
+    }
+    setTimeout(updateActsBarScrollState, 180);
+  });
+
+  $('btnActsScrollRight')?.addEventListener('click', () => {
+    const bar = $('actsTabBar');
+    if (!bar) return;
+    const step = Math.max(140, Math.round((bar.clientWidth || 240) * 0.65));
+    if (typeof bar.scrollBy === 'function') {
+      bar.scrollBy({ left: step, behavior: 'smooth' });
+    } else {
+      bar.scrollLeft = (bar.scrollLeft || 0) + step;
+    }
+    setTimeout(updateActsBarScrollState, 180);
+  });
+
+  $('btnActsMenuToggle')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const popover = $('actsQuickMenuPopover');
+    const btn = $('btnActsMenuToggle');
+    if (!popover) return;
+    const willOpen = popover.classList.contains('hidden');
+    if (willOpen) {
+      renderActsQuickMenu();
+      popover.classList.remove('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'true');
+      refreshIcons();
+    } else {
+      closeActsQuickMenu();
+    }
+  });
+
+  $('actsQuickMenuPopover')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-quick-new-act]')) {
+      closeActsQuickMenu();
+      openNewActModal();
+      return;
+    }
+    const opt = e.target.closest('[data-quick-switch-act]');
+    if (opt) {
+      closeActsQuickMenu();
+      performSwitchAct(opt.dataset.quickSwitchAct);
+    }
+  });
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('click', (e) => {
+      const popover = $('actsQuickMenuPopover');
+      if (!popover || popover.classList.contains('hidden')) return;
+      if (!e.target?.closest?.('#actsQuickMenuPopover') && !e.target?.closest?.('#btnActsMenuToggle')) {
+        closeActsQuickMenu();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeActsQuickMenu();
+    });
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', () => {
+      updateActsBarScrollState();
+    });
+  }
   $('actsTabBar')?.addEventListener('dblclick', (e) => {
     const swBtn = e.target.closest('[data-switch-act]');
     if (swBtn) openRenameActModal(swBtn.dataset.switchAct);

@@ -263,3 +263,60 @@ test('kv-sync: gzip compression shrinks large saves, supports 5MB limit, and sta
   const legacyDecrypted = JSON.parse(await decryptSyncPayload(legacyEnv, keyBytes));
   assert.equal(legacyDecrypted.scripts[0].title, '舊版未壓縮');
 });
+
+test('kv-sync: getKvSyncExpiryInfo computes remaining days, 14-day warning window, and expired state', async () => {
+  const { getKvSyncExpiryInfo } = await import('../js/kv-sync.js');
+  assert.equal(getKvSyncExpiryInfo(''), null);
+
+  const now = Date.parse('2026-12-12T00:00:00.000Z');
+  const fresh = getKvSyncExpiryInfo('2026-12-10T00:00:00.000Z', 90, now);
+  assert.equal(fresh.remainingDays, 88);
+  assert.equal(fresh.isExpiringSoon, false);
+  assert.equal(fresh.isExpired, false);
+
+  const soon = getKvSyncExpiryInfo('2026-09-23T00:00:00.000Z', 90, now);
+  assert.equal(soon.remainingDays, 10);
+  assert.equal(soon.isExpiringSoon, true);
+  assert.equal(soon.isExpired, false);
+
+  const expired = getKvSyncExpiryInfo('2026-09-01T00:00:00.000Z', 90, now);
+  assert.equal(expired.remainingDays, 0);
+  assert.equal(expired.isExpiringSoon, false);
+  assert.equal(expired.isExpired, true);
+});
+
+test('issue-proxy Worker rejects payloads larger than 64 KB with HTTP 413', async () => {
+  const { default: issueWorker } = await import('../cloudflare-worker/issue-proxy.js');
+  const hugeBody = JSON.stringify({
+    category: 'bug',
+    title: 'Huge test',
+    description: 'x'.repeat(70 * 1024)
+  });
+  const req = new Request('https://issue-proxy.example.workers.dev/', {
+    method: 'POST',
+    headers: {
+      'Origin': 'https://teeaaplus.github.io',
+      'Content-Type': 'application/json',
+      'CF-Connecting-IP': '203.0.113.77'
+    },
+    body: hugeBody
+  });
+  const res = await issueWorker.fetch(req, { GITHUB_TOKEN: 'dummy_token' });
+  assert.equal(res.status, 413);
+  const data = await res.json();
+  assert.equal(data.ok, false);
+});
+
+test('index.html & css/app.css include encryption reassurance, TTL countdown element, and act bar scroll + quick-jump controls', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+
+  assert.ok(html.includes('劇本內容全程端對端加密'), 'index.html should explain script content is encrypted');
+  assert.ok(html.includes('id="kvSyncExpiryText"'), 'index.html should include TTL countdown element');
+  assert.ok(html.includes('id="btnActsScrollLeft"'), 'index.html should include left act scroll button');
+  assert.ok(html.includes('id="btnActsScrollRight"'), 'index.html should include right act scroll button');
+  assert.ok(html.includes('id="btnActsMenuToggle"'), 'index.html should include all-acts quick-jump button');
+  assert.ok(html.includes('id="actsQuickMenuPopover"'), 'index.html should include all-acts quick-jump popover');
+  assert.ok(css.includes('.acts-tab-bar.has-overflow-right'), 'css/app.css should include edge fade mask');
+});

@@ -2275,3 +2275,27 @@ html.dark .kv-sync-warning-box {
   border-color: rgba(245, 158, 11, 0.35);
   color: #fde68a;
 }
+
+/* Act bar overflow edge fade & quick-jump menu */
+.acts-tab-bar.has-overflow-right {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
+}
+.acts-tab-bar.has-overflow-left {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to left, #000 calc(100% - 22px), transparent 100%);
+}
+.acts-tab-bar.has-overflow-left.has-overflow-right {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 22px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 22px, #000 calc(100% - 22px), transparent 100%);
+}
+.acts-scroll-btn,
+.acts-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.acts-scroll-btn.hidden,
+.acts-menu-btn.hidden {
+  display: none;
+}

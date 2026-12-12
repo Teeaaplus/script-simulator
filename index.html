@@ -261,11 +261,24 @@
 
       <!-- Scene Context Sub-bar -->
       <div id="sceneContextBar" class="ui-surface studio-subbar-row shrink-0 px-3 sm:px-4 py-1.5 sm:py-0 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs">
-        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+        <div class="acts-nav-shell relative flex items-center gap-1 min-w-0 flex-1">
+          <button id="btnActsScrollLeft" type="button" class="acts-scroll-btn hidden shrink-0 p-1 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-500/15 disabled:opacity-30 disabled:cursor-default transition" title="向左捲動幕次" aria-label="向左捲動幕次">
+            <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+          </button>
           <div id="actsTabBar" class="acts-tab-bar flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 flex-1" role="tablist" aria-label="劇本幕次切換"></div>
+          <button id="btnActsScrollRight" type="button" class="acts-scroll-btn hidden shrink-0 p-1 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-500/15 disabled:opacity-30 disabled:cursor-default transition" title="向右捲動幕次" aria-label="向右捲動幕次">
+            <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+          </button>
+          <div class="relative shrink-0">
+            <button id="btnActsMenuToggle" type="button" class="acts-menu-btn hidden inline-flex items-center gap-1 px-1.5 py-1 rounded-md text-xs text-slate-500 dark:text-slate-400 hover:bg-slate-500/15 transition" title="展開全部幕次快速切換" aria-label="全部幕次清單" aria-haspopup="listbox" aria-expanded="false" aria-controls="actsQuickMenuPopover">
+              <i data-lucide="list" class="w-3.5 h-3.5"></i>
+              <span id="actsCountBadge" class="tabular-nums text-[11px] font-medium"></span>
+            </button>
+            <div id="actsQuickMenuPopover" class="hidden absolute right-0 mt-1.5 w-60 max-h-72 overflow-y-auto rounded-xl bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 shadow-2xl p-1.5 z-50 text-xs" role="listbox" aria-label="全部幕次"></div>
+          </div>
         </div>
 
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full shrink-0">
           <span class="text-xs text-slate-400 shrink-0">在場：</span>
           <div id="activeCharPills" class="flex items-center gap-1 shrink-0"></div>
           <button id="btnCollapseSceneBar" class="p-1 rounded-md text-slate-400 hover:bg-slate-500/15 transition shrink-0" title="收合場景列" aria-label="收合場景列">
@@ -846,7 +859,7 @@
                 <li><strong>同步碼遺失永久無法找回</strong>：免註冊不綁 Email，同步碼就是唯一鑰匙，請立即複製存進備忘錄或密碼管理器。</li>
                 <li><strong>僅供跨裝置暫存（90 天自動清除）</strong>：超過 90 天未上傳更新將自動刪除，重要劇本仍請定期使用上方「匯出 JSON」留存本機。</li>
                 <li><strong>不會同步任何 API Key</strong>：所有金鑰皆留在裝置本機，換裝置拉回劇本後請重新填寫你的 API Key。</li>
-                <li><strong>瀏覽器端加密＋覆蓋防呆</strong>：劇本在裝置端加密後才上傳，且雲端較新時會強制跳出二次確認。</li>
+                <li><strong>劇本內容全程端對端加密＋覆蓋防呆</strong>：所有劇本標題、世界觀、人物檔案、每幕對話與存檔點，都會先在瀏覽器端壓縮並以 AES-GCM 加密成亂碼後才上傳，雲端僅保存密文（無同步碼金鑰任何人都無法讀取），且雲端較新時會強制跳出二次確認。</li>
               </ul>
             </div>
             <div>
@@ -891,6 +904,7 @@
             </div>
             <div id="kvSyncEndpointHint" class="hidden text-[11px] text-amber-600 dark:text-amber-400">尚未設定 save-sync Worker 網址，請於部署後填入 js/kv-sync.js。</div>
             <div id="kvSyncLastSyncText" class="text-[11px] text-slate-500 dark:text-slate-400 font-mono">上次同步時間：尚未同步</div>
+            <div id="kvSyncExpiryText" class="hidden text-[11px] font-medium"></div>
           </div>
         </details>
 
