@@ -21,3 +21,8 @@ test('homepage layout polish: borderless sidebar sections, segmented mode switch
   assert.match(html, /brand-wordmark/);
   assert.match(css, /\.tabular-nums\s*\{[^}]*font-variant-numeric:\s*tabular-nums/);
 });
+
+test('updateUiPref clears customColorsEnabled when switching surfacePreset via btnThemeToggle or presets', () => {
+  const bindingsSrc = fs.readFileSync(new URL('../js/ui/bindings.js', import.meta.url), 'utf8');
+  assert.match(bindingsSrc, /if\s*\(patch\.customColorsEnabled === undefined && appState\.uiPrefs\.customColorsEnabled\)\s*\{\s*appState\.uiPrefs\.customColorsEnabled = false;/);
+});

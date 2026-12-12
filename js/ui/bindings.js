@@ -182,6 +182,9 @@ export function bindEvents() {
       const targetPreset = SURFACE_PRESETS[patch.surfacePreset];
       if (targetPreset.isDark) appState.uiPrefs.lastDarkPreset = patch.surfacePreset;
       else appState.uiPrefs.lastLightPreset = patch.surfacePreset;
+      if (patch.customColorsEnabled === undefined && appState.uiPrefs.customColorsEnabled) {
+        appState.uiPrefs.customColorsEnabled = false;
+      }
     }
     Object.assign(appState.uiPrefs, patch);
     applyUiPrefs();
