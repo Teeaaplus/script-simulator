@@ -2,16 +2,16 @@
 // Dual-part sync code format: ss1.<slotId>.<secretKey>
 // - slotId (128-bit base64url): sent to the Cloudflare Worker as the KV key.
 // - secretKey (256-bit base64url): NEVER leaves the browser; used for local AES-GCM encryption/decryption.
+// - Payloads are gzip-compressed locally before encryption to shrink text saves by ~70-85%.
 // - All API keys and GitHub tokens are stripped via buildCloudPayload() before encryption.
 
 import { buildCloudPayload, parseCloudPayload } from './cloud-sync.js';
 
-// Paste your deployed save-sync Cloudflare Worker URL here
-// (e.g. 'https://save-sync.ragnarune-online.workers.dev').
+// Deployed save-sync Cloudflare Worker URL.
 export const KV_SYNC_ENDPOINT = 'https://save-sync.ragnarune-online.workers.dev';
 
 export const KV_SYNC_TTL_DAYS = 90;
-export const KV_SYNC_MAX_BYTES = 1500 * 1024; // 1.5 MB ciphertext envelope limit
+export const KV_SYNC_MAX_BYTES = 5 * 1024 * 1024; // 5 MB ciphertext envelope limit
 
 const SYNC_CODE_PREFIX = 'ss1';
 const SLOT_BYTES = 16;   // 128-bit random slot identifier
@@ -27,11 +27,12 @@ function getCryptoApi() {
 }
 
 export function bytesToBase64Url(bytes) {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
+  const CHUNK = 0x8000;
+  const parts = [];
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK)));
   }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  return btoa(parts.join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 export function base64UrlToBytes(str) {
@@ -46,6 +47,54 @@ export function base64UrlToBytes(str) {
     out[i] = binary.charCodeAt(i);
   }
   return out;
+}
+
+function concatUint8Arrays(chunks) {
+  let total = 0;
+  for (const c of chunks) total += c.length;
+  const out = new globalThis.Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.length;
+  }
+  return out;
+}
+
+async function transformWithStream(bytes, stream) {
+  const writer = stream.writable.getWriter();
+  const reader = stream.readable.getReader();
+  const writePromise = writer.write(bytes).then(() => writer.close());
+  const chunks = [];
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value instanceof globalThis.Uint8Array ? value : new globalThis.Uint8Array(value));
+  }
+  await writePromise;
+  return concatUint8Arrays(chunks);
+}
+
+export async function gzipCompressBytes(bytes) {
+  if (typeof globalThis.CompressionStream !== 'function') {
+    return { bytes, compressed: false };
+  }
+  const compressed = await transformWithStream(bytes, new globalThis.CompressionStream('gzip'));
+  if (compressed.length < bytes.length) {
+    return { bytes: compressed, compressed: true };
+  }
+  return { bytes, compressed: false };
+}
+
+export async function gzipDecompressBytes(bytes) {
+  if (typeof globalThis.DecompressionStream !== 'function') {
+    throw new Error('目前瀏覽器不支援 gzip 解壓縮功能，請更新瀏覽器後再試');
+  }
+  return transformWithStream(bytes, new globalThis.DecompressionStream('gzip'));
+}
+
+function isGzipBytes(bytes) {
+  return Boolean(bytes && bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b);
 }
 
 export function generateSyncCode() {
@@ -89,9 +138,10 @@ export async function encryptSyncPayload(payloadObj, keyBytes) {
   const iv = new globalThis.Uint8Array(IV_BYTES);
   c.getRandomValues(iv);
   const cryptoKey = await c.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['encrypt']);
-  const encoded = new TextEncoder().encode(JSON.stringify(payloadObj));
-  const cipherBuf = await c.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, encoded);
-  return {
+  const rawBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
+  const { bytes: payloadBytes, compressed } = await gzipCompressBytes(rawBytes);
+  const cipherBuf = await c.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, payloadBytes);
+  const envelope = {
     v: 1,
     alg: 'AES-GCM',
     iv: bytesToBase64Url(iv),
@@ -99,6 +149,10 @@ export async function encryptSyncPayload(payloadObj, keyBytes) {
     updatedAt: String(payloadObj?.updatedAt || new Date().toISOString()),
     scriptCount: Array.isArray(payloadObj?.scripts) ? payloadObj.scripts.length : 0
   };
+  if (compressed) {
+    envelope.comp = 'gzip';
+  }
+  return envelope;
 }
 
 export async function decryptSyncPayload(envelope, keyBytes) {
@@ -115,7 +169,15 @@ export async function decryptSyncPayload(envelope, keyBytes) {
   } catch {
     throw new Error('解密失敗：同步碼金鑰不正確，或雲端資料已損毀');
   }
-  return new TextDecoder().decode(plainBuf);
+  let plainBytes = new globalThis.Uint8Array(plainBuf);
+  if (envelope.comp === 'gzip' || isGzipBytes(plainBytes)) {
+    try {
+      plainBytes = await gzipDecompressBytes(plainBytes);
+    } catch {
+      throw new Error('雲端存檔解壓縮失敗，資料可能已損毀');
+    }
+  }
+  return new TextDecoder().decode(plainBytes);
 }
 
 function resolveEndpoint(endpoint) {
@@ -156,7 +218,7 @@ export async function pushToKvSync({
 
   const byteSize = new TextEncoder().encode(bodyStr).length;
   if (byteSize > KV_SYNC_MAX_BYTES) {
-    throw new Error(`加密後存檔大小（${Math.round(byteSize / 1024)} KB）超過上限（${Math.round(KV_SYNC_MAX_BYTES / 1024)} KB），建議先匯出舊劇本備份並清理歷史存檔點`);
+    throw new Error(`壓縮加密後存檔大小（${Math.round(byteSize / 1024)} KB）超過上限（${Math.round(KV_SYNC_MAX_BYTES / 1024)} KB），建議先匯出舊劇本備份並清理歷史存檔點`);
   }
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;

@@ -20,7 +20,7 @@ const ALLOWED_ORIGINS = [
 
 const TTL_DAYS = 90;
 const TTL_SECONDS = TTL_DAYS * 24 * 60 * 60;
-const MAX_BODY_BYTES = 1500 * 1024; // 1.5 MB
+const MAX_BODY_BYTES = 5 * 1024 * 1024; // 5 MB
 const SLOT_ID_RE = /^[A-Za-z0-9_-]{16,48}$/;
 
 // Best-effort in-isolate rate limit: max 30 operations per IP per 10 minutes.
@@ -144,7 +144,7 @@ export default {
     if (request.method === 'PUT') {
       const rawText = await request.text();
       if (new TextEncoder().encode(rawText).length > MAX_BODY_BYTES) {
-        return new Response(JSON.stringify({ ok: false, error: '存檔超過單筆 1.5 MB 上限' }), { status: 413, headers });
+        return new Response(JSON.stringify({ ok: false, error: '存檔超過單筆 5 MB 上限' }), { status: 413, headers });
       }
       let payload;
       try {
@@ -196,6 +196,9 @@ export default {
         updatedAt: incomingUpdatedAt,
         scriptCount: Math.max(0, Math.min(50, Number(payload.envelope.scriptCount) || 0))
       };
+      if (payload.envelope.comp === 'gzip') {
+        record.comp = 'gzip';
+      }
 
       await env.SAVES_KV.put(kvKey, JSON.stringify(record), { expirationTtl: TTL_SECONDS });
       return new Response(JSON.stringify({

@@ -204,3 +204,62 @@ test('index.html allows Cloudflare Turnstile in CSP and includes strengthened KV
   assert.match(html, /90 天自動清除/);
   assert.match(html, /id="toggleKvSyncAck"/);
 });
+
+test('kv-sync: gzip compression shrinks large saves, supports 5MB limit, and stays backward-compatible with uncompressed envelopes', async () => {
+  const {
+    generateSyncCode,
+    parseSyncCode,
+    encryptSyncPayload,
+    decryptSyncPayload,
+    KV_SYNC_MAX_BYTES
+  } = await import('../js/kv-sync.js');
+
+  assert.equal(KV_SYNC_MAX_BYTES, 5 * 1024 * 1024);
+
+  const code = generateSyncCode();
+  const { keyBytes } = parseSyncCode(code);
+
+  const largePayload = {
+    updatedAt: '2026-12-12T07:00:00.000Z',
+    scripts: [
+      {
+        id: 's_big',
+        title: '永夜之塔',
+        logs: Array.from({ length: 120 }, (_, i) => ({
+          role: i % 2 === 0 ? 'user' : 'assistant',
+          text: `第 ${i + 1} 幕：細雨落在石階上，塔樓深處傳來低沉的鐘聲，眾人屏息凝神等待下一步指示。`
+        }))
+      }
+    ]
+  };
+  const rawLen = new TextEncoder().encode(JSON.stringify(largePayload)).length;
+  const env = await encryptSyncPayload(largePayload, keyBytes);
+  assert.equal(env.comp, 'gzip');
+  assert.ok(env.ct.length < rawLen * 0.4, `expected gzip ciphertext (${env.ct.length}) to be <40% of raw JSON (${rawLen})`);
+
+  // Decrypt with comp flag
+  const roundtrip = JSON.parse(await decryptSyncPayload(env, keyBytes));
+  assert.equal(roundtrip.scripts[0].logs.length, 120);
+
+  // Decrypt even if Worker strips comp metadata (gzip magic header auto-detection)
+  const strippedEnv = { ...env };
+  delete strippedEnv.comp;
+  const roundtripStripped = JSON.parse(await decryptSyncPayload(strippedEnv, keyBytes));
+  assert.equal(roundtripStripped.scripts[0].title, '永夜之塔');
+
+  // Backward compatibility with legacy uncompressed AES-GCM envelope
+  const iv = new Uint8Array(12);
+  globalThis.crypto.getRandomValues(iv);
+  const cryptoKey = await globalThis.crypto.subtle.importKey('raw', keyBytes, { name: 'AES-GCM' }, false, ['encrypt']);
+  const legacyPlain = JSON.stringify({ updatedAt: '2026-12-11T00:00:00.000Z', scripts: [{ id: 'old', title: '舊版未壓縮' }] });
+  const legacyCt = await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, new TextEncoder().encode(legacyPlain));
+  const { bytesToBase64Url } = await import('../js/kv-sync.js');
+  const legacyEnv = {
+    v: 1,
+    alg: 'AES-GCM',
+    iv: bytesToBase64Url(iv),
+    ct: bytesToBase64Url(new Uint8Array(legacyCt))
+  };
+  const legacyDecrypted = JSON.parse(await decryptSyncPayload(legacyEnv, keyBytes));
+  assert.equal(legacyDecrypted.scripts[0].title, '舊版未壓縮');
+});
