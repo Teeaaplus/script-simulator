@@ -2098,8 +2098,8 @@ html.dark .suggestion-pill.is-director {
 #scriptSelector {
   text-align: center;
   text-align-last: center;
-  padding-left: 1.25rem;
-  padding-right: 1.5rem;
+  padding-left: 0.75rem;
+  padding-right: 1.25rem;
 }
 
 #scriptSelector option {
@@ -2108,13 +2108,14 @@ html.dark .suggestion-pill.is-director {
 
 @media (min-width: 1024px) {
   .header-left-cluster {
-    flex: 0 1 auto;
-    max-width: max(calc(var(--sidebar-width, 340px) - 8px), 440px);
+    flex: 0 0 auto;
+    width: calc(var(--sidebar-width, 340px) - 24px);
+    max-width: calc(var(--sidebar-width, 340px) - 24px);
   }
   .header-script-switcher {
-    flex: 1 1 auto;
-    min-width: 120px;
-    max-width: 220px;
+    flex: 1 1 0%;
+    min-width: 0;
+    max-width: none;
   }
 }
 
