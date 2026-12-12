@@ -22,7 +22,8 @@ import {
   ensureScriptSummaryPages,
   syncActiveActFromScript,
   formatActTitle,
-  sanitizeScriptAiPreset
+  sanitizeScriptAiPreset,
+  normalizeLocalTimeoutSec
 } from './state.js';
 
 const storageHooks = { showToast: () => {} };
@@ -200,6 +201,7 @@ export function loadState() {
           migrated = true;
         }
         appState.aiConfig.memoryWindow = Math.min(60, Math.max(6, Number(appState.aiConfig.memoryWindow) || 20));
+        appState.aiConfig.localTimeoutSec = normalizeLocalTimeoutSec(appState.aiConfig.localTimeoutSec);
         if (!['low', 'medium', 'high', 'auto'].includes(appState.aiConfig.thinkingLevel)) appState.aiConfig.thinkingLevel = 'low';
         if (!['short', 'standard', 'long'].includes(appState.aiConfig.replyLength)) appState.aiConfig.replyLength = 'standard';
         appState.aiConfig.autoUpdateCharacterStatus = appState.aiConfig.autoUpdateCharacterStatus !== false;

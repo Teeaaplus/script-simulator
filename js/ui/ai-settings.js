@@ -14,6 +14,8 @@ import {
   normalizeBaseUrlKey,
   normalizeBaseUrlMap,
   isValidBaseUrl,
+  isLocalBaseUrl,
+  normalizeLocalTimeoutSec,
   sanitizeModelForBaseUrl
 } from '../state.js';
 import { GROQ_CURATED_FALLBACKS, isGroqBaseUrl } from '../providers/groq.js';
@@ -151,7 +153,8 @@ export function renderApiKeyStatusBadge() {
 }
 
 export function syncOpenaiEndpointUi() {
-  const endpointKey = aiDraft.provider === 'openai' ? detectOpenaiEndpointKey(aiDraft.openaiBaseUrl) : '';
+  const isLocal = aiDraft.provider === 'openai' && isLocalBaseUrl(aiDraft.openaiBaseUrl);
+  const endpointKey = aiDraft.provider === 'openai' ? (isLocal ? 'local' : detectOpenaiEndpointKey(aiDraft.openaiBaseUrl)) : '';
   const isGroq = endpointKey === 'groq';
   const toggleFlexWrap = (id, show) => {
     const el = $(id);
@@ -173,6 +176,7 @@ export function syncOpenaiEndpointUi() {
 
   const showFallback = aiDraft.provider === 'gemini' || isGroq;
   $('autoFallbackFieldWrap')?.classList.toggle('hidden', !showFallback);
+  $('localTimeoutFieldWrap')?.classList.toggle('hidden', !isLocal);
   const descEl = $('autoFallbackDesc');
   if (descEl) {
     descEl.textContent = isGroq
@@ -192,6 +196,9 @@ export function syncOpenaiEndpointUi() {
     } else if (endpointKey === 'openrouter') {
       if (keyLabelEl) keyLabelEl.textContent = 'OpenRouter API Key（sk-or-...，與 Meta 官方獨立儲存）';
       if (keyInput) keyInput.placeholder = '貼上 OpenRouter API Key（sk-or-...）';
+    } else if (isLocal) {
+      if (keyLabelEl) keyLabelEl.textContent = '本地端點 API Key（可留空，若本機伺服器有設密碼再填）';
+      if (keyInput) keyInput.placeholder = '本機模型可留空...';
     } else {
       if (keyLabelEl) keyLabelEl.textContent = PROVIDER_META.openai.keyLabel;
       if (keyInput) keyInput.placeholder = PROVIDER_META.openai.keyPlaceholder;
@@ -244,6 +251,7 @@ export function openAiSettingsModal() {
   $('tempValLabel').textContent = String(cfg.temperature ?? 0.8);
   $('inputThinkingLevel').value = cfg.thinkingLevel || 'low';
   $('inputMemoryWindow').value = String(cfg.memoryWindow || 20);
+  if ($('inputLocalTimeoutSec')) $('inputLocalTimeoutSec').value = String(normalizeLocalTimeoutSec(cfg.localTimeoutSec));
   $('inputReplyLength').value = cfg.replyLength || 'standard';
   $('toggleShowThinking').checked = cfg.showThinking !== false;
   $('toggleAutoCharStatusInAi').checked = cfg.autoUpdateCharacterStatus !== false;

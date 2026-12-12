@@ -1,5 +1,5 @@
 // OpenAI & OpenAI-compatible SSE streaming provider (OpenAI / DeepSeek / OpenRouter / Groq)
-import { appState, resolveApiKeyForConfig, defaultModelForBaseUrl, isLocalBaseUrl, getValidStoryMessages } from '../state.js';
+import { appState, resolveApiKeyForConfig, defaultModelForBaseUrl, isLocalBaseUrl, resolveLocalTimeoutMs, getValidStoryMessages } from '../state.js';
 import { buildSystemPrompt, extractLiveStreamPreview, parseAiOutput } from '../prompt-builder.js';
 import { createApiError, createStreamError } from './error-utils.js';
 import { createStreamGuard, readSseStream, recoverAbortedOrThrow, fetchWithRateLimitRetry } from './stream-utils.js';
@@ -33,7 +33,7 @@ export async function callRealOpenAI(script, overrides = {}, { updateStreamingDr
   ];
 
   updateStreamingDraft({ model, statusText: `正在連線 ${providerLabel} (${model}) 進行串流推演...` });
-  const guard = createStreamGuard();
+  const guard = createStreamGuard(isLocal ? resolveLocalTimeoutMs(cfg) : 25000);
   let rawContent = '';
   let reasoning = '';
   let resolvedModel = '';

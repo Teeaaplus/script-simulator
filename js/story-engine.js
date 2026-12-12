@@ -16,6 +16,7 @@ import {
   resolveApiKeyForConfig,
   defaultModelForBaseUrl,
   isLocalBaseUrl,
+  resolveLocalTimeoutMs,
   uid,
   nowTimeStr,
   renderFormattedStory,
@@ -429,7 +430,7 @@ export async function requestSingleTurnPrompt(
       headers: apiKey ? { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` } : { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature, stream: false })
     },
-    { signal, timeoutMs, timeoutMessage }
+    { signal, timeoutMs: isLocal ? resolveLocalTimeoutMs(cfg) : timeoutMs, timeoutMessage }
   );
   if (!res.ok) throw createApiError(`API ${errPrefix}失敗`, res.status, await res.text().catch(() => ''), { model });
   return ((await res.json())?.choices?.[0]?.message?.content || '').trim();

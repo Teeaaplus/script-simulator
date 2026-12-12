@@ -6,8 +6,11 @@ import {
   isLocalBaseUrl,
   isValidBaseUrl,
   defaultModelForBaseUrl,
-  sanitizeScriptAiPreset
+  sanitizeScriptAiPreset,
+  normalizeLocalTimeoutSec,
+  resolveLocalTimeoutMs
 } from '../js/state.js';
+import { createStreamGuard } from '../js/providers/stream-utils.js';
 import { callRealOpenAI } from '../js/providers/openai.js';
 import { bindEvents } from '../js/ui/bindings.js';
 
@@ -172,4 +175,23 @@ test('index.html CSP connect-src allows http://localhost:* and http://127.0.0.1:
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(html, /connect-src[^;]*http:\/\/localhost:\*/);
   assert.match(html, /connect-src[^;]*http:\/\/127\.0\.0\.1:\*/);
+});
+
+test('normalizeLocalTimeoutSec and createStreamGuard(0) support 0 (unlimited), 120, 180 and bounds', async () => {
+  assert.equal(normalizeLocalTimeoutSec(undefined), 120);
+  assert.equal(normalizeLocalTimeoutSec(''), 120);
+  assert.equal(normalizeLocalTimeoutSec(0), 0);
+  assert.equal(normalizeLocalTimeoutSec('0'), 0);
+  assert.equal(normalizeLocalTimeoutSec(120), 120);
+  assert.equal(normalizeLocalTimeoutSec(180), 180);
+  assert.equal(normalizeLocalTimeoutSec(5), 15);
+  assert.equal(normalizeLocalTimeoutSec(999), 600);
+  assert.equal(resolveLocalTimeoutMs({ localTimeoutSec: 0 }), 0);
+  assert.equal(resolveLocalTimeoutMs({ localTimeoutSec: 180 }), 180000);
+
+  const guard = createStreamGuard(0);
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(guard.isTimedOut(), false);
+  assert.equal(guard.signal.aborted, false);
+  guard.cleanup();
 });

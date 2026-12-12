@@ -10,6 +10,7 @@ import {
   normalizeBaseUrlMap,
   isValidBaseUrl,
   isLocalBaseUrl,
+  normalizeLocalTimeoutSec,
   sanitizeModelForBaseUrl,
   resolveApiKeyForConfig,
   defaultModelForBaseUrl,
@@ -1603,6 +1604,12 @@ export function bindEvents() {
     renderAiStatusPill();
     showToast('已清除目前站點的 API Key', 'info');
   });
+  document.querySelectorAll('[data-local-timeout]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const input = $('inputLocalTimeoutSec');
+      if (input) input.value = String(normalizeLocalTimeoutSec(btn.dataset.localTimeout));
+    });
+  });
   $('btnSaveAiSettings').addEventListener('click', () => {
     const baseUrlRaw = $('inputApiBaseUrl').value.trim();
     const finalBaseUrl = (baseUrlRaw || 'https://api.openai.com/v1').replace(/\/+$/, '');
@@ -1647,6 +1654,7 @@ export function bindEvents() {
       temperature: Number($('inputTemperature').value) || 0.8,
       thinkingLevel: $('inputThinkingLevel').value || 'low',
       memoryWindow: Math.min(60, Math.max(6, Number($('inputMemoryWindow').value) || 20)),
+      localTimeoutSec: normalizeLocalTimeoutSec($('inputLocalTimeoutSec')?.value),
       replyLength: $('inputReplyLength').value || 'standard',
       showThinking: $('toggleShowThinking').checked,
       autoFallback: $('toggleAutoFallback').checked,

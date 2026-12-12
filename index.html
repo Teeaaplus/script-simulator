@@ -589,6 +589,19 @@
             <input id="inputApiBaseUrl" type="url" placeholder="https://api.openai.com/v1" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
           </div>
 
+          <div id="localTimeoutFieldWrap" class="hidden rounded-xl border border-sky-200/80 dark:border-sky-500/30 bg-sky-50/50 dark:bg-sky-950/20 p-2.5 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="inputLocalTimeoutSec" class="text-xs font-medium text-sky-800 dark:text-sky-300">本地連線逾時等待（秒，0 為不限時）</label>
+              <div class="flex items-center gap-1">
+                <button type="button" data-local-timeout="0" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-white dark:bg-[#161b28] border border-sky-200 dark:border-sky-500/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/40 transition">0（不限時）</button>
+                <button type="button" data-local-timeout="120" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-white dark:bg-[#161b28] border border-sky-200 dark:border-sky-500/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/40 transition">120 秒</button>
+                <button type="button" data-local-timeout="180" class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-white dark:bg-[#161b28] border border-sky-200 dark:border-sky-500/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/40 transition">180 秒</button>
+              </div>
+            </div>
+            <input id="inputLocalTimeoutSec" type="number" min="0" max="600" step="10" value="120" placeholder="120" class="w-full bg-white dark:bg-[#161b28] border border-sky-200 dark:border-sky-500/40 rounded-lg px-3 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/60" />
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">本地大模型預處理長劇本較慢時可調高秒數或設 0（不限時），雲端模型維持預設 25 秒不受影響。</p>
+          </div>
+
           <div>
             <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1">
               <label id="labelApiKeyTitle" for="inputApiKey" class="block text-xs font-medium text-slate-500 dark:text-slate-400">API Key（各引擎獨立儲存，預設僅保留於目前分頁）</label>

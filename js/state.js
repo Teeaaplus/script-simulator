@@ -321,6 +321,7 @@ export let appState = {
     temperature: 0.8,
     thinkingLevel: 'low',
     memoryWindow: 20,
+    localTimeoutSec: 120,
     replyLength: 'standard',
     showThinking: true,
     autoFallback: true,
@@ -343,6 +344,19 @@ export const runtime = {
   confirmCallback: null,
   lastQuotaWarnAt: 0
 };
+
+export function normalizeLocalTimeoutSec(val) {
+  if (val === '' || val === null || val === undefined) return 120;
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 120;
+  if (n <= 0) return 0;
+  return Math.min(600, Math.max(15, Math.round(n)));
+}
+
+export function resolveLocalTimeoutMs(cfg = appState.aiConfig) {
+  const sec = normalizeLocalTimeoutSec(cfg?.localTimeoutSec);
+  return sec === 0 ? 0 : sec * 1000;
+}
 
 export function isLocalBaseUrl(url) {
   try {
