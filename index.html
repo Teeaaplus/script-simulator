@@ -59,6 +59,11 @@
         <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
       </button>
 
+      <!-- Issue Report Button -->
+      <button id="btnIssueReport" class="header-icon-btn p-1.5 sm:p-2 rounded-lg transition flex items-center justify-center" title="問題回報與建議" aria-label="問題回報與建議">
+        <i data-lucide="bug" class="w-4 h-4"></i>
+      </button>
+
       <!-- AI Quick Switcher & Config Button -->
       <div class="relative">
         <button id="btnAiSettings" class="pill-accent flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium border transition shadow-sm hover:opacity-90" title="點擊快速切換模型或開啟 AI 設定" aria-haspopup="true" aria-expanded="false">
@@ -1245,6 +1250,57 @@
       </div>
       <div id="crossActSearchResults" class="p-3 space-y-1.5 max-h-[60vh] overflow-y-auto text-xs">
         <div class="text-center py-6 text-slate-400">輸入關鍵字即可搜尋目前劇本所有幕次的紀錄。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: In-Page Issue Report -->
+  <div id="modalIssueReport" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#161b28] border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden fade-in">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="bug" class="w-4 h-4 text-amber-500"></i>
+          <h3 class="font-semibold text-base">問題回報與建議</h3>
+        </div>
+        <button data-close-modal="modalIssueReport" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="關閉問題回報">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3 text-sm">
+        <div>
+          <label for="inputIssueCategory" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">回報類型</label>
+          <select id="inputIssueCategory" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+            <option value="bug">Bug 錯誤（功能異常／畫面破版）</option>
+            <option value="feature">功能建議</option>
+            <option value="ui">介面與操作體驗</option>
+            <option value="other">其他回饋</option>
+          </select>
+        </div>
+        <div>
+          <label for="inputIssueTitle" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">簡短標題 *</label>
+          <input id="inputIssueTitle" type="text" maxlength="120" placeholder="例如：按亮暗主題切換時畫面沒有變色" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+        </div>
+        <div>
+          <label for="inputIssueDesc" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">問題說明或重現步驟 *</label>
+          <textarea id="inputIssueDesc" rows="4" maxlength="2000" placeholder="請描述你做了什麼操作、預期發生什麼，以及實際看到的狀況..." class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-y"></textarea>
+        </div>
+        <div>
+          <label for="inputIssueContact" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">稱呼或聯絡方式（選填）</label>
+          <input id="inputIssueContact" type="text" maxlength="80" placeholder="留空即可匿名回報" class="w-full bg-slate-50 dark:bg-[#1f2638] border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+        </div>
+        <input id="inputIssueWebsite" type="text" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true" />
+        <label class="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400 cursor-pointer select-none">
+          <input id="toggleIssueDiagnostics" type="checkbox" checked class="w-3.5 h-3.5 mt-0.5 accent-indigo-600 cursor-pointer shrink-0" />
+          <span class="leading-relaxed">附上基本環境診斷資訊（主題、AI 引擎與模型、瀏覽器與視口大小；絕不含 API Key 或劇本內容）</span>
+        </label>
+        <div id="issueReportFeedback" class="hidden rounded-xl border px-3 py-2 text-xs leading-relaxed"></div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <button id="btnCopyIssueDiag" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">複製診斷資訊</button>
+        <div class="flex items-center gap-2">
+          <button data-close-modal="modalIssueReport" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">取消</button>
+          <button id="btnSubmitIssueReport" type="button" class="btn-accent px-4 py-1.5 rounded-lg text-xs font-medium transition disabled:opacity-50">送出回報</button>
+        </div>
       </div>
     </div>
   </div>

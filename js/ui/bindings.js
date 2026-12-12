@@ -47,6 +47,11 @@ import {
   clearCloudSyncToken,
 } from '../storage.js';
 import {
+  collectSafeDiagnostics,
+  formatIssueMarkdown,
+  submitIssueReport,
+} from '../issue-report.js';
+import {
   pushToGist,
   pullFromGist,
   planCloudMerge,
@@ -1925,7 +1930,93 @@ export function bindEvents() {
   document.querySelectorAll('[data-close-modal]').forEach(btn => {
     btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
   });
-  const closableModals = ['modalCharacter', 'modalAiSettings', 'modalScriptManager', 'modalUiSettings', 'modalQuickClue', 'modalNewAct', 'modalRenameAct', 'modalCrossActSearch'];
+    // In-Page Issue Report Modal (Mode A: Cloudflare Worker proxy, Mode B: automatic GitHub Issues fallback)
+  const setIssueFeedback = (type, htmlMsg) => {
+    const box = $('issueReportFeedback');
+    if (!box) return;
+    if (!htmlMsg) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    const toneCls = type === 'success'
+      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+      : type === 'warn'
+        ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+        : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300';
+    box.className = `rounded-xl border px-3 py-2 text-xs leading-relaxed ${toneCls}`;
+    box.innerHTML = htmlMsg;
+  };
+
+  $('btnIssueReport')?.addEventListener('click', () => {
+    setIssueFeedback('', '');
+    openModal('modalIssueReport');
+    setTimeout(() => $('inputIssueTitle')?.focus(), 30);
+  });
+
+  $('btnCopyIssueDiag')?.addEventListener('click', async () => {
+    const diag = collectSafeDiagnostics(appState);
+    const md = formatIssueMarkdown({
+      category: $('inputIssueCategory')?.value || 'bug',
+      description: $('inputIssueDesc')?.value || '（請補充問題說明）',
+      contact: $('inputIssueContact')?.value || '',
+      diagnostics: diag,
+      includeDiagnostics: true
+    });
+    try {
+      await navigator.clipboard.writeText(md);
+      showToast('已複製去敏診斷資訊', 'success');
+    } catch {
+      showToast('複製失敗，請手動選取內容', 'warn');
+    }
+  });
+
+  $('btnSubmitIssueReport')?.addEventListener('click', async () => {
+    const submitBtn = $('btnSubmitIssueReport');
+    if (!submitBtn || submitBtn.disabled) return;
+    setIssueFeedback('', '');
+    const originalText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = '送出中...';
+    try {
+      const result = await submitIssueReport({
+        category: $('inputIssueCategory')?.value || 'bug',
+        title: $('inputIssueTitle')?.value || '',
+        description: $('inputIssueDesc')?.value || '',
+        contact: $('inputIssueContact')?.value || '',
+        includeDiagnostics: Boolean($('toggleIssueDiagnostics')?.checked),
+        honeypot: $('inputIssueWebsite')?.value || '',
+        state: appState
+      });
+      if (result.validationError) {
+        setIssueFeedback('error', escapeHtml(result.validationError));
+        return;
+      }
+      if (result.ok) {
+        const numLabel = result.issueNumber ? `（#${escapeHtml(String(result.issueNumber))}）` : '';
+        const linkHtml = result.issueUrl
+          ? ` <a href="${escapeHtml(result.issueUrl)}" target="_blank" rel="noopener noreferrer" class="underline font-medium">查看 Issue</a>`
+          : '';
+        setIssueFeedback('success', `已成功送出至 GitHub Issues${numLabel}！${linkHtml}`);
+        if ($('inputIssueTitle')) $('inputIssueTitle').value = '';
+        if ($('inputIssueDesc')) $('inputIssueDesc').value = '';
+        showToast('問題回報已送出', 'success');
+      } else if (result.fallbackUrl) {
+        const reasonHint = result.reason === 'no_endpoint'
+          ? '尚未設定中繼端點，已為你準備好預填內容的 GitHub Issue 連結：'
+          : `站內直寄暫時無法連線（${escapeHtml(result.reason || '未知錯誤')}），請改用預填連結送出：`;
+        setIssueFeedback(
+          'warn',
+          `${reasonHint} <a href="${escapeHtml(result.fallbackUrl)}" target="_blank" rel="noopener noreferrer" class="underline font-semibold">開啟 GitHub 送出</a>`
+        );
+      }
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalText;
+    }
+  });
+
+  const closableModals = ['modalCharacter', 'modalAiSettings', 'modalScriptManager', 'modalUiSettings', 'modalQuickClue', 'modalNewAct', 'modalRenameAct', 'modalCrossActSearch', 'modalIssueReport'];
   closableModals.forEach(id => {
     const el = $(id);
     el?.addEventListener('click', (e) => { if (e.target === el) closeModal(id); });
