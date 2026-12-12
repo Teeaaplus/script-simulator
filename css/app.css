@@ -2369,3 +2369,7 @@ html.dark .kv-sync-warning-box {
 .acts-menu-btn.hidden {
   display: none;
 }
+
+.ml-auto {
+  margin-left: auto;
+}

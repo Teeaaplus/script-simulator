@@ -326,3 +326,97 @@ test('openConfirm supports Promise mode and btnGenerateKvSyncCode runs full 3-st
     globalThis.localStorage = prevLocal;
   }
 });
+
+test('btnKvSyncDelete runs 3-step confirmation before deleting and css/app.css defines ml-auto', async () => {
+  const fs = await import('node:fs');
+  const css = fs.readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+  assert.match(css, /\.ml-auto\s*\{\s*margin-left:\s*auto;/);
+
+  const { doc, makeEl } = createDomMock();
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const prevLucide = globalThis.lucide;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevSession = globalThis.sessionStorage;
+  const prevLocal = globalThis.localStorage;
+  const prevFetch = globalThis.fetch;
+
+  const makeStore = () => {
+    const m = new Map();
+    return {
+      getItem: (k) => (m.has(k) ? m.get(k) : null),
+      setItem: (k, v) => m.set(k, String(v)),
+      removeItem: (k) => m.delete(k),
+      clear: () => m.clear()
+    };
+  };
+
+  let deleteCalls = 0;
+  globalThis.document = doc;
+  globalThis.window = {
+    addEventListener: () => {},
+    innerWidth: 1280,
+    innerHeight: 800,
+    matchMedia: () => ({ matches: false })
+  };
+  globalThis.lucide = { createIcons: () => {} };
+  globalThis.requestAnimationFrame = (cb) => { cb(); return 0; };
+  globalThis.sessionStorage = makeStore();
+  globalThis.localStorage = makeStore();
+  globalThis.fetch = async (url, init) => {
+    if (init?.method === 'DELETE') deleteCalls += 1;
+    return { ok: true, status: 200, json: async () => ({ deleted: true }) };
+  };
+
+  try {
+    const { bindEvents } = await import('../js/ui/bindings.js');
+    const { generateSyncCode } = await import('../js/kv-sync.js');
+    bindEvents();
+
+    const codeInput = makeEl('inputKvSyncCode');
+    const delBtn = makeEl('btnKvSyncDelete');
+    const okBtn = makeEl('btnConfirmOk');
+    const cancelBtn = makeEl('btnConfirmCancel');
+    const titleEl = makeEl('confirmTitle');
+
+    codeInput.value = generateSyncCode();
+
+    // Cancel on step 2 -> no DELETE call
+    delBtn.click();
+    await Promise.resolve();
+    assert.match(titleEl.textContent, /1 \/ 3/);
+    assert.match(okBtn.textContent, /1\/3/);
+    okBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.match(titleEl.textContent, /2 \/ 3/);
+    assert.match(okBtn.textContent, /2\/3/);
+    cancelBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(deleteCalls, 0);
+    assert.equal(okBtn.textContent, '確認');
+
+    // Confirm all 3 steps -> triggers DELETE
+    delBtn.click();
+    await Promise.resolve();
+    assert.match(titleEl.textContent, /1 \/ 3/);
+    okBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.match(titleEl.textContent, /2 \/ 3/);
+    okBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.match(titleEl.textContent, /3 \/ 3/);
+    assert.match(okBtn.textContent, /3\/3/);
+    okBtn.click();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(deleteCalls, 1);
+    assert.equal(okBtn.textContent, '確認');
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+    globalThis.lucide = prevLucide;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.sessionStorage = prevSession;
+    globalThis.localStorage = prevLocal;
+    globalThis.fetch = prevFetch;
+  }
+});

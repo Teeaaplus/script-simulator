@@ -2226,12 +2226,26 @@ export function bindEvents() {
   $('btnKvSyncDelete')?.addEventListener('click', async () => {
     const { code } = syncKvInputsToState();
     if (!code) { showToast('請先輸入要清除的同步碼', 'warn'); return; }
-    const ok = await openConfirm(
-      '清除雲端存檔確認',
-      '這將永久刪除 Cloudflare 雲端上對應此同步碼的加密備份（不會刪除你目前裝置本機的劇本）。確定要清除嗎？',
-      '永久清除雲端'
+    const step1 = await openConfirm(
+      '清除雲端存檔確認（1 / 3）',
+      '這將永久刪除 Cloudflare 雲端上對應此同步碼的加密備份（不會刪除你目前裝置本機的劇本）。確定要繼續嗎？',
+      '了解風險，繼續（1/3）'
     );
-    if (!ok) return;
+    if (!step1) return;
+
+    const step2 = await openConfirm(
+      '再次確認刪除雲端備份（2 / 3）',
+      '刪除後其他裝置將無法再透過這組同步碼拉回雲端存檔，且無法復原。確定要繼續嗎？',
+      '確認不需此雲端備份（2/3）'
+    );
+    if (!step2) return;
+
+    const step3 = await openConfirm(
+      '最後確認永久清除（3 / 3）',
+      '這是最後一次確認：按下後將立刻永久刪除雲端上的加密存檔。確定執行嗎？',
+      '永久清除雲端（3/3）'
+    );
+    if (!step3) return;
     setKvButtonsBusy(true);
     try {
       await deleteKvSync({ syncCode: code });
